@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
+import androidx.savedstate.serialization.encodeToSavedState
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -59,6 +60,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -1096,7 +1098,7 @@ class HomeViewModelTest {
         searching(vm, "eggs", DateFilter(2026, 10))
         assertEquals(1, vm.awaitFound("the text") { HomeListItem.InTextHeader in it }.uuids().size)
         assertEquals(1, subscriptions.get())
-        vm.search.change { Search(from = "1", to = "2", openLines = SearchLine.entries.toSet()) }
+        vm.search.change { Search(from = "1", to = "2") }
         vm.awaitFound("the total", nothing)
         vm.search.close()
 
@@ -1165,13 +1167,25 @@ class HomeViewModelTest {
         val repo = repository()
         val handle = SavedStateHandle()
         val vm = searching(viewModel(repo, handle), "market", DateFilter(2026, 10))
-        vm.search.change { it.copy(from = "4", panel = SearchPanel.TOTAL, shownYear = 2025, openLines = setOf(SearchLine.TOTAL)) }
+        vm.search.change { it.copy(from = "4", panel = SearchPanel.TOTAL, shownYear = 2025) }
         val search = vm.search.current
         assertEquals(search, viewModel(repo, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).search.current)
         // Removed from Recents: Android keeps no saved state.
         assertNull(viewModel(repo).search.current)
         vm.search.close()
         assertNull(viewModel(repo, handle).search.current)
+    }
+
+    /** As an earlier version saved a search. */
+    @Serializable
+    private data class SearchWithLines(val words: String, val openLines: Set<Line>) {
+        enum class Line { DATE }
+    }
+
+    @Test
+    fun aSearchSavedWithOpenLines_isStillThere() {
+        val saved = encodeToSavedState(SearchWithLines.serializer(), SearchWithLines("market", setOf(SearchWithLines.Line.DATE)))
+        assertEquals(Search("market"), viewModel(repository(), SavedStateHandle(mapOf(HomeSearch.KEY_SEARCH to saved))).search.current)
     }
 
     @Test

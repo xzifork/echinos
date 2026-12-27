@@ -1,10 +1,8 @@
 package com.receiptvault.app.ui.home
 
 import androidx.compose.runtime.Immutable
-import com.receiptvault.app.data.OcrStatus
 import com.receiptvault.app.data.PageText
 import com.receiptvault.app.data.StoredValues
-import com.receiptvault.app.ui.ReadStatus
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.time.LocalDate
@@ -15,7 +13,7 @@ import java.util.Locale
  * What a search shows.
  *
  * @param criteria what was searched for ([Search.criteria]).
- * @param items the results and the lines below them; null while there is nothing to search for: the whole list shows.
+ * @param items the results; null while there is nothing to search for: the whole list shows.
  * @param years every year with a receipt, and the current one, in order.
  */
 @Immutable
@@ -26,8 +24,6 @@ class ReceiptText(val pages: List<PageText>) {
     /** One line per printed row. */
     val rows: String = pages.mapNotNull { it.text }.joinToString("\n")
     internal val folded: String = folded(rows)
-    val isPending: Boolean = pages.any { it.status == OcrStatus.PENDING }
-    val hasFailedPages: Boolean = pages.any { it.status == OcrStatus.FAILED }
 
     companion object {
         /** The texts by receipt id; those in [known] that did not change are taken over. */
@@ -46,26 +42,20 @@ class SearchIndex(
     private val zone: ZoneId,
     currentYear: Int,
 ) {
-    private class Entry(val row: ReceiptRow, val dayAdded: LocalDate, val text: ReceiptText?) {
+    private class Entry(val row: ReceiptRow, val day: LocalDate, val text: ReceiptText?) {
         /** With the currency sign, for a total typed as its row shows it: "CHF 42.85". */
         val values: String =
             folded(listOfNotNull(row.values.merchant, row.note, row.values.total?.takeWhile { !it.isDigit() }).joinToString("\n"))
-        val isNotRead: Boolean = !row.isRead || (text == null && row.pageCount > 0) || text?.isPending == true
-        val isUnreadable: Boolean = row.status == ReadStatus.UNREADABLE || text?.hasFailedPages == true
-
-        /** Whether its whole text is known. */
-        val isTextComplete: Boolean = (text != null || row.pageCount == 0) && text?.isPending != true && !isUnreadable
     }
 
     // The order of the list.
-    private val entries = rows.map { Entry(it, it.dayAdded(zone), texts?.get(it.id)) }
-        .sortedByDescending { it.row.values.date ?: it.dayAdded }
-    private val years = entries.mapTo(sortedSetOf(currentYear)) { (it.row.values.date ?: it.dayAdded).year }.toList()
+    private val entries = rows.map { Entry(it, it.values.date ?: it.dayAdded(zone), texts?.get(it.id)) }
+        .sortedByDescending { it.day }
+    private val years = entries.mapTo(sortedSetOf(currentYear)) { it.day.year }.toList()
 
     /**
-     * The receipts that match [search]: those by merchant, note or total, then those that need their text. A receipt that
-     * cannot be judged stands in one line below: it is not read, or its date or total is missing or marked and it may still
-     * be the one. One added before the chosen date cannot be from later, so its missing or marked date is another one.
+     * The receipts that match [search]: those by merchant, note or total, then those that need their text. One without a
+     * date counts by the day it was added, as in the list.
      */
     fun search(search: Search): SearchResults {
         if (search.isEmpty) return SearchResults(search.criteria, null, years)
@@ -74,63 +64,31 @@ class SearchIndex(
         val total = search.total
         val found = mutableListOf<HomeListItem.Receipt>()
         val foundInText = mutableListOf<HomeListItem.Receipt>()
-        val lines = SearchLine.entries.associateWith { mutableListOf<HomeListItem.Receipt>() }
         for (entry in entries) {
             val row = entry.row
-            val values = row.values
             val others = words.filterNot { it.matches(row.amount) || it.isIn(entry.values) }
-            val isInText = others.isNotEmpty() && entry.text != null && others.all { it.isIn(entry.text.folded) }
-            val hasWords = others.isEmpty() || isInText
-            if (!hasWords && (texts == null || entry.isTextComplete)) continue
-            // The same in the results and below the lines.
-            val item = entry.item(if (words.isEmpty() || !hasWords) null else SearchMatch(words, inText = others, entry.text))
-
-            val hasTotal = total == null || row.amount?.let(total::contains) == true
-            if (!hasTotal && row.amount != null && !values.isTotalUnsure) continue
-
-            val hasDate = date == null || values.date?.let(date::contains) == true
-            if (!hasDate && (values.date != null && !values.isDateUnsure || entry.dayAdded < date.start)) {
-                // With the date alone these are simply the other receipts.
-                if (hasWords && hasTotal && (words.isNotEmpty() || total != null)) lines.getValue(SearchLine.OTHER_DATES) += item
-                continue
-            }
-            when {
-                hasWords && hasTotal && hasDate -> (if (isInText) foundInText else found) += item
-                entry.isNotRead -> lines.getValue(SearchLine.NOT_READ) += item
-                entry.isUnreadable -> lines.getValue(SearchLine.UNREADABLE) += item
-                !hasDate -> lines.getValue(SearchLine.DATE) += item
-                else -> lines.getValue(SearchLine.TOTAL) += item
-            }
+            if (others.isNotEmpty() && (entry.text == null || !others.all { it.isIn(entry.text.folded) })) continue
+            if (total != null && row.amount?.let(total::contains) != true) continue
+            if (date != null && entry.day !in date) continue
+            (if (others.isEmpty()) found else foundInText) += entry.item(SearchMatch(words, inText = others, entry.text))
         }
-        // Those added soonest after the chosen date first.
-        lines.getValue(SearchLine.DATE).sortBy { it.row.addedAtMillis }
 
         val items = mutableListOf<HomeListItem>()
         items += if (words.isEmpty()) receiptListItems(found.map { it.row }, emptyList(), zone) else found
         if (foundInText.isNotEmpty()) items += HomeListItem.InTextHeader
         items += foundInText
         // Until the texts are searched, too, nothing is said about what was not found.
-        if (texts != null) {
-            if (items.isEmpty()) {
-                items += HomeListItem.NothingFound(
-                    hasWords = words.isNotEmpty(),
-                    filterCount = search.filterCount,
-                    hasUnread = lines.getValue(SearchLine.NOT_READ).isNotEmpty(),
-                )
-            }
-            for ((line, receipts) in lines) {
-                if (receipts.isEmpty()) continue
-                val isOpen = line in search.openLines
-                items += HomeListItem.Line(line, receipts.size, isOpen)
-                if (isOpen) items += receipts
-            }
+        if (items.isEmpty() && texts != null) {
+            // The day a receipt was added is known; its words and total are not until it is read.
+            val unreadCount = if (words.isEmpty() && total == null) 0 else entries.count { !it.row.isRead }
+            items += HomeListItem.NothingFound(hasWords = words.isNotEmpty(), search.filterCount, unreadCount)
         }
         return SearchResults(search.criteria, items, years)
     }
 
     /** With its month and year, because no header says them. */
-    private fun Entry.item(match: SearchMatch?) =
-        HomeListItem.Receipt(row, row.ownDay(withMonth = true), addedOn = dayAdded.takeIf { row.values.date == null }, match)
+    private fun Entry.item(match: SearchMatch) =
+        HomeListItem.Receipt(row, row.ownDay(withMonth = true), addedOn = day.takeIf { row.values.date == null }, match)
 }
 
 /** Where a result matches: worked out only for the rows that are drawn. [inText] are the words that only the [text] has. */

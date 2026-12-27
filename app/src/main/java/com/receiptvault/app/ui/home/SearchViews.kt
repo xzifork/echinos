@@ -113,7 +113,6 @@ object SearchTestTags {
     fun removeFilter(panel: SearchPanel) = "search_remove_${panel.name}"
     fun panel(panel: SearchPanel) = "search_panel_${panel.name}"
     fun month(month: Int) = "search_month_$month"
-    fun line(line: SearchLine) = "search_line_${line.name}"
 }
 
 /** The top bar of the list with receipts: what opens the search, in place of the app's title, and [actions]. */
@@ -333,8 +332,15 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
     ) {
         Row(
             Modifier
-                .expandable(isOpen, onClick)
-                .semantics { contentDescription = description }
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics {
+                    contentDescription = description
+                    val toggle = {
+                        onClick()
+                        true
+                    }
+                    if (isOpen) collapse(action = toggle) else expand(action = toggle)
+                }
                 .testTag(SearchTestTags.filter(filter))
                 .heightIn(min = 48.dp)
                 .padding(start = 16.dp, end = if (hasRemove) 0.dp else 12.dp),
@@ -342,7 +348,14 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(value ?: name, style = ReceiptVaultTheme.type.button, color = colors.ink, maxLines = 1, softWrap = false)
-            if (!hasRemove) Chevron(if (isOpen) UP else DOWN, colors.ink)
+            if (!hasRemove) {
+                Icon(
+                    painterResource(R.drawable.ic_chevron),
+                    contentDescription = null,
+                    tint = colors.ink,
+                    modifier = Modifier.size(SMALL_ICON).rotate(if (isOpen) 180f else 0f),
+                )
+            }
         }
         if (hasRemove) {
             AppIconButton(
@@ -358,24 +371,6 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
 
 /** The size of the icons beside the filters' names. */
 private val SMALL_ICON = 18.dp
-
-private const val DOWN = 0f
-private const val UP = 180f
-
-@Composable
-private fun Chevron(degrees: Float, color: Color) {
-    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = color, modifier = Modifier.size(SMALL_ICON).rotate(degrees))
-}
-
-/** A button that opens and closes something in place; TalkBack says which. */
-private fun Modifier.expandable(isOpen: Boolean, onClick: () -> Unit): Modifier = clickable(role = Role.Button, onClick = onClick)
-    .semantics {
-        val toggle = {
-            onClick()
-            true
-        }
-        if (isOpen) collapse(action = toggle) else expand(action = toggle)
-    }
 
 /** One year's months, the whole year, and the arrows to the other years with receipts, placed as in the editor's calendar. */
 @Composable
@@ -524,47 +519,17 @@ fun InTextHeader(modifier: Modifier = Modifier) {
     )
 }
 
-/** One line below the results; it opens in place. */
-@Composable
-fun SearchLineRow(item: HomeListItem.Line, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = ReceiptVaultTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .background(colors.bg)
-            .expandable(item.isOpen, onClick)
-            .testTag(SearchTestTags.line(item.line))
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            text = stringResource(item.line.text, item.count),
-            style = ReceiptVaultTheme.type.button,
-            color = colors.ink,
-            modifier = Modifier.weight(1f, fill = false),
-        )
-        Chevron(if (item.isOpen) UP else DOWN, colors.ink)
-    }
-}
-
-private val SearchLine.text: Int
-    @StringRes get() = when (this) {
-        SearchLine.DATE -> R.string.search_line_date
-        SearchLine.TOTAL -> R.string.search_line_total
-        SearchLine.OTHER_DATES -> R.string.search_line_other_dates
-        SearchLine.UNREADABLE -> R.string.search_line_unreadable
-        SearchLine.NOT_READ -> R.string.search_line_not_read
-    }
-
-/** "No receipts found", with a tip for words alone, or a button that removes the filters. */
+/** "No receipts found", with how many are not read yet or a tip for words alone, and a button that removes the filters. */
 @Composable
 fun NothingFound(item: HomeListItem.NothingFound, onRemoveFilters: () -> Unit) {
     ListMessage(
         title = stringResource(R.string.search_nothing),
         titleTag = SearchTestTags.NOTHING,
-        hint = stringResource(R.string.search_nothing_words).takeIf { item.hasWords && item.filterCount == 0 && !item.hasUnread },
+        hint = when {
+            item.unreadCount > 0 -> pluralStringResource(R.plurals.search_nothing_unread, item.unreadCount, item.unreadCount)
+            item.hasWords && item.filterCount == 0 -> stringResource(R.string.search_nothing_words)
+            else -> null
+        },
         hintTag = SearchTestTags.NOTHING_HINT,
         modifier = Modifier
             .fillMaxWidth()

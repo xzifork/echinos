@@ -8,22 +8,6 @@ import kotlinx.serialization.Serializable
 /** The panels under the filter buttons. */
 enum class SearchPanel { DATE, TOTAL }
 
-/** The lines below the results, in their order: what the search cannot judge, and what only the date leaves out. */
-enum class SearchLine {
-    /** The date is missing, or marked "?" and outside the chosen one. */
-    DATE,
-
-    /** The same for the total. */
-    TOTAL,
-
-    /** Everything but the date matches. */
-    OTHER_DATES,
-
-    /** A page could not be read, or nothing was found on them. */
-    UNREADABLE,
-    NOT_READ,
-}
-
 /** One [month] (1 to 12) of a [year], or the whole year. */
 @Serializable
 @Immutable
@@ -49,7 +33,7 @@ data class TotalFilter(val from: String?, val to: String?) {
 }
 
 /**
- * An open search: what was typed and chosen, and what is open. Kept in saved UI state only.
+ * An open search: what was typed and chosen, and the open panel. Kept in saved UI state only.
  *
  * @param from the text of the total panel's first field, [to] of its second.
  * @param shownYear the year the date panel shows; set while that is open.
@@ -63,7 +47,6 @@ data class Search(
     val to: String = "",
     val panel: SearchPanel? = null,
     val shownYear: Int? = null,
-    val openLines: Set<SearchLine> = emptySet(),
 ) {
     /** The chosen totals. While "To" is below "From", which it is while it is typed, only "From" counts. */
     val total: TotalFilter?
@@ -110,9 +93,6 @@ data class Search(
     }
 
     fun withoutFilters(): Search = copy(date = null, from = "", to = "")
-
-    fun lineTapped(line: SearchLine): Search =
-        copy(openLines = if (line in openLines) openLines - line else openLines + line)
 
     companion object {
         private fun typedAmount(text: String): String? = StoredValues.amount(text.trimEnd('.', ','))

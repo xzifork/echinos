@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -20,19 +19,15 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
-import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
@@ -356,25 +351,6 @@ class SearchScreenTest {
     }
 
     @Test
-    fun everyLine_opensInPlace() {
-        setHome(Search("market", DateFilter(2026, 10)))
-        composeRule.onNodeWithText("1 with date missing or unsure").assertIsDisplayed()
-        composeRule.onNodeWithText("1 couldn't be read").assertIsDisplayed()
-        composeRule.onNodeWithText("2 with other dates").assertIsDisplayed()
-        val before = search
-        val count = rowCount()
-        for ((line, own) in listOf(SearchLine.DATE to 1, SearchLine.OTHER_DATES to 2, SearchLine.UNREADABLE to 1)) {
-            val row = node(SearchTestTags.line(line))
-            row.performSemanticsAction(SemanticsActions.Expand)
-            assertEquals("$line", count + own, rowCount())
-            assertEquals(true, SemanticsActions.Collapse in row.fetchSemanticsNode().config)
-            row.performClick()
-            assertEquals("$line", count, rowCount())
-        }
-        assertEquals("The date and the words stay", before, search)
-    }
-
-    @Test
     fun nothingFound_saysWhatHelps_andRemovesTheFilters() {
         setHome(Search("batteries"))
         node(SearchTestTags.NOTHING).assertTextEquals("No receipts found")
@@ -383,8 +359,12 @@ class SearchScreenTest {
 
         rows = ScreenshotSamples.searchUnreadRows
         composeRule.waitForIdle()
-        assertGone(SearchTestTags.NOTHING_HINT)
-        composeRule.onNodeWithText("120 not read yet").assertIsDisplayed()
+        node(SearchTestTags.NOTHING_HINT).assertTextEquals("120 receipts not read yet.")
+        rows = ScreenshotSamples.searchUnreadRows.dropLast(119)
+        search = Search(from = "4000")
+        composeRule.waitForIdle()
+        node(SearchTestTags.NOTHING_HINT).assertTextEquals("1 receipt not read yet.")
+        node(SearchTestTags.REMOVE_FILTERS).assertIsDisplayed()
 
         rows = ScreenshotSamples.searchRows
         search = Search("bakery", DateFilter(2026, 7), from = "40")
@@ -402,14 +382,8 @@ class SearchScreenTest {
     }
 
     @Test
-    fun belowOtherDates_aReceiptShowsWhereItMatched() {
-        setHome(Search("farmers", DateFilter(2026, 11)))
-        composeRule.onAllNodesWithTag(SearchTestTags.TEXT_LINE, useUnmergedTree = true).assertCountEquals(0)
-        composeRule.onNodeWithText("1 with other dates").performClick()
-        composeRule.onNodeWithTag(SearchTestTags.TEXT_LINE, useUnmergedTree = true).assertTextEquals("FARMERS MARKET EGGS 12CT")
-
-        search = Search("flower", DateFilter(2026, 11), openLines = setOf(SearchLine.OTHER_DATES))
-        composeRule.waitForIdle()
+    fun aResultFromItsNote_showsTheWordsInBold() {
+        setHome(Search("flower"))
         val note = composeRule.onNodeWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNode()
             .config[SemanticsProperties.Text].single()
         assertEquals(listOf("flower"), note.spanStyles.map { note.text.substring(it.start, it.end) })

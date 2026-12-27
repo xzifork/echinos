@@ -104,15 +104,13 @@
     <!-- The header above the receipts found only by the text on them; TalkBack also reads the line that matches. -->
     <string name="search_in_text">Found in the text</string>
     <string name="search_row_description_text">%1$s, in the text: %2$s</string>
-    <!-- The lines below the results: receipts the search cannot judge. -->
-    <string name="search_line_date">%1$d with date missing or unsure</string>
-    <string name="search_line_total">%1$d with total missing or unsure</string>
-    <string name="search_line_other_dates">%1$d with other dates</string>
-    <string name="search_line_unreadable">%1$d couldn\'t be read</string>
-    <string name="search_line_not_read">%1$d not read yet</string>
-    <!-- No receipt matches: a tip for words alone; with one or two filters, a button that keeps the words. -->
+    <!-- No receipt matches: how many are not read yet, or a tip for words alone; with one or two filters, a button that keeps the words. -->
     <string name="search_nothing">No receipts found</string>
     <string name="search_nothing_words">Try fewer letters, the total or a word on the receipt.</string>
+    <plurals name="search_nothing_unread">
+        <item quantity="one">%d receipt not read yet.</item>
+        <item quantity="other">%d receipts not read yet.</item>
+    </plurals>
     <plurals name="search_remove_filters">
         <item quantity="one">Remove filter</item>
         <item quantity="other">Remove filters</item>

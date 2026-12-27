@@ -44,10 +44,9 @@ data class PageToRead(
     @ColumnInfo(name = "ocr_attempts") val ocrAttempts: Int,
 )
 
-/** What a search needs of one page of a receipt: its status and the text read from it. */
+/** What a search needs of one page of a receipt: the text read from it. */
 data class PageText(
     @ColumnInfo(name = "receipt_id") val receiptId: Long,
-    @ColumnInfo(name = "ocr_status") val status: String,
     /** The page's rows ([ReceiptPageEntity.ocrText]). */
     @ColumnInfo(name = "ocr_text") val text: String?,
 )
@@ -76,7 +75,7 @@ abstract class ReceiptDao {
 
     /** The text of every page of the receipts that are not in the trash, each receipt's pages in order: for a search. */
     @Query(
-        "SELECT p.receipt_id, p.ocr_status, p.ocr_text FROM receipt_pages p JOIN receipts r ON r.id = p.receipt_id " +
+        "SELECT p.receipt_id, p.ocr_text FROM receipt_pages p JOIN receipts r ON r.id = p.receipt_id " +
             "WHERE r.deleted_at IS NULL ORDER BY p.receipt_id, p.page_index",
     )
     abstract fun observePageTexts(): Flow<List<PageText>>

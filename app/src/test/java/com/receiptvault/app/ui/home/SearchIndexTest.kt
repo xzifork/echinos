@@ -1,8 +1,6 @@
 package com.receiptvault.app.ui.home
 
-import com.receiptvault.app.data.OcrStatus
 import com.receiptvault.app.data.PageText
-import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -13,12 +11,12 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** What a search finds, and what its lines say about the receipts it cannot judge. */
+/** What a search finds. */
 class SearchIndexTest {
 
     private class Sample(val row: ReceiptRow, val pages: List<PageText>)
 
-    /** [text] is what was read from its one page; [statuses] are those of its pages. */
+    /** [text] is what was read from its one page. */
     private fun receipt(
         id: Long,
         merchant: String? = null,
@@ -29,23 +27,21 @@ class SearchIndexTest {
         added: String = "2026-11-28",
         isDateUnsure: Boolean = false,
         isTotalUnsure: Boolean = false,
-        statuses: List<String> = listOf(OcrStatus.DONE),
-        status: ReadStatus? = null,
+        isRead: Boolean = true,
         sign: String = "$",
     ) = Sample(
         row = ReceiptRow(
             id = id,
             uuid = "uuid-$id",
             addedAtMillis = LocalDate.parse(added).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + id,
-            pageCount = statuses.size,
+            pageCount = 1,
             thumbnail = null,
             values = ShownValues(merchant, total?.let { sign + it }, date?.let(LocalDate::parse), isTotalUnsure, isDateUnsure),
-            status = status,
-            isRead = OcrStatus.PENDING !in statuses,
+            isRead = isRead,
             note = note,
             amount = total,
         ),
-        pages = statuses.map { PageText(id, it, text.takeIf { _ -> it == OcrStatus.DONE }) },
+        pages = listOf(PageText(id, text)),
     )
 
     private fun index(vararg samples: Sample, textsLoaded: Boolean = true) = SearchIndex(
@@ -59,18 +55,7 @@ class SearchIndexTest {
 
     private fun List<HomeListItem>.ids(): List<Long> = filterIsInstance<HomeListItem.Receipt>().map { it.row.id }
 
-    /** The results, without the lines. */
-    private fun List<HomeListItem>.results(): List<Long> = takeWhile { it !is HomeListItem.Line }.ids()
-
-    private fun List<HomeListItem>.lines(): Map<SearchLine, Int> =
-        filterIsInstance<HomeListItem.Line>().associate { it.line to it.count }
-
-    /** The receipts of [line], once it is opened. */
-    private fun SearchIndex.opened(search: Search, line: SearchLine): List<Long> =
-        items(search.copy(openLines = setOf(line))).dropWhile { (it as? HomeListItem.Line)?.line != line }.drop(1)
-            .takeWhile { it is HomeListItem.Receipt }.ids()
-
-    private fun found(sample: Sample, words: String) = sample.row.id in index(sample).items(Search(words)).results()
+    private fun found(sample: Sample, words: String) = sample.row.id in index(sample).items(Search(words)).ids()
 
     // --- Matching ---
 
@@ -153,7 +138,6 @@ class SearchIndexTest {
         val items = index.items(Search("market"))
         assertEquals(listOf(5L, 3L, 1L, 4L, 7L, 2L), items.ids())
         assertEquals(4, items.indexOf(HomeListItem.InTextHeader))
-        assertEquals(emptyMap<SearchLine, Int>(), items.lines())
         val inText = items.last() as HomeListItem.Receipt
         assertEquals("FARMERS MARKET EGGS 3.99", inText.match!!.line!!.text)
         assertEquals(listOf(8..13), inText.match.line!!.marks)
@@ -195,68 +179,30 @@ class SearchIndexTest {
         receipt(3, "MARKET", date = "2026-11-04", isDateUnsure = true, added = "2026-11-05"),
         receipt(4, "MARKET", added = "2026-11-02"),
         receipt(5, "MARKET", date = "2026-09-30"),
-        receipt(6, "MARKET", added = "2026-09-30"),
-        receipt(7, "MARKET", date = "2026-09-04", isDateUnsure = true, added = "2026-09-06"),
-        receipt(8, "BAKERY", date = "2026-09-04"),
+        receipt(6, "MARKET", added = "2026-10-15"),
+        receipt(7, "MARKET", date = "2026-09-04", isDateUnsure = true, added = "2026-10-06"),
+        receipt(8, "BAKERY", date = "2026-10-04"),
         receipt(9, "MARKET", date = "2025-10-04"),
     )
 
     @Test
-    fun aMonth_findsItsReceipts_alsoUnsureOnes_andListsTheRestThatMayBeFromIt() {
+    fun aMonth_findsItsReceipts_anUnsureDateAsItIsShown_andNoDateByTheDayAdded() {
         val index = index(*dated)
-        val search = Search(date = oct)
-        assertEquals(listOf(2L, 1L), index.items(search).results())
-        // Those added before October are not from it; with the date alone the others are not worth a line.
-        assertEquals(mapOf(SearchLine.DATE to 2), index.items(search).lines())
-        assertEquals("The one added soonest after it first", listOf(4L, 3L), index.opened(search, SearchLine.DATE))
+        assertEquals(listOf(2L, 6L, 8L, 1L), index.items(Search(date = oct)).ids())
+        assertEquals(listOf(2L, 6L, 1L), index.items(Search("market", date = oct)).ids())
     }
 
     @Test
     fun aYear_findsAllItsMonths() {
-        assertEquals(listOf(3L, 2L, 1L, 5L, 8L, 7L), index(*dated).items(Search(date = DateFilter(2026))).results())
-        assertEquals(listOf(9L), index(*dated).items(Search(date = DateFilter(2025))).results())
-    }
-
-    @Test
-    fun withWords_theLinesHoldWhatTheDateLeavesOut_andOtherDatesOpensLikeTheRest() {
-        val index = index(*dated)
-        val search = Search("market", date = oct)
-        val items = index.items(search)
-        assertEquals(listOf(2L, 1L), items.results())
-        assertEquals(mapOf(SearchLine.DATE to 2, SearchLine.OTHER_DATES to 4), items.lines())
-        assertEquals(listOf(5L, 6L, 7L, 9L), index.opened(search, SearchLine.OTHER_DATES))
-        val all = index.items(search.copy(date = null))
-        assertEquals(items.results().size + items.lines().values.sum(), all.results().size)
-        assertEquals(emptyMap<SearchLine, Int>(), all.lines())
-        val opened = search.lineTapped(SearchLine.OTHER_DATES)
-        assertEquals(search.copy(openLines = setOf(SearchLine.OTHER_DATES)), opened)
-        assertEquals(search, opened.lineTapped(SearchLine.OTHER_DATES))
-    }
-
-    @Test
-    fun belowTheLines_receiptsThatHaveTheWords_sayWhere_likeTheResults() {
-        val index = index(
-            receipt(1, "BIGMART", date = "2026-11-20", text = "GRAPES\nFARMERS MARKET EGGS\t3.99"),
-            receipt(2, "QUICK CLEAN", date = "2026-09-12", note = "by the flower market"),
-            receipt(3, "BIGMART", text = "MARKET BAG"),
-            receipt(4, statuses = listOf(OcrStatus.PENDING)),
-        )
-        val items = index.items(Search("market", oct, openLines = SearchLine.entries.toSet()))
-        val matches = items.filterIsInstance<HomeListItem.Receipt>().associate { it.row.id to it.match }
-        assertEquals(setOf(1L, 2L, 3L, 4L), matches.keys)
-        assertEquals("FARMERS MARKET EGGS 3.99", matches[1L]!!.line!!.text)
-        assertEquals(listOf(8..13), matches[1L]!!.line!!.marks)
-        assertNull("Its note matched", matches[2L]!!.line)
-        assertEquals(listOf(14..19), matches[2L]!!.inNote("by the flower market").marks)
-        assertEquals("MARKET BAG", matches[3L]!!.line!!.text)
-        assertNull("Not known to have the word", matches[4L])
+        assertEquals(listOf(3L, 4L, 2L, 6L, 8L, 1L, 5L, 7L), index(*dated).items(Search(date = DateFilter(2026))).ids())
+        assertEquals(listOf(9L), index(*dated).items(Search(date = DateFilter(2025))).ids())
     }
 
     @Test
     fun theYears_areThoseWithAReceipt_andTheCurrentOne() {
         val index = index(receipt(1, date = "2024-05-05"), receipt(2, date = "2062-05-05"), receipt(3, added = "2025-01-01"))
         assertEquals(listOf(2024, 2025, 2026, 2062), index.search(Search()).years)
-        assertEquals(listOf(2L), index.items(Search(date = DateFilter(2062, 5))).results())
+        assertEquals(listOf(2L), index.items(Search(date = DateFilter(2062, 5))).ids())
     }
 
     // --- The total ---
@@ -267,14 +213,11 @@ class SearchIndexTest {
             receipt(1, "A", "39.99"), receipt(2, "A", "40"), receipt(3, "A", "60"), receipt(4, "A", "60.01"),
             receipt(5, "A", "50", isTotalUnsure = true), receipt(6, "A", "5", isTotalUnsure = true), receipt(7, "A"), receipt(8, "A", "-50"),
         )
-        fun results(search: Search) = index.items(search).results().sorted()
+        fun results(search: Search) = index.items(search).ids().sorted()
         assertEquals("A refund counts without its sign", listOf(2L, 3L, 5L, 8L), results(Search(from = "40", to = "60")))
         assertEquals(listOf(2L, 3L, 4L, 5L, 8L), results(Search(from = "40.")))
         assertEquals(listOf(1L, 2L, 3L, 5L, 6L, 8L), results(Search(to = "60")))
         assertEquals("The same with words", listOf(2L, 3L, 5L, 8L), results(Search("a", from = "40", to = "60")))
-        val search = Search(from = "40", to = "60")
-        assertEquals(mapOf(SearchLine.TOTAL to 2), index.items(search).lines())
-        assertEquals(listOf(7L, 6L), index.opened(search, SearchLine.TOTAL))
     }
 
     @Test
@@ -283,7 +226,7 @@ class SearchIndexTest {
         var search = Search(panel = SearchPanel.TOTAL)
         for ((from, to) in listOf("4" to "", "40" to "", "40" to "6", "40" to "60")) {
             search = search.copy(from = from, to = to)
-            assertEquals("$from, $to", listOf(1L), index.items(search).results())
+            assertEquals("$from, $to", listOf(1L), index.items(search).ids())
         }
         assertEquals(TotalFilter("40", null).from to null, search.copy(to = "6").total!!.let { it.from to it.to })
         assertEquals("6" to "40", search.copy(to = "6").panelClosed().let { it.from to it.to })
@@ -328,75 +271,45 @@ class SearchIndexTest {
             receipt(7, "MARKET", null, null), receipt(8, "MARKET", null, "2026-09-03"),
         )
         val search = Search("market", date = oct, from = "40", to = "60")
-        assertEquals(listOf(1L), index.items(search).results())
-        assertEquals(mapOf(SearchLine.DATE to 2, SearchLine.TOTAL to 1, SearchLine.OTHER_DATES to 1), index.items(search).lines())
-        assertEquals(listOf(6L, 7L), index.opened(search, SearchLine.DATE))
-        assertEquals("Everything without the words", listOf(4L, 1L), index.items(search.copy(words = "")).results())
+        assertEquals(listOf(1L), index.items(search).ids())
+        assertEquals("Everything without the words", listOf(4L, 1L), index.items(search.copy(words = "")).ids())
     }
 
     // --- What was not read ---
 
     private val unread = arrayOf(
         receipt(1, "MARKET", "50", "2026-10-03", text = "EGGS"),
-        receipt(2, statuses = listOf(OcrStatus.PENDING)),
-        receipt(3, statuses = listOf(OcrStatus.FAILED), status = ReadStatus.UNREADABLE),
-        receipt(4, "BAKERY", "9", "2026-10-04", text = "BREAD", statuses = listOf(OcrStatus.DONE, OcrStatus.FAILED)),
-        receipt(5, statuses = listOf(OcrStatus.PENDING), added = "2026-09-30"),
-        receipt(6, statuses = listOf(OcrStatus.DONE), status = ReadStatus.UNREADABLE, added = "2026-09-29"),
-        receipt(7, "MARKET", "50", "2026-10-05", statuses = listOf(OcrStatus.PENDING, OcrStatus.PENDING)),
+        receipt(2, isRead = false),
+        receipt(3),
+        receipt(4, note = "from the market", isRead = false),
+        receipt(5, "BAKERY", "9", "2026-10-04", text = "BREAD", isRead = false),
     )
 
     @Test
-    fun unreadReceipts_standInTheirLines_unlessTheyMatchAnyway() {
+    fun unreadAndUnreadableReceipts_areFoundByWhatIsKnownOfThem() {
         val index = index(*unread)
-        val words = Search("market")
-        assertEquals(listOf(7L, 1L), index.items(words).results())
-        assertEquals(mapOf(SearchLine.UNREADABLE to 3, SearchLine.NOT_READ to 2), index.items(words).lines())
-        assertEquals(listOf(3L, 4L, 6L).toSet(), index.opened(words, SearchLine.UNREADABLE).toSet())
-        assertEquals(listOf(2L, 5L), index.opened(words, SearchLine.NOT_READ).sorted())
-
-        // The partly read one is known to be from October and to have another total.
-        assertEquals(listOf(7L, 4L, 1L), index.items(Search(date = oct)).results())
-        assertEquals("Not those added before it", mapOf(SearchLine.UNREADABLE to 1, SearchLine.NOT_READ to 1), index.items(Search(date = oct)).lines())
-        assertEquals(mapOf(SearchLine.UNREADABLE to 2, SearchLine.NOT_READ to 2), index.items(Search(from = "40")).lines())
-        assertEquals("A match in what was read counts", listOf(4L), index.items(Search("bread")).results())
-    }
-
-    @Test
-    fun everyReceipt_standsOnce_whateverIsSearched() {
-        val all = dated.map { Sample(it.row.copy(id = it.row.id + 100, uuid = "d${it.row.id}"), it.pages.map { p -> p.copy(receiptId = p.receiptId + 100) }) } + unread
-        val index = index(*all.toTypedArray())
-        for (words in listOf("", "market", "x")) for (date in listOf(null, oct, DateFilter(2025))) for (from in listOf("", "40")) {
-            val search = Search(words, date, from, openLines = SearchLine.entries.toSet())
-            if (search.isEmpty) continue
-            val items = index.items(search)
-            assertEquals("$search", items.map { it.key }.distinct(), items.map { it.key })
-            // Each line's number is what follows it.
-            items.forEachIndexed { i, item ->
-                if (item is HomeListItem.Line && item.isOpen) {
-                    assertEquals("$search $item", item.count, items.drop(i + 1).takeWhile { it is HomeListItem.Receipt }.size)
-                }
-            }
-        }
+        assertEquals(listOf(4L, 1L), index.items(Search("market")).ids())
+        assertEquals("One page is read", listOf(5L), index.items(Search("bread")).ids())
+        assertEquals(listOf(5L), index.items(Search(to = "10")).ids())
+        assertEquals("By the day they were added", listOf(4L, 3L, 2L), index.items(Search(date = DateFilter(2026, 11))).ids())
     }
 
     // --- No match ---
 
     @Test
-    fun nothingFound_saysWhatWasSearched_aboveTheLines() {
-        val index = index(*unread)
-        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 0, hasUnread = true), index.items(Search("zebra")).first())
-        assertEquals(mapOf(SearchLine.UNREADABLE to 3, SearchLine.NOT_READ to 3), index.items(Search("zebra")).lines())
-        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 1, hasUnread = true), index.items(Search("zebra", oct)).first())
-        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, hasUnread = false), index(receipt(1, "A", "4")).items(Search(from = "5")).single())
-        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 2, hasUnread = false), index(receipt(1, "A", "4")).items(Search(date = oct, from = "5", to = "6")).single())
+    fun nothingFound_countsTheUnreadReceipts_unlessOnlyADateIsChosen() {
+        fun nothing(search: Search, vararg samples: Sample) = index(*samples).items(search).single() as HomeListItem.NothingFound
+        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 0, unreadCount = 3), nothing(Search("zebra"), *unread))
+        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 1, unreadCount = 3), nothing(Search("zebra", oct), *unread))
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, unreadCount = 3), nothing(Search(from = "60"), *unread))
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, unreadCount = 0), nothing(Search(date = DateFilter(2025)), *unread))
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 2, unreadCount = 0), nothing(Search(date = oct, from = "5"), receipt(1, "A", "4")))
     }
 
     @Test
     fun whileTheTextsLoad_theValuesAreFound_andNothingIsSaidAboutTheRest() {
         val index = index(*unread, textsLoaded = false)
-        assertEquals(listOf(7L, 1L), index.items(Search("market")).ids())
-        assertEquals(2, index.items(Search("market")).size)
+        assertEquals(listOf(4L, 1L), index.items(Search("market")).ids())
         assertEquals(emptyList<HomeListItem>(), index.items(Search("zebra")))
     }
 

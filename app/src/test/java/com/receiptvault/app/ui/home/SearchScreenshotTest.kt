@@ -161,14 +161,9 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
     @Test
     fun longestButtons() = capture("longest_buttons", Search(date = DateFilter(2026, 11), from = "1234.50", to = "2345.60"))
 
+    /** Also one with an unsure date and one without a date. */
     @Test
-    fun linesClosed() = capture("lines_closed", Search(date = oct), ScreenshotSamples.searchUnreadRows)
-
-    @Test
-    fun lineOpened() = capture("line_opened", Search(date = oct, openLines = setOf(SearchLine.DATE)))
-
-    @Test
-    fun otherDatesOpened() = capture("other_dates_opened", Search("market", oct, openLines = setOf(SearchLine.OTHER_DATES)))
+    fun dateResults() = capture("date_results", Search(date = DateFilter(2026, 11)))
 
     @Test
     fun noMatch() = capture("no_match", Search("batteries"), keyboard = KEYBOARD, focused = SearchTestTags.FIELD)
@@ -183,6 +178,9 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
     fun noMatchNotRead() = capture(
         "no_match_not_read", Search("umbrella"), ScreenshotSamples.searchUnreadRows, ReadingState.PLAY_SERVICES_OUTDATED,
     )
+
+    @Test
+    fun noMatchNotReadFilter() = capture("no_match_not_read_filter", Search("umbrella", from = "40"), ScreenshotSamples.searchUnreadRows)
 
     /** Tablets turn. */
     @Test

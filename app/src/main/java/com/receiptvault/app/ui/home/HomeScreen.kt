@@ -144,7 +144,6 @@ object HomeTestTags {
 /** The lazy list's content type of a header (also used to find its height). */
 private const val HEADER_TYPE = "header"
 private const val RECEIPT_TYPE = "receipt"
-private const val LINE_TYPE = "line"
 
 /**
  * The list: the search field, or the app's name while there are no receipts, with one ⋮ button whose menu has Export
@@ -527,10 +526,6 @@ private fun ReceiptList(
                 }
                 is HomeListItem.NothingFound -> item(key = item.key, contentType = item.key) {
                     NothingFound(item, onRemoveFilters = { onSearchChange(Search::withoutFilters) })
-                }
-                // A header, too, so the one above it does not stand over its receipts.
-                is HomeListItem.Line -> stickyHeader(key = item.key, contentType = LINE_TYPE) {
-                    SearchLineRow(item, onClick = { onSearchChange { it.lineTapped(item.line) } })
                 }
                 HomeListItem.InTextHeader -> stickyHeader(key = item.key, contentType = HEADER_TYPE) { InTextHeader() }
                 HomeListItem.LastAddedHeader, is HomeListItem.MonthHeader -> stickyHeader(key = item.key, contentType = HEADER_TYPE) {

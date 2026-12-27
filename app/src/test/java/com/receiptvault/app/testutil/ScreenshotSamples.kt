@@ -1,6 +1,5 @@
 package com.receiptvault.app.testutil
 
-import com.receiptvault.app.data.OcrStatus
 import com.receiptvault.app.data.PageText
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
@@ -103,9 +102,8 @@ object ScreenshotSamples {
     /** What [search] finds in [rows]. */
     fun searchResults(search: Search, rows: List<ReceiptRow> = searchRows, zone: ZoneId = ZoneId.of("America/Los_Angeles")): SearchResults {
         val pages = rows.flatMap { row ->
-            val status = if (!row.isRead) OcrStatus.PENDING else if (row.status == ReadStatus.UNREADABLE) OcrStatus.FAILED else OcrStatus.DONE
             val text = if (row.id == SEARCH_IN_TEXT) "WHOLE MILK 1GAL\t3.49\nFARMERS MARKET EGGS 12CT\nTOTAL\t171.02" else row.values.merchant
-            List(row.pageCount) { PageText(row.id, status, text.takeIf { status == OcrStatus.DONE }) }
+            List(row.pageCount) { PageText(row.id, text) }
         }
         return SearchIndex(rows, ReceiptText.byReceipt(pages, null), zone, currentYear = 2026).search(search)
     }

@@ -60,14 +60,9 @@ sealed interface HomeListItem {
         override val key: String get() = "in-text"
     }
 
-    /** "No receipts found", with what helps. */
-    data class NothingFound(val hasWords: Boolean, val filterCount: Int, val hasUnread: Boolean) : HomeListItem {
+    /** "No receipts found", with what helps; [unreadCount] receipts are not read yet and may match later. */
+    data class NothingFound(val hasWords: Boolean, val filterCount: Int, val unreadCount: Int) : HomeListItem {
         override val key: String get() = "nothing-found"
-    }
-
-    /** One of the lines below the results; while it [isOpen], its [count] receipts follow. */
-    data class Line(val line: SearchLine, val count: Int, val isOpen: Boolean) : HomeListItem {
-        override val key: String get() = "line-$line"
     }
 }
 
