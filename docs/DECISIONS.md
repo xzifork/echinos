@@ -60,7 +60,7 @@ Only what the owner decided, one line each, with the reason and its origin: "(ow
 - Search starts in a field at the top in place of the title, not from a button at the bottom, because typing cannot be done with one hand anyway (owner decision, 2026-12-27).
 - The date filter takes one month or a whole year, no spans and no single days, because a tap then always means the same and the day is what is misread most (approved by the owner, 2026-12-27).
 - The price filter is a range, From and To, and its button is called "Total", the app's word (approved by the owner, 2026-12-27).
-- With a filter set, receipts whose date or total is missing or unsure stand in one line below the results that opens, so that they do not look lost (approved by the owner, 2026-12-27).
+- A search shows only the receipts that match, with nothing below them (supersedes lines that opened the receipts whose date or total is missing or unsure, that couldn't be read or are not read yet, because these came up under every search without matching it, and the lines piled up) (owner decision, 2026-12-27).
 - Search leaves out receipts in the trash (owner decision, 2026-12-27) and shop names spelled almost the same, because those found only about 2.4 % more receipts for one more group of results (approved by the owner, 2026-12-27).
 - A search is still there after using another app and ends when the app is removed from Recents (approved by the owner, 2026-12-27).
 
