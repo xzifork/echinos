@@ -113,4 +113,6 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 ## A small model of our own for the values (not decided)
 
-- Train a very small model that picks the shop name (perhaps later the total and date) from the rows the text recognition read, on the device and offline, instead of rules.
+- Train a very small model that picks the shop name, the total and the date together from the rows the text recognition read, on the device and offline, instead of rules. The owner wants to train it.
+- When the model is unsure, the page can be read again in another way; a value still in doubt, the shop name included, is shown with "?" and not left out.
+- The training photos should be spread over the kinds of receipts about as ordinary people get them in person; the present test photos hold too many hotel bills.
