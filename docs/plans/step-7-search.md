@@ -23,7 +23,7 @@ Approved by the owner, 2026-12-27. Numbers in brackets are the drawings in `docs
 
 - **Only what matches shows**, with nothing below the results. A date marked "?" counts as shown, and a receipt without a date counts by the day it was added, where the list puts it. A receipt that is not read yet or couldn't be read is found by the values and the note it has.
 - **Trash**: receipts in the trash are not searched.
-- **No match (11, 12, 13)**: "No receipts found". With words only, the tip "Try fewer letters, the total or a word on the receipt.". With words or a total, while receipts are not read yet, "120 receipts not read yet." stands there instead of the tip. With a filter, the button "Remove filter", or "Remove filters" for two, which keeps the words. The "Update Google Play services" card stays visible during a search.
+- **No match (11, 12, 13)**: "No receipts found". With words only, the tip "Try fewer letters, the total or a word on the receipt.". While receipts are not read yet, "120 receipts not read yet." stands there instead of the tip. With a filter, the button "Remove filter", or "Remove filters" for two, which keeps the words. The "Update Google Play services" card stays visible during a search.
 - **Leaving**: "←" ends the search and its filters, and the list is where it was. The phone's Back first closes the keyboard or panel, then ends the search. After opening a result or using another app, the search is still there; removing the app from Recents ends it. Saving a scan or photos started during a search ends it, so the new receipt is seen. A result moved to the trash leaves the results.
 - **200 % font size (14)**: the same, with the months in three columns; long filter buttons scroll sideways.
 
