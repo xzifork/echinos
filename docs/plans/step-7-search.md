@@ -9,7 +9,7 @@ Approved by the owner, 2026-12-27. Numbers in brackets are the drawings in `docs
 - **Results (3)**, newest first: merchant, note and total matches, then "Found in the text" with the line that matches, the word in bold there and in notes.
 - **Date (4, 5)**: the "Date" button lies directly on the keyboard, or on the Photos and Scan bar. It shows the months of a year; a tap filters by that month, a second tap on it removes it, and "All of 2026" takes the year. The arrows reach every year that has a receipt, also a wrongly read future one.
 - **Total (6, 7)**: "From" and "To", either of which may stay empty. A total marked "?" inside the range is a result; one outside it is in the line "with total missing or unsure" below. A refund counts without its minus sign. Currencies are not converted. Words, date and total work together.
-- **Filter buttons**: a chosen filter shows on its button, "Oct 2026 ✕". ✕ removes it; a tap on the text only opens its panel again. While the panel is open the button shows "Oct 2026 ⌃", and a tap closes the panel; so does scrolling the results. In landscape and on small phones the panel has a limited height and scrolls, as in the editor; it opens at the chosen month.
+- **Filter buttons**: a chosen filter shows on its button, "Oct 2026 ✕". ✕ removes it; a tap on the text only opens its panel again. While the panel is open the button shows "Oct 2026 ⌃", and a tap closes the panel; so does scrolling the results. On small phones the panel has a limited height and scrolls, as in the editor; it opens at the chosen month.
 - **Empty field**: it names the filter, so a filtered list does not pass for the whole one:
 
 | Filter set | Button | Empty field |
