@@ -18,8 +18,11 @@ Right values in %, every letter must be right. The total score is for orientatio
 | New rules for name, date and total together, against 0.2.1 | 3,115 | 57.3 | 84.9 | 82.9 | 202 / 24 / 71 better, nothing right became wrong; 5 dates that were empty are now wrong |
 | | set 1 | 66.3 | 79.0 | 93.0 | 7 / 0 / 4 better, 0 worse |
 | | set 2 | 66.0 | 83.8 | 92.9 | 6 / 0 / 2 better, 1 name worse (as above) |
+| The same, and tall rows (letters 2.6 times as high as wide) read once more at half height | 3,115 | 58.2 | 85.5 | 83.0 | the reading alone: names 31 better, 2 worse; totals 20 / 0; dates 4 / 0, 1 empty date became wrong. 18 % of the photos are read again, 20 % more time |
+| | set 1 | 67.3 | 78.5 | 93.0 | names 9 better, totals 1 worse (9.29 became 10.00, both with "?"), dates 4 better |
+| | set 2 | 67.5 | 84.8 | 93.4 | 9 / 2 / 3 better, 1 name worse (as above) |
 
-Lists and patches: `results/2026-12-27-rules/`. These rules are not in the app yet.
+Lists and patches: `results/2026-12-27-rules/`. The re-reading of tall rows: `results/2026-12-27-tall/`. These rules are not in the app yet.
 
 The sets of 200 are mostly ordinary US receipts (`new/1` in `receipt-photos`). Totals that are cut off the photo count as wrong when the app shows a guess with "?": 22 in set 1, 17 in set 2.
 
@@ -27,6 +30,8 @@ Why values are wrong (0.2.1 with the new rules for the name, 3,115 photos; every
 
 - Totals, 495: not printed at all 77 (a guess with "?"), a digit misread 53, handwritten 52, nothing usable read 49, a letter or lost point in the amount 34, the column of amounts dropped while building rows 33, the first digit or currency sign misread 32, total word misread or unknown 32, 0.00 on paid hotel bills 32, a payment's minus taken over 19.
 - Dates, 600: day first on the paper but read in the phone's order 137, digits lost 68, the row not found by ML Kit 57, a digit misread as another 41, another date preferred 42, handwritten 29, a letter for a digit 28, a slashed zero read as 8 or 9 28, the month's name misread 26, before 2000 24, "Nov12'16" read as "Nov 1216" 20.
+
+Not built: reading a photo again when the date or total is missing or marked and taking only that value: about 59 dates better, 1 worse, 6 empty ones wrong; totals 27 / 0 (missing only) or 42 / 3 (marked as well). It reads a third to a half of the photos again and needs a change of the database.
 
 Tried and left out: taking a dropped column of amounts back (25 better, 3 worse on the 3,115, but 0 better, 2 worse on set 2); a total at the end of a sentence (11 / 0, 8 of them one chain); a later total as the sum of the amounts between (5 / 1); day first when another date on the paper proves it (3 / 0, against the decision to read in the region's order); reading day first whenever the paper looks foreign (107 / 11); level rows for bent paper (1 / 3); one digit repaired from subtotal plus tax (5 / 8).
 
