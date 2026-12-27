@@ -49,16 +49,20 @@ import com.receiptvault.app.ui.ReceiptDetailKey
 import com.receiptvault.app.ui.TrashKey
 import com.receiptvault.app.ui.TrashedReceiptKey
 import com.receiptvault.app.ui.close
+import com.receiptvault.app.ui.components.AppSnackbarTestTags
 import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
+import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
 import com.receiptvault.app.ui.home.SearchPanel
 import com.receiptvault.app.ui.home.SearchTestTags
+import com.receiptvault.app.ui.home.text
 import com.receiptvault.app.ui.openReceipt
 import com.receiptvault.app.ui.openTrash
 import com.receiptvault.app.ui.openTrashedReceipt
 import com.receiptvault.app.ui.trash.TrashTestTags
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
@@ -191,6 +195,53 @@ class NavigationTest {
         backStack.close(TrashedReceiptKey(7))
         backStack.close(TrashKey)
         assertEquals(listOf<NavKey>(HomeKey), backStack.toList())
+    }
+
+    /** Of receipts that were not saved: they come back, one after the other, until each was closed. */
+    @Test
+    fun messagesThatStay_comeBackAfterAReceiptAndARecreation_untilTheyAreClosed() {
+        listWithOneReceipt(pages = 1)
+        val missing = List(2) { Uri.fromFile(File(composeRule.activity.cacheDir, "missing_$it.jpg")) }
+        val first = string(R.string.save_failed)
+        val second = HomeMessage.ImportedSome(0, 2).text(composeRule.activity.resources)
+        fun assertShows(message: String?) {
+            if (message != null) composeRule.waitUntilExactlyOneExists(hasText(message), timeoutMillis = 10_000)
+            composeRule.waitForIdle()
+            for (other in listOf(first, second) - listOfNotNull(message).toSet()) composeRule.onAllNodesWithText(other).assertCountEquals(0)
+        }
+        fun close() = composeRule.onNodeWithTag(AppSnackbarTestTags.DISMISS).performClick()
+
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(missing.take(1)) }
+        assertShows(first)
+        // The second one arrives while the first one stands.
+        composeRule.runOnUiThread {
+            activityHomeViewModel.onImagesPicked(missing)
+            activityHomeViewModel.onImportSeparatelyChosen()
+        }
+        composeRule.waitUntil(10_000) { !activityHomeViewModel.uiState.value.isSaving }
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertShows(first)
+        recreate()
+        assertShows(first)
+
+        close()
+        assertShows(second)
+        recreate()
+        assertShows(second)
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertShows(second)
+
+        close()
+        assertShows(null)
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        recreate()
+        assertShows(null)
     }
 
     @Test

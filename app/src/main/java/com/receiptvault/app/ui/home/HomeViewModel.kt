@@ -34,7 +34,6 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -43,11 +42,12 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -187,7 +187,7 @@ class HomeViewModel(
 
     private val savesInProgress = MutableStateFlow(0)
     private val scanHintVisible = MutableStateFlow(false)
-    private val messageChannel = Channel<HomeMessage>(Channel.BUFFERED)
+    private val pendingMessages = MutableStateFlow<List<HomeMessage>>(emptyList())
 
     /**
      * Several picked photos (in tap order) waiting for the "Combine / Import as N" answer. Kept in memory only: the
@@ -221,8 +221,19 @@ class HomeViewModel(
     /** True from an Import tap that opens the picker until its result (or a launch failure) arrives. */
     private var pickerLaunchInProgress = false
 
-    /** One-shot messages for the UI; each is delivered once. */
-    val messages: Flow<HomeMessage> = messageChannel.receiveAsFlow()
+    /**
+     * The messages for the UI, one after the other. Each is delivered once, except one that
+     * [stays until dismissed][HomeMessage.staysUntilDismissed]: it comes again when its collector ended before it was closed.
+     */
+    val messages: Flow<HomeMessage> = flow {
+        while (true) {
+            val message = pendingMessages.first { it.isNotEmpty() }.first()
+            if (!message.staysUntilDismissed) pendingMessages.update { it.drop(1) }
+            // Returns once the snackbar is gone.
+            emit(message)
+            if (message.staysUntilDismissed) pendingMessages.update { it.drop(1) }
+        }
+    }
 
     /** What the query answered last: it shows until the query answers again when the screen comes back. */
     @Volatile
@@ -418,7 +429,7 @@ class HomeViewModel(
 
     /** The receipt screen closed because its receipt is now in the trash: "Moved to trash", once. */
     fun onMovedToTrash() {
-        messageChannel.trySend(HomeMessage.MovedToTrash)
+        pendingMessages.update { it + HomeMessage.MovedToTrash }
     }
 
     /**
@@ -471,7 +482,7 @@ class HomeViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not save the receipt ($source)", e)
-                failureMessage(e, source)?.let { messageChannel.trySend(it) }
+                failureMessage(e, source)?.let { message -> pendingMessages.update { it + message } }
             } finally {
                 savesInProgress.update { it - 1 }
             }
@@ -504,7 +515,7 @@ class HomeViewModel(
                 }
                 arrived(created, isDuringSearch)
                 if (created.size < uris.size && !repository.isDatabaseFailed()) {
-                    messageChannel.trySend(HomeMessage.ImportedSome(imported = created.size, total = uris.size))
+                    pendingMessages.update { it + HomeMessage.ImportedSome(imported = created.size, total = uris.size) }
                 }
             } finally {
                 savesInProgress.update { it - 1 }
