@@ -32,9 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
@@ -61,18 +59,13 @@ fun InputField(
 ) {
     val colors = ReceiptVaultTheme.colors
     var isFocused by remember { mutableStateOf(false) }
-    var typed by remember { mutableStateOf(TextFieldValue(text, TextRange(text.length))) }
-    // The caller holds the text and may refuse or change what was typed.
-    val shown = if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length))
+    val typed = remember { TypedText(text) }
     InputBox(icon, isFocused, modifier) {
         // The value-based overload, as in the editor.
         @Suppress("DEPRECATION")
         BasicTextField(
-            value = shown,
-            onValueChange = {
-                typed = it
-                if (it.text != text) onChange(it.text)
-            },
+            value = typed.shown(text),
+            onValueChange = { typed.onValueChange(it, onChange) },
             singleLine = true,
             textStyle = inputStyle().copy(color = colors.ink),
             cursorBrush = SolidColor(colors.accent),
@@ -129,7 +122,8 @@ fun InputHint(text: String, modifier: Modifier = Modifier) {
         color = ReceiptVaultTheme.colors.fadedInk,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
-        modifier = modifier,
+        // As far from the outline as at the start.
+        modifier = modifier.padding(end = 14.dp),
     )
 }
 

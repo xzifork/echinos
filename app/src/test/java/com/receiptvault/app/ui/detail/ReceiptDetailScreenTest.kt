@@ -50,6 +50,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.topCenter
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -1000,6 +1001,20 @@ class ReceiptDetailScreenTest {
     private fun tab(tab: EditorTab) = composeRule.onNodeWithTag(ReceiptDetailTestTags.editorTab(tab))
 
     private val field get() = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT_FIELD)
+
+    @Test
+    fun aLetterTypedAndDeletedAtOnce_doesNotComeBack() {
+        val ui = setEditor(editorUi())
+        val before = ui().editor.value(ui().editor.tab).text
+        val setText = field.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        // Both before the next composition.
+        composeRule.runOnUiThread {
+            setText(AnnotatedString(before + "s"))
+            setText(AnnotatedString(before))
+        }
+        composeRule.waitForIdle()
+        assertEquals(before, ui().editor.value(ui().editor.tab).text)
+    }
 
     @Test
     fun theEditor_keepsTheReceiptInView_insteadOfTheBarAndThePanel() {

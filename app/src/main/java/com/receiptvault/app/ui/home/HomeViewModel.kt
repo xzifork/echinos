@@ -228,10 +228,10 @@ class HomeViewModel(
     val messages: Flow<HomeMessage> = flow {
         while (true) {
             val message = pendingMessages.first { it.isNotEmpty() }.first()
-            if (!message.staysUntilDismissed) pendingMessages.update { it.drop(1) }
+            if (!message.staysUntilDismissed) pendingMessages.update { it - message }
             // Returns once the snackbar is gone.
             emit(message)
-            if (message.staysUntilDismissed) pendingMessages.update { it.drop(1) }
+            if (message.staysUntilDismissed) pendingMessages.update { it - message }
         }
     }
 
@@ -427,9 +427,12 @@ class HomeViewModel(
         pendingImport.value = null
     }
 
-    /** The receipt screen closed because its receipt is now in the trash: "Moved to trash", once. */
+    /**
+     * The receipt screen closed because its receipt is now in the trash: "Moved to trash", once, and before any other
+     * message, which would read as the result of the move.
+     */
     fun onMovedToTrash() {
-        pendingMessages.update { it + HomeMessage.MovedToTrash }
+        pendingMessages.update { listOf(HomeMessage.MovedToTrash) + it }
     }
 
     /**
@@ -482,7 +485,7 @@ class HomeViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not save the receipt ($source)", e)
-                failureMessage(e, source)?.let { message -> pendingMessages.update { it + message } }
+                failureMessage(e, source)?.let(::showLater)
             } finally {
                 savesInProgress.update { it - 1 }
             }
@@ -515,7 +518,7 @@ class HomeViewModel(
                 }
                 arrived(created, isDuringSearch)
                 if (created.size < uris.size && !repository.isDatabaseFailed()) {
-                    pendingMessages.update { it + HomeMessage.ImportedSome(imported = created.size, total = uris.size) }
+                    showLater(HomeMessage.ImportedSome(imported = created.size, total = uris.size))
                 }
             } finally {
                 savesInProgress.update { it - 1 }
@@ -549,6 +552,9 @@ class HomeViewModel(
         savedStateHandle[KEY_BLOCKING_PROBLEM] = problem?.name
         blockingProblem.value = problem
     }
+
+    /** After the messages that wait; not again when it waits or still shows, as its ✕ would then seem to do nothing. */
+    private fun showLater(message: HomeMessage) = pendingMessages.update { if (message in it) it else it + message }
 
     /** The message for a failed save of one receipt, or null when the database is FAILED (its screen shows). */
     private fun failureMessage(e: Exception, source: String): HomeMessage? = when {

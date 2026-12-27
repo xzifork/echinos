@@ -108,6 +108,6 @@ class HomeSearch(
 
     companion object {
         /** Saved-state key of the open search. */
-        internal const val KEY_SEARCH = "search"
+        private const val KEY_SEARCH = "search"
     }
 }

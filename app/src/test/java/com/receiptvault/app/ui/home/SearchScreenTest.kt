@@ -9,6 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
@@ -31,8 +33,11 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReadingState
@@ -40,6 +45,8 @@ import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.ui.components.AppBarTestTags
 import com.receiptvault.app.ui.components.CaptureBarTestTags
+import com.receiptvault.app.ui.dayAdded
+import com.receiptvault.app.ui.fullDay
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
@@ -149,6 +156,32 @@ class SearchScreenTest {
         assertNull(search)
         node(SearchTestTags.OPEN).assertIsDisplayed()
         node(HomeTestTags.SCAN_FAB).assertIsDisplayed()
+    }
+
+    @Test
+    fun aLetterTypedAndDeletedAtOnce_doesNotComeBack() {
+        setHome(Search("market"))
+        // With another cursor: BasicTextField itself drops a change back to the very value it shows.
+        node(SearchTestTags.FIELD).performTextInputSelection(TextRange(0))
+        val setText = node(SearchTestTags.FIELD).fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        // Both before the next composition.
+        composeRule.runOnUiThread {
+            setText(AnnotatedString("markets"))
+            setText(AnnotatedString("market"))
+        }
+        composeRule.waitForIdle()
+        assertEquals("market", search!!.words)
+    }
+
+    @Test
+    fun aResultWithoutADate_saysTheYearItWasAdded() {
+        rows = listOf(ScreenshotSamples.searchRows.first().run { copy(values = values.copy(date = null)) })
+        setHome(Search(rows.single().values.merchant!!))
+        val day = fullDay(composeRule.activity, dayAdded(rows.single().addedAtMillis, ZoneId.of("America/Los_Angeles")))
+        assertTrue(day, day.endsWith(", 2026"))
+        composeRule.onNodeWithText("Added $day", useUnmergedTree = true).assertIsDisplayed()
+        val spoken = node(HomeTestTags.RECEIPT_ROW).fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single()
+        assertTrue(spoken, "Added $day" in spoken)
     }
 
     @Test

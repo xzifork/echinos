@@ -20,9 +20,9 @@ import com.receiptvault.app.ui.openPlayServicesUpdate
  * and [importLauncher] are created by the caller with [rememberScanLauncher] and [rememberImportLauncher], wired to the
  * same view model. [onReceiptClick] opens a receipt and returns whether it did (a second tap while one opens is
  * ignored), so only an opened receipt loses its "New" mark; [onTrashClick] opens the trash. [backup] connects the ⋮
- * menu's "Export" and "Import" to the save and open screens (both off while a receipt is being saved, which a backup
- * would miss, and while a job is not idle: running or its result is showing). When no app can show those screens, the
- * job surface's route shows a dialog (BackupRoute), not the list.
+ * menu's "Export" and "Import" to the save and open screens. Both are off together: while a job is not idle (running or
+ * its result is showing), and while a receipt is being saved, because an export would miss it. When no app can show those
+ * screens, the job surface's route shows a dialog (BackupRoute), not the list.
  *
  * [viewModel] is the activity-scoped instance, passed in explicitly: an instance created here with viewModel()
  * would be scoped to the navigation entry and would never see a scan or picker result delivered to the activity's

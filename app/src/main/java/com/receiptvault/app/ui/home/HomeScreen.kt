@@ -600,7 +600,8 @@ private fun ReceiptListRow(item: HomeListItem.Receipt, onClick: () -> Unit) {
     val type = ReceiptVaultTheme.type
     val context = LocalContext.current
     val pages = pluralStringResource(R.plurals.receipt_page_count, row.pageCount, row.pageCount)
-    val added = item.addedOn?.let { stringResource(R.string.added_on, shortDay(context, it)) }
+    // No header above a match says the year.
+    val added = item.addedOn?.let { stringResource(R.string.added_on, if (item.match == null) shortDay(context, it) else fullDay(context, it)) }
     // Line breaks become spaces, so a note's first line is never cut short just because a second line follows.
     val note = row.note?.asOneLine()?.takeIf { it.isNotEmpty() }
     val spoken = spokenValues(context.resources, row.values, row.status, row.values.date?.let { fullDay(context, it) }, added)

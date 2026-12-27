@@ -81,7 +81,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -96,6 +95,7 @@ import com.receiptvault.app.ui.components.AppButtonStyle
 import com.receiptvault.app.ui.components.AppIconButton
 import com.receiptvault.app.ui.components.DOCK_MAX_PART
 import com.receiptvault.app.ui.components.Dock
+import com.receiptvault.app.ui.components.TypedText
 import com.receiptvault.app.ui.components.UNSURE_MARK
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.components.spokenValue
@@ -441,12 +441,10 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
     val text = editor.value(tab).text
     val isNote = tab == EditorTab.NOTE
     // The total opens selected, so typing replaces it, but never what was typed: this runs again after a rotation, too.
-    var typed by remember(tab) {
+    val typed = remember(tab) {
         val isUntouched = tab == EditorTab.TOTAL && text == editableAmount(editor.total.original)
-        mutableStateOf(TextFieldValue(text, if (isUntouched) TextRange(0, text.length) else TextRange(text.length)))
+        if (isUntouched) TypedText(text, TextRange(0, text.length)) else TypedText(text)
     }
-    // The view model holds the text; a button or ✕ changes it there.
-    val shown = if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length))
     val focusRequester = remember { FocusRequester() }
     val inspection = LocalInspectionMode.current
     // Under the full list of currencies the field takes no keys; it has the focus again when that closes. Not in
@@ -457,11 +455,8 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
     // takes; a TextFieldState would be a second copy that could drift from it.
     @Suppress("DEPRECATION")
     BasicTextField(
-        value = shown,
-        onValueChange = {
-            typed = it
-            if (it.text != text) actions.onTextChange(it.text)
-        },
+        value = typed.shown(text),
+        onValueChange = { typed.onValueChange(it, actions.onTextChange) },
         readOnly = ui.isSaving,
         textStyle = if (isNote) {
             type.body.copy(color = colors.ink)

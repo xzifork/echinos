@@ -248,6 +248,29 @@ class NavigationTest {
     }
 
     @Test
+    fun movedToTrash_showsBeforeAMessageThatStays_whichThenComesBack() {
+        listWithOneReceipt(pages = 1)
+        val failed = string(R.string.save_failed)
+        val moved = string(R.string.moved_to_trash)
+        val missing = Uri.fromFile(File(composeRule.activity.cacheDir, "missing.jpg"))
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(listOf(missing)) }
+        composeRule.waitUntilExactlyOneExists(hasText(failed), timeoutMillis = 10_000)
+        openTheReceipt()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).performClick()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM).performClick()
+
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasText(failed) or hasText(moved)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(moved).assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasText(failed), timeoutMillis = 15_000)
+        composeRule.onNodeWithTag(AppSnackbarTestTags.DISMISS).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(failed).assertCountEquals(0)
+        composeRule.onAllNodesWithText(moved).assertCountEquals(0)
+    }
+
+    @Test
     fun recreation_keepsTheReceiptScreenAndItsCurrentPage() {
         listWithOneReceipt(pages = 3)
         openTheReceipt()

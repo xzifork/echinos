@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Looper
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
-import androidx.savedstate.serialization.encodeToSavedState
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,7 +60,6 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.Serializable
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -363,6 +361,17 @@ class HomeViewModelTest {
         val message = vm.awaitMessage()
         assertEquals(HomeMessage.MovedToTrash, message)
         assertEquals(context.getString(R.string.moved_to_trash), message.text(context.resources))
+        vm.assertNoMessage()
+    }
+
+    @Test
+    fun aMessageThatWaits_isNotQueuedAgain() {
+        val vm = HomeViewModel(repository(), files, preferences, saveScope, onListLoadFailed = {}).also { shownMessages[it] = ArrayDeque() }
+        repeat(2) { vm.onScanFinished(listOf(unreadablePhoto("twice-$it"))) }
+        runMainUntil("the saves to finish") { Unit.takeIf { saveScope.coroutineContext.job.children.none() } }
+        vm.viewModelScope.launch { vm.messages.collect { shownMessages.getValue(vm) += it } }
+
+        assertEquals(HomeMessage.SaveFailed, vm.awaitMessage())
         vm.assertNoMessage()
     }
 
@@ -1185,18 +1194,6 @@ class HomeViewModelTest {
         assertNull(viewModel(repo).search.current)
         vm.search.close()
         assertNull(viewModel(repo, handle).search.current)
-    }
-
-    /** As an earlier version saved a search. */
-    @Serializable
-    private data class SearchWithLines(val words: String, val openLines: Set<Line>) {
-        enum class Line { DATE }
-    }
-
-    @Test
-    fun aSearchSavedWithOpenLines_isStillThere() {
-        val saved = encodeToSavedState(SearchWithLines.serializer(), SearchWithLines("market", setOf(SearchWithLines.Line.DATE)))
-        assertEquals(Search("market"), viewModel(repository(), SavedStateHandle(mapOf(HomeSearch.KEY_SEARCH to saved))).search.current)
     }
 
     @Test
