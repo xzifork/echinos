@@ -537,4 +537,28 @@ class SearchScreenTest {
         node(SearchTestTags.TO).performScrollTo().assertIsDisplayed()
         node(SearchTestTags.FROM).assertIsDisplayed()
     }
+
+    private fun assertTheTotalFields(areOnOneLine: Boolean) {
+        setHome(Search(from = "1234.50", to = "2345.60"))
+        composeRule.applyInsets(keyboard = 290.dp)
+        click(SearchTestTags.filter(SearchPanel.TOTAL))
+        val from = node(SearchTestTags.FROM).getUnclippedBoundsInRoot()
+        val to = node(SearchTestTags.TO).getUnclippedBoundsInRoot()
+        if (areOnOneLine) {
+            assertEquals(from.top, to.top)
+        } else {
+            assertTrue("$from, $to", to.top >= from.bottom)
+            assertEquals(from.left, to.left)
+            node(SearchTestTags.FROM).performImeAction()
+            node(SearchTestTags.TO).assertIsFocused().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp")
+    fun fromAndTo_standOnOneLine_alsoOnASmallPhone() = assertTheTotalFields(areOnOneLine = true)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp", fontScale = 2f)
+    fun fromAndTo_standOnTwoLines_whereTheyDoNotFitOnOne() = assertTheTotalFields(areOnOneLine = false)
 }

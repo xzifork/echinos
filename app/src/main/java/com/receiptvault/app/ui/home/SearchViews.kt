@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -47,6 +49,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -66,6 +69,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -244,7 +248,7 @@ fun SearchDock(
     val panel = search.panel
     Dock(
         screenHeight = screenHeight,
-        // The total's one row may need all the height above the keyboard.
+        // The total's fields may need all the height above the keyboard.
         maxPart = if (panel == SearchPanel.TOTAL) 1f else DOCK_MAX_PART,
         atBottom = panel != null,
     ) {
@@ -403,6 +407,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
     // Where not all of it fits, the panel opens at the chosen month, clear of the fades at its edges.
     val chosenMonth = remember { BringIntoViewRequester() }
     val density = LocalDensity.current
+    val locale = LocalLocale.current.platformLocale
     LaunchedEffect(Unit) {
         chosenMonth.bringIntoView(with(density) { Rect(0f, -FADE.toPx(), 1f, (ReceiptVaultSpacing.touchTarget + FADE).toPx()) })
     }
@@ -412,7 +417,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
                 val filter = DateFilter(year, month.value)
                 val isChosen = search.date == filter
                 AppButton(
-                    text = month.getDisplayName(MonthStyle.SHORT_STANDALONE, Locale.getDefault()),
+                    text = month.getDisplayName(MonthStyle.SHORT_STANDALONE, locale),
                     onClick = { onChange { it.dateToggled(filter) } },
                     style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.Tonal,
                     modifier = Modifier
@@ -443,37 +448,69 @@ private fun YearArrow(isNext: Boolean, target: Int?, onChange: ((Search) -> Sear
     )
 }
 
-/** "From" and "To"; it opens with the keyboard on "From". */
+/** "From" and "To", side by side or, where that leaves too little room for an amount, on two lines; it opens with the keyboard on "From". */
 @Composable
 private fun TotalPanel(search: Search, onChange: ((Search) -> Search) -> Unit) {
     val from = remember { FocusRequester() }
     val to = remember { FocusRequester() }
     LaunchedEffect(Unit) { from.requestFocus() }
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val fromLabel = stringResource(R.string.search_from)
+    val toLabel = stringResource(R.string.search_to)
+    val fromField: @Composable RowScope.(labelModifier: Modifier) -> Unit = { labelModifier ->
         AmountField(
-            label = stringResource(R.string.search_from),
+            label = fromLabel,
             text = search.from,
             fieldTag = SearchTestTags.FROM,
             focusRequester = from,
             imeAction = ImeAction.Next,
             onNext = to::requestFocus,
             onChange = { text -> onChange { it.copy(from = text) } },
+            labelModifier = labelModifier,
         )
+    }
+    val toField: @Composable RowScope.(labelModifier: Modifier) -> Unit = { labelModifier ->
         AmountField(
-            label = stringResource(R.string.search_to),
+            label = toLabel,
             text = search.to,
             fieldTag = SearchTestTags.TO,
             focusRequester = to,
             imeAction = ImeAction.Done,
             onNext = {},
             onChange = { text -> onChange { it.copy(to = text) } },
-            modifier = Modifier.padding(start = 4.dp),
+            labelModifier = labelModifier,
         )
     }
+    val density = LocalDensity.current
+    BoxWithConstraints {
+        if (maxWidth >= ONE_LINE_WIDTH * density.fontScale) {
+            AmountRow {
+                fromField(Modifier)
+                toField(Modifier.padding(start = 4.dp))
+            }
+        } else {
+            // The fields start at the same place.
+            val measurer = rememberTextMeasurer()
+            val style = ReceiptVaultTheme.type.body
+            val labelWidth = with(density) { listOf(fromLabel, toLabel).maxOf { measurer.measure(it, style).size.width }.toDp() }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                AmountRow { fromField(Modifier.width(labelWidth)) }
+                AmountRow { toField(Modifier.width(labelWidth)) }
+            }
+        }
+    }
+}
+
+/** What "From" and "To" need side by side at the normal font size: a little less than the narrowest phone has. */
+private val ONE_LINE_WIDTH = 290.dp
+
+@Composable
+private fun AmountRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 @Composable
@@ -485,7 +522,7 @@ private fun RowScope.AmountField(
     imeAction: ImeAction,
     onNext: () -> Unit,
     onChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
+    labelModifier: Modifier,
 ) {
     Text(
         text = label,
@@ -494,7 +531,7 @@ private fun RowScope.AmountField(
         maxLines = 1,
         softWrap = false,
         // The field says it.
-        modifier = modifier.clearAndSetSemantics {},
+        modifier = labelModifier.clearAndSetSemantics {},
     )
     InputField(
         text = text,
