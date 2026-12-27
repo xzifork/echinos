@@ -26,6 +26,8 @@ python3 lab/score.py new.txt
 python3 lab/diff.py old.txt new.txt
 ```
 
+The 400 newer photos are in `new/1/`: point `RECEIPT_PHOTOS` at a folder with their `truth.json`. Fixes found by looking at some photos must be tested on others: of 21 values gained on the photos looked at, 2 were gained on the next 200.
+
 `score.py` counts a value as right only when every letter is. `diff.py` lists every photo that got worse.
 
 ## Reading the photos again

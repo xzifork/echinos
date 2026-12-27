@@ -11,7 +11,24 @@ Right values in %, every letter must be right. The total score is for orientatio
 | Version 0.2.0 (on the words read by 0.2.1) | 3,115 | 46.4 | 82.6 | 74.8 | |
 | Version 0.2.1 | 3,115 | 50.8 | 84.1 | 80.6 | against 0.2.0, 10 right values became wrong |
 | 0.2.1 with new rules for the name | 3,115 | 57.5 | 84.1 | 80.6 | 207 names became right, none wrong; half of the gain is hotels. On shops not used for choosing the rules, about 9 in 3,000 became wrong |
+| 0.2.1 / with the new rules for the name | 200 new, set 1 | 62.8 / 66.3 | 79.0 | 91.0 | names 7 better, 0 worse |
+| 0.2.1 / with the new rules for the name | 200 new, set 2 | 63.9 / 66.0 | 83.8 | 91.8 | names 6 better, 1 worse: "Steak 'n Shake No:11" was refused as a row with a labelled number |
+| Fixes for the errors seen in set 1, on top | set 1, set 2, 3,115 | | | | better / worse: 21 / 0, **2 / 0**, 25 / 0. Written while looking at set 1; on unseen photos only O/0 in names and stuck date characters helped (one photo each) |
 | The same, photos also read squeezed to 75, 60 and 50 % of their height | 2,877 | 56.1 | 85.3 | 79.6 | right in at least one of the four readings: 65.0 / 90.0 / 84.5. Majority of the four: names 117 better, 44 worse; totals 66 / 51; dates 79 / 9 |
+| New rules for name, date and total together, against 0.2.1 | 3,115 | 57.3 | 84.9 | 82.9 | 202 / 24 / 71 better, nothing right became wrong; 5 dates that were empty are now wrong |
+| | set 1 | 66.3 | 79.0 | 93.0 | 7 / 0 / 4 better, 0 worse |
+| | set 2 | 66.0 | 83.8 | 92.9 | 6 / 0 / 2 better, 1 name worse (as above) |
+
+Lists and patches: `results/2026-12-27-rules/`. These rules are not in the app yet.
+
+The sets of 200 are mostly ordinary US receipts (`new/1` in `receipt-photos`). Totals that are cut off the photo count as wrong when the app shows a guess with "?": 22 in set 1, 17 in set 2.
+
+Why values are wrong (0.2.1 with the new rules for the name, 3,115 photos; every one was traced):
+
+- Totals, 495: not printed at all 77 (a guess with "?"), a digit misread 53, handwritten 52, nothing usable read 49, a letter or lost point in the amount 34, the column of amounts dropped while building rows 33, the first digit or currency sign misread 32, total word misread or unknown 32, 0.00 on paid hotel bills 32, a payment's minus taken over 19.
+- Dates, 600: day first on the paper but read in the phone's order 137, digits lost 68, the row not found by ML Kit 57, a digit misread as another 41, another date preferred 42, handwritten 29, a letter for a digit 28, a slashed zero read as 8 or 9 28, the month's name misread 26, before 2000 24, "Nov12'16" read as "Nov 1216" 20.
+
+Tried and left out: taking a dropped column of amounts back (25 better, 3 worse on the 3,115, but 0 better, 2 worse on set 2); a total at the end of a sentence (11 / 0, 8 of them one chain); a later total as the sum of the amounts between (5 / 1); day first when another date on the paper proves it (3 / 0, against the decision to read in the region's order); reading day first whenever the paper looks foreign (107 / 11); level rows for bent paper (1 / 3); one digit repaired from subtotal plus tax (5 / 8).
 
 # With the old answers
 

@@ -2,6 +2,22 @@
 
 What was agreed or found while testing whether a small model is worth it. The owner trains the real model; the study itself is in `receipt-photos` and need not be kept as a base. The figures are in `RESULTS.md`.
 
+## What the study found (names only, 27 December 2026)
+
+Scored on shops that were not trained on. "?" is set so that about 10 % of the photos show a wrong name without it. Details: `results/2026-12-27-small-model/report.md` in `receipt-photos`.
+
+| % of 2,486 photos | Right without "?" | Right in all | Size (int8) |
+|---|---|---|---|
+| Rules of 0.2.1 | 22 | 50.4 | |
+| Boosted trees on plain features (place, size, confidence, the rules' choice), no text model | 40 | 55.3 | under 2 MB |
+| Rules choose, the same trees only set "?" | 37 | 50.4 | under 2 MB |
+| BERT-tiny / mini / small | 31 / 34 / 37 | 49.5 / 51.7 / 53.4 | 5 / 12 / 29 MB |
+
+- A model hardly chooses better, but it knows much better which names are doubtful. The 200 new photos show the same: 28 % right without "?" with the rules, 54 to 57 % with BERT-small or the trees.
+- In only 64 % of the photos does the right name stand in one row or two rows below each other. The rest is misread or not printed, and no choosing helps there.
+- Twice as many photos gave about 1 point more right names. Models used as published, without training, did worse than the rules (SQuAD2 MiniLM 36 %, Qwen3-0.6B 43 %).
+- Untested: the new rules for the name together with the trees' "?"; totals and dates; the time on a phone.
+
 ## What the model should do
 
 - Shop name, total and date together, one model.
