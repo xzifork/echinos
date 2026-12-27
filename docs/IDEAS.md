@@ -116,4 +116,4 @@ Option 3 needs network access, which would require lifting the no-network rule (
 - Train a very small model that picks the shop name, the total and the date together from the rows the text recognition read, on the device and offline, instead of rules. The owner wants to train it.
 - When the model is unsure, the page can be read again in another way; a value still in doubt, the shop name included, is shown with "?" and not left out.
 - The training photos should be spread over the kinds of receipts about as ordinary people get them in person; the present test photos hold too many hotel bills.
-- The photos, their right answers, a feasibility study and notes on how to train are in the private repository `xzifork/receipt-photos`; start with its `model/NOTES.md`.
+- Notes on how to train it: `lab/MODEL.md`.

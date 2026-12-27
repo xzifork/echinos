@@ -72,7 +72,7 @@ All approved by the owner with step ⑥'s plan and drawings (2026-12-23), unless
 - The export holds the user's values and the assumed currency, not the found values and the recognized text, because those can be made again from the images (owner decision, 2026-12-23).
 - Where a receipt could not be read, the list and the receipt say why and what helps; the standard build without Google Play services points to the build without them, and "Read again" reads a failed page once more.
 - When an update changes how images are read, receipts read before are read again by themselves in the background; when only the rules change, only name, date and total are worked out again. The two have separate versions, and schema version 5 stores the one a page was read with, because otherwise old receipts would never get the improvements (owner decision, 2026-12-24).
-- The text ML Kit reads from 2,037 public receipt photos under the MIT license, their right answers and the scoring scripts are kept in `lab/`, so that a later rule change can be measured; the photos are only downloaded by a script, and photos without that license and the owner's own receipts stay out (owner decision, 2026-12-23).
+- The public receipt photos used for testing, the text ML Kit reads from them, their right answers and the raw test results are kept in the private repository `xzifork/receipt-photos`, because part of the photos has no clear license; the programs, the rules for the answers and what was learned are in `lab/` (owner decision, 2026-12-27). The owner's own receipts stay out of both.
 - Reusing shop names the user typed is left out of ⑥ (owner decision, 2026-12-23; kept in `docs/IDEAS.md`).
 
 ## Trash, export and import

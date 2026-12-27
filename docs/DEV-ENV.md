@@ -45,4 +45,4 @@ If the SDK cannot be installed, rely on GitHub Actions results and confirm CI is
 
 ## Testing how receipts are read
 
-`lab/` holds the text ML Kit reads from 2,037 public receipt photos, most of them with the right answers, and scripts that score the rules on it in about a minute (`lab/README.md`, also with what was already tried). `gh workflow run lab.yml --ref <branch>` reads the photos again; needed only when a change comes before the rules.
+`lab/README.md` says how to measure a change to how receipts are read on 3,115 public photos; `lab/RESULTS.md` holds what was measured and tried. The data is in the private repository `xzifork/receipt-photos` (`add_repo`).
