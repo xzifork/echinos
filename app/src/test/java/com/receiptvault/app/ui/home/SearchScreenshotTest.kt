@@ -94,7 +94,7 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
         keyboard: Dp = 0.dp,
         focused: String? = null,
     ) {
-        search = shown
+        search = shown?.copy(panel = null)
         val receiptImage = fakeReceiptBitmap().asImage()
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
@@ -120,6 +120,8 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
             }
         }
         composeRule.applyInsets(keyboard)
+        // As by a tap: the panel opens where the insets are known.
+        search = shown
         composeRule.mainClock.advanceTimeBy(1_000)
         if (focused != null) composeRule.onNodeWithTag(focused).requestFocus()
         composeRule.mainClock.advanceTimeBy(1_000)
@@ -164,6 +166,9 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
     fun lineOpened() = capture("line_opened", Search(date = oct, openLines = setOf(SearchLine.DATE)))
 
     @Test
+    fun otherDatesOpened() = capture("other_dates_opened", Search("market", oct, openLines = setOf(SearchLine.OTHER_DATES)))
+
+    @Test
     fun noMatch() = capture("no_match", Search("batteries"), keyboard = KEYBOARD, focused = SearchTestTags.FIELD)
 
     @Test
@@ -181,6 +186,12 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
     @Test
     @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")
     fun landscapeDate() = capture("landscape_date", Search("market", oct, panel = SearchPanel.DATE, shownYear = 2026))
+
+    /** Not the first row nor the last one: between both fades. */
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")
+    fun landscapeDateInTheMiddle() =
+        capture("landscape_date_middle", Search(date = DateFilter(2026, 6), panel = SearchPanel.DATE, shownYear = 2026))
 
     @Test
     @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")

@@ -1134,6 +1134,33 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun awayForLongerThanTheTimeout_theListAndTheResultsAreNeverGone() {
+        val repo = repository()
+        val uuid = runBlocking { repo.createReceipt(listOf(page("back.jpg")), ReceiptSource.SCAN) }
+        read(uuid, "FRESH MARKET")
+        val vm = HomeViewModel(repo, files, preferences, saveScope, onListLoadFailed = {}).also { shownMessages[it] = ArrayDeque() }
+        val screen = vm.viewModelScope.launch {
+            launch { vm.uiState.collect {} }
+            launch { vm.search.results.collect {} }
+        }
+        vm.onSearchClick()
+        vm.search.change { it.copy(words = "market") }
+        vm.awaitFound("the receipt") { it.uuids() == listOf(uuid) }
+        screen.cancel()
+        // The search's query runs on for one timeout, and the list's, which it reads, for another.
+        mainLooper.idleFor(3 * HomeViewModel.STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        read(uuid, "NIGHT MARKET")
+
+        val lists = mutableListOf<String?>()
+        val found = mutableListOf<Int?>()
+        vm.viewModelScope.launch { vm.uiState.collect { lists += it.receipts?.single()?.values?.merchant } }
+        vm.viewModelScope.launch { vm.search.results.collect { found += it?.items?.size } }
+        runMainUntil("the new name") { Unit.takeIf { lists.lastOrNull() == "NIGHT MARKET" } }
+        assertEquals(setOf<String?>("FRESH MARKET", "NIGHT MARKET"), lists.toSet())
+        assertEquals(setOf<Int?>(1), found.toSet())
+    }
+
+    @Test
     fun aSearch_survivesAKilledProcess_untilItEnds() {
         val repo = repository()
         val handle = SavedStateHandle()

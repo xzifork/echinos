@@ -8,7 +8,7 @@ import kotlinx.serialization.Serializable
 /** The panels under the filter buttons. */
 enum class SearchPanel { DATE, TOTAL }
 
-/** The lines below the results, in their order: what the search cannot judge, and [OTHER_DATES], which removes the date. */
+/** The lines below the results, in their order: what the search cannot judge, and what only the date leaves out. */
 enum class SearchLine {
     /** The date is missing, or marked "?" and outside the chosen one. */
     DATE,
@@ -33,14 +33,17 @@ data class DateFilter(val year: Int, val month: Int? = null) {
     operator fun contains(date: LocalDate): Boolean = date.year == year && (month == null || date.monthValue == month)
 }
 
-/** Totals from [from] to [to], both in their stored form ([StoredValues.amount]) and both included; one may be null. */
+/**
+ * Totals from [from] to [to], both in their stored form ([StoredValues.amount]) and both included; one may be null. A
+ * refund counts without its sign, as it does for the words.
+ */
 @Immutable
 data class TotalFilter(val from: String?, val to: String?) {
     private val least = from?.toBigDecimal()
     private val most = to?.toBigDecimal()
 
     operator fun contains(amount: String): Boolean {
-        val value = amount.toBigDecimal()
+        val value = amount.toBigDecimal().abs()
         return (least == null || value >= least) && (most == null || value <= most)
     }
 }
@@ -71,10 +74,10 @@ data class Search(
         }
 
     val hasWords: Boolean get() = searchWords(words).isNotEmpty()
-    val hasFilters: Boolean get() = date != null || total != null
+    val filterCount: Int get() = listOfNotNull(date, total).size
 
     /** Neither words nor a filter: the whole list shows. */
-    val isEmpty: Boolean get() = !hasWords && !hasFilters
+    val isEmpty: Boolean get() = !hasWords && filterCount == 0
 
     /** What decides which receipts are found, for telling a new search from an old one. */
     val criteria: String get() = listOf(words, date, from, to).joinToString("\n")
@@ -104,20 +107,13 @@ data class Search(
 
     fun withoutFilters(): Search = copy(date = null, from = "", to = "")
 
-    fun lineTapped(line: SearchLine): Search = when (line) {
-        SearchLine.OTHER_DATES -> copy(date = null)
-        in openLines -> copy(openLines = openLines - line)
-        else -> copy(openLines = openLines + line)
-    }
+    fun lineTapped(line: SearchLine): Search =
+        copy(openLines = if (line in openLines) openLines - line else openLines + line)
 
     companion object {
         private fun typedAmount(text: String): String? = StoredValues.amount(text.trimEnd('.', ','))
 
-        /**
-         * Whether a total field that holds [old] takes [new]: digits, points and commas that make an amount so far. Anything
-         * may be deleted.
-         */
-        fun takesAmount(old: String, new: String): Boolean =
-            new.all { it in '0'..'9' || it == '.' || it == ',' } && (new.length < old.length || typedAmount(new) != null)
+        /** Whether a total field takes [text]. It filters only while it is an amount: "1.23" is, "1.234," not, "1.234,5" is. */
+        fun takesAmount(text: String): Boolean = text.all { it in '0'..'9' || it == '.' || it == ',' }
     }
 }

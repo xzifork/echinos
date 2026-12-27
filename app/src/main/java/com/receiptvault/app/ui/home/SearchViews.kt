@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -38,13 +40,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -80,6 +85,7 @@ import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.shortMonth
 import com.receiptvault.app.ui.shownAmount
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
+import com.receiptvault.app.ui.theme.ReceiptVaultSpacing
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.LocalDate
 import java.time.Month
@@ -133,13 +139,24 @@ fun SearchOpener(onClick: () -> Unit, actions: @Composable RowScope.() -> Unit) 
 
 /**
  * The top bar of a search: "←" ([onClose]) and the field, which names the filters while it is empty. It opens with the
- * keyboard if it [wantsKeyboard].
+ * keyboard if it [wantsKeyboard], and says so ([onKeyboardOpened]).
  */
 @Composable
-fun SearchBar(search: Search, wantsKeyboard: Boolean, onChange: ((Search) -> Search) -> Unit, onClose: () -> Unit) {
+fun SearchBar(
+    search: Search,
+    wantsKeyboard: Boolean,
+    onKeyboardOpened: () -> Unit,
+    onChange: ((Search) -> Search) -> Unit,
+    onClose: () -> Unit,
+) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (wantsKeyboard) focusRequester.requestFocus() }
+    LaunchedEffect(Unit) {
+        if (wantsKeyboard) {
+            focusRequester.requestFocus()
+            onKeyboardOpened()
+        }
+    }
     val hint = searchHint(search)
     SearchBarRow(Modifier.padding(start = 4.dp, end = 16.dp)) {
         AppIconButton(
@@ -263,7 +280,7 @@ fun SearchDock(
                     Modifier
                         .weight(1f, fill = false)
                         .tapGuard()
-                        .scrollEdgeFades(scroll, ReceiptVaultTheme.colors.surface)
+                        .scrollEdgeFades(scroll, ReceiptVaultTheme.colors.surface, FADE)
                         .verticalScroll(scroll)
                         .testTag(SearchTestTags.panel(panel))
                         .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
@@ -339,7 +356,7 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
     }
 }
 
-/** The size of the icons beside the filters' names and the year. */
+/** The size of the icons beside the filters' names. */
 private val SMALL_ICON = 18.dp
 
 private const val DOWN = 0f
@@ -360,23 +377,21 @@ private fun Modifier.expandable(isOpen: Boolean, onClick: () -> Unit): Modifier 
         if (isOpen) collapse(action = toggle) else expand(action = toggle)
     }
 
-/** One year's months, the arrows to the other years with receipts, and the whole year. */
+/** One year's months, the whole year, and the arrows to the other years with receipts, placed as in the editor's calendar. */
 @Composable
 private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> Search) -> Unit) {
     val year = search.shownYear ?: LocalDate.now().year
     val wholeYear = DateFilter(year)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        YearArrow(isNext = false, years.lastOrNull { it < year }, onChange)
         Text(
             text = yearLabel(year),
             style = ReceiptVaultTheme.type.dialogTitle,
             color = ReceiptVaultTheme.colors.ink,
             modifier = Modifier
-                .padding(horizontal = 6.dp)
+                .padding(start = 12.dp, end = 8.dp)
                 .testTag(SearchTestTags.SHOWN_YEAR),
         )
-        YearArrow(isNext = true, years.firstOrNull { it > year }, onChange)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+        Box(Modifier.weight(1f)) {
             val isChosen = search.date == wholeYear
             AppButton(
                 text = stringResource(R.string.search_all_of_year, yearLabel(year)),
@@ -387,6 +402,14 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
                     .testTag(SearchTestTags.WHOLE_YEAR),
             )
         }
+        YearArrow(isNext = false, years.lastOrNull { it < year }, onChange)
+        YearArrow(isNext = true, years.firstOrNull { it > year }, onChange)
+    }
+    // Where not all of it fits, the panel opens at the chosen month, clear of the fades at its edges.
+    val chosenMonth = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    LaunchedEffect(Unit) {
+        chosenMonth.bringIntoView(with(density) { Rect(0f, -FADE.toPx(), 1f, (ReceiptVaultSpacing.touchTarget + FADE).toPx()) })
     }
     for (row in Month.entries.chunked(if (isLargeFont()) 3 else 4)) {
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -399,6 +422,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
                     style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.Tonal,
                     modifier = Modifier
                         .weight(1f)
+                        .then(if (isChosen) Modifier.bringIntoViewRequester(chosenMonth) else Modifier)
                         .semantics { selected = isChosen }
                         .testTag(SearchTestTags.month(month.value)),
                 )
@@ -406,6 +430,9 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
         }
     }
 }
+
+/** The height of the panel's [scrollEdgeFades]. */
+private val FADE = 32.dp
 
 /** To [target], the nearest year with a receipt on that side; off without one. */
 @Composable
@@ -417,7 +444,7 @@ private fun YearArrow(isNext: Boolean, target: Int?, onChange: ((Search) -> Sear
         onClick = { onChange { it.copy(shownYear = target) } },
         enabled = target != null,
         modifier = Modifier.testTag(if (isNext) SearchTestTags.NEXT_YEAR else SearchTestTags.PREVIOUS_YEAR),
-        iconModifier = Modifier.size(SMALL_ICON).rotate(if (pointsRight) -90f else 90f),
+        iconModifier = Modifier.rotate(if (pointsRight) -90f else 90f),
     )
 }
 
@@ -476,7 +503,7 @@ private fun RowScope.AmountField(
     )
     InputField(
         text = text,
-        onChange = { if (Search.takesAmount(text, it)) onChange(it) },
+        onChange = { if (Search.takesAmount(it)) onChange(it) },
         label = label,
         fieldTag = fieldTag,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
@@ -497,16 +524,15 @@ fun InTextHeader(modifier: Modifier = Modifier) {
     )
 }
 
-/** One line below the results; it opens in place, or removes the date. */
+/** One line below the results; it opens in place. */
 @Composable
 fun SearchLineRow(item: HomeListItem.Line, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = ReceiptVaultTheme.colors
-    val opens = item.line != SearchLine.OTHER_DATES
     Row(
         modifier
             .fillMaxWidth()
             .background(colors.bg)
-            .then(if (opens) Modifier.expandable(item.isOpen, onClick) else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .expandable(item.isOpen, onClick)
             .testTag(SearchTestTags.line(item.line))
             .heightIn(min = 48.dp)
             .padding(horizontal = 16.dp),
@@ -516,10 +542,10 @@ fun SearchLineRow(item: HomeListItem.Line, onClick: () -> Unit, modifier: Modifi
         Text(
             text = stringResource(item.line.text, item.count),
             style = ReceiptVaultTheme.type.button,
-            color = if (opens) colors.ink else colors.accent,
+            color = colors.ink,
             modifier = Modifier.weight(1f, fill = false),
         )
-        if (opens) Chevron(if (item.isOpen) UP else DOWN, colors.ink)
+        Chevron(if (item.isOpen) UP else DOWN, colors.ink)
     }
 }
 
@@ -532,25 +558,21 @@ private val SearchLine.text: Int
         SearchLine.NOT_READ -> R.string.search_line_not_read
     }
 
-/** "No receipts found", with a tip where one helps and "Remove filters" where there are some. */
+/** "No receipts found", with a tip for words alone, or a button that removes the filters. */
 @Composable
 fun NothingFound(item: HomeListItem.NothingFound, onRemoveFilters: () -> Unit) {
     ListMessage(
         title = stringResource(R.string.search_nothing),
         titleTag = SearchTestTags.NOTHING,
-        hint = when {
-            item.hasWords && item.hasFilters -> stringResource(R.string.search_nothing_filters)
-            item.hasWords && !item.hasUnread -> stringResource(R.string.search_nothing_words)
-            else -> null
-        },
+        hint = stringResource(R.string.search_nothing_words).takeIf { item.hasWords && item.filterCount == 0 && !item.hasUnread },
         hintTag = SearchTestTags.NOTHING_HINT,
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 32.dp, bottom = 24.dp),
     ) {
-        if (item.hasFilters) {
+        if (item.filterCount > 0) {
             AppButton(
-                text = stringResource(R.string.search_remove_filters),
+                text = pluralStringResource(R.plurals.search_remove_filters, item.filterCount),
                 onClick = onRemoveFilters,
                 style = AppButtonStyle.Tonal,
                 modifier = Modifier.testTag(SearchTestTags.REMOVE_FILTERS),
@@ -561,7 +583,7 @@ fun NothingFound(item: HomeListItem.NothingFound, onRemoveFilters: () -> Unit) {
 
 /**
  * [marked] in at most [maxLines] lines, with its words in bold. When the first of them would be cut off, the text starts
- * shortly before it.
+ * shortly before it, or with it when even that is too far.
  */
 @Composable
 fun MarkedLine(marked: MarkedText, style: TextStyle, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
@@ -584,14 +606,23 @@ fun MarkedLine(marked: MarkedText, style: TextStyle, color: Color, maxLines: Int
         overflow = TextOverflow.Ellipsis,
         onTextLayout = { layout ->
             val first = marked.marks.firstOrNull()
-            if (start == 0 && first != null && layout.hasVisualOverflow &&
-                first.last >= layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+            val shift = shown.length - marked.text.length
+            if (first != null && layout.hasVisualOverflow &&
+                first.last + shift >= layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
             ) {
-                start = marked.text.lastIndexOf(' ', (first.first - LEAD).coerceAtLeast(0)) + 1
+                val before = startBefore(marked.text, first.first)
+                start = if (start < before) before else first.first
             }
         },
         modifier = modifier,
     )
+}
+
+/** Where [text] starts to show what stands [at] a place: at a word, or without a space near, as in Chinese, anywhere. */
+private fun startBefore(text: String, at: Int): Int {
+    val lead = (at - LEAD).coerceAtLeast(0)
+    val word = text.lastIndexOf(' ', lead) + 1
+    return if (lead - word <= LEAD) word else if (text[lead].isLowSurrogate()) lead + 1 else lead
 }
 
 /** About how many characters stand before a word that would be cut off. */

@@ -3,6 +3,7 @@ package com.receiptvault.app.ui.home
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -62,6 +64,8 @@ class SearchScreenTest {
     val composeRule = createAndroidComposeRule<ComponentActivity>()
 
     private var search by mutableStateOf<Search?>(null)
+    private var isListLoaded by mutableStateOf(true)
+    private var hasResults by mutableStateOf(true)
     private var rows by mutableStateOf(ScreenshotSamples.searchRows)
     private var scrollTarget by mutableStateOf<String?>(null)
     private val listState = LazyListState()
@@ -70,31 +74,32 @@ class SearchScreenTest {
     @Before
     fun setUp() = composeRule.activity.enableEdgeToEdge()
 
+    @Composable
+    private fun Home() = ReceiptVaultTheme {
+        HomeScreen(
+            items = if (isListLoaded) receiptListItems(rows, emptyList(), ZoneId.of("America/Los_Angeles")) else null,
+            isSaving = false,
+            showScanHint = false,
+            onScanClick = {},
+            onImportClick = {},
+            onScanHintConfirm = {},
+            onScanHintDismiss = {},
+            onReceiptClick = { opened += it },
+            search = search,
+            searchResults = search?.takeIf { hasResults }?.let { remember(it, rows) { ScreenshotSamples.searchResults(it, rows) } },
+            onSearchClick = { search = Search() },
+            onSearchChange = { edit -> search = search?.let(edit) },
+            onSearchClose = { search = null },
+            readingNotice = ReadingState.PLAY_SERVICES_OUTDATED,
+            scrollToReceiptUuid = scrollTarget,
+            onScrolledToReceipt = { scrollTarget = null },
+            listState = listState,
+        )
+    }
+
     private fun setHome(initial: Search? = null) {
         search = initial
-        composeRule.setContent {
-            ReceiptVaultTheme {
-                HomeScreen(
-                    items = receiptListItems(rows, emptyList(), ZoneId.of("America/Los_Angeles")),
-                    isSaving = false,
-                    showScanHint = false,
-                    onScanClick = {},
-                    onImportClick = {},
-                    onScanHintConfirm = {},
-                    onScanHintDismiss = {},
-                    onReceiptClick = { opened += it },
-                    search = search,
-                    searchResults = search?.let { remember(it, rows) { ScreenshotSamples.searchResults(it, rows) } },
-                    onSearchClick = { search = Search() },
-                    onSearchChange = { edit -> search = search?.let(edit) },
-                    onSearchClose = { search = null },
-                    readingNotice = ReadingState.PLAY_SERVICES_OUTDATED,
-                    scrollToReceiptUuid = scrollTarget,
-                    onScrolledToReceipt = { scrollTarget = null },
-                    listState = listState,
-                )
-            }
-        }
+        composeRule.setContent { Home() }
         composeRule.applyInsets()
     }
 
@@ -280,6 +285,11 @@ class SearchScreenTest {
         node(SearchTestTags.FROM).performTextInput("40")
         node(SearchTestTags.FROM).performTextInput("x")
         assertEquals("40", search!!.from)
+        node(SearchTestTags.FROM).performTextClearance()
+        for (sign in "1.234,50") node(SearchTestTags.FROM).performTextInput(sign.toString())
+        node(SearchTestTags.filter(SearchPanel.TOTAL)).assertTextEquals("From 1,234.50")
+        node(SearchTestTags.FROM).performTextClearance()
+        node(SearchTestTags.FROM).performTextInput("40")
         node(SearchTestTags.FROM).performImeAction()
         node(SearchTestTags.TO).assertIsFocused().performTextInput("6")
         node(SearchTestTags.filter(SearchPanel.TOTAL)).assertTextEquals("From 40")
@@ -339,22 +349,22 @@ class SearchScreenTest {
     }
 
     @Test
-    fun theLines_openInPlace_andTheDateGoesWithOneTap() {
+    fun everyLine_opensInPlace() {
         setHome(Search("market", DateFilter(2026, 10)))
         composeRule.onNodeWithText("1 with date missing or unsure").assertIsDisplayed()
         composeRule.onNodeWithText("1 couldn't be read").assertIsDisplayed()
-        val line = node(SearchTestTags.line(SearchLine.DATE))
+        composeRule.onNodeWithText("2 with other dates").assertIsDisplayed()
+        val before = search
         val count = rowCount()
-        line.performSemanticsAction(SemanticsActions.Expand)
-        assertEquals(count + 1, rowCount())
-        assertEquals(true, SemanticsActions.Collapse in line.fetchSemanticsNode().config)
-        line.performClick()
-        assertEquals(count, rowCount())
-
-        composeRule.onNodeWithText("2 with other dates").performClick()
-        assertNull(search!!.date)
-        assertEquals("market", search!!.words)
-        assertGone(SearchTestTags.line(SearchLine.OTHER_DATES))
+        for ((line, own) in listOf(SearchLine.DATE to 1, SearchLine.OTHER_DATES to 2, SearchLine.UNREADABLE to 1)) {
+            val row = node(SearchTestTags.line(line))
+            row.performSemanticsAction(SemanticsActions.Expand)
+            assertEquals("$line", count + own, rowCount())
+            assertEquals(true, SemanticsActions.Collapse in row.fetchSemanticsNode().config)
+            row.performClick()
+            assertEquals("$line", count, rowCount())
+        }
+        assertEquals("The date and the words stay", before, search)
     }
 
     @Test
@@ -372,7 +382,8 @@ class SearchScreenTest {
         rows = ScreenshotSamples.searchRows
         search = Search("bakery", DateFilter(2026, 7), from = "40")
         composeRule.waitForIdle()
-        node(SearchTestTags.NOTHING_HINT).assertTextEquals("Remove a filter or change the words.")
+        assertGone(SearchTestTags.NOTHING_HINT)
+        node(SearchTestTags.REMOVE_FILTERS).assertTextEquals("Remove filters")
         click(SearchTestTags.REMOVE_FILTERS)
         assertEquals("bakery", search!!.words)
         assertEquals(1, rowCount())
@@ -380,7 +391,7 @@ class SearchScreenTest {
         search = Search(from = "4000")
         composeRule.waitForIdle()
         assertGone(SearchTestTags.NOTHING_HINT)
-        node(SearchTestTags.REMOVE_FILTERS).assertIsDisplayed()
+        node(SearchTestTags.REMOVE_FILTERS).assertIsDisplayed().assertTextEquals("Remove filter")
     }
 
     @Test
@@ -397,10 +408,31 @@ class SearchScreenTest {
         val note = "Lorem ipsum dolor sit amet, ".repeat(6) + "warranty until spring"
         rows = listOf(rows.first().copy(note = note))
         setHome(Search("warranty"))
-        val shown = composeRule.onNodeWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNode()
-            .config[SemanticsProperties.Text].single().text
-        assertTrue(shown, shown.startsWith("…") && shown.indexOf("warranty") in 1..20)
+        assertTrue(shownNote(), shownNote().startsWith("…") && shownNote().indexOf("warranty") in 1..20)
+
+        // Without spaces, as in Chinese, and with a character of two halves where it is cut.
+        for (sign in listOf("全", "𠮷")) {
+            rows = listOf(rows.first().copy(note = sign.repeat(200) + "便利店"))
+            search = Search("便利店")
+            composeRule.waitForIdle()
+            assertTrue(shownNote(), Regex("…($sign){4,10}便利店").matches(shownNote()))
+        }
+        rows = listOf(rows.first().copy(note = "Paid. " + "全".repeat(200) + "便利店"))
+        composeRule.waitForIdle()
+        assertTrue(shownNote(), Regex("…全{4,10}便利店").matches(shownNote()))
     }
+
+    /** In the text's one line, large letters leave no room for what stands before the match. */
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h891dp", fontScale = 2f)
+    fun aMatchThatWouldStillBeCutOff_startsTheLine() {
+        rows = listOf(rows.first().copy(note = "全".repeat(200) + "便利店便利店便利店便利店"))
+        setHome(Search("便利店便利店便利店"))
+        assertTrue(shownNote(), shownNote().startsWith("…便利店"))
+    }
+
+    private fun shownNote() = composeRule.onNodeWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNode()
+        .config[SemanticsProperties.Text].single().text
 
     @Test
     fun theList_isWhereItWas_andEachNewSearchStartsAtItsTop() {
@@ -424,6 +456,59 @@ class SearchScreenTest {
         assertEquals(position, listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset)
     }
 
+    /** After a killed process the list and then the results come later than the search. */
+    @Test
+    fun aRestoredFilter_showsNoList_untilItsFirstResults_andThenTheOldPlace() {
+        rows = List(60) { i -> ScreenshotSamples.searchRows.first().copy(id = i + 100L, uuid = "many-$i", note = "Note $i.") }
+        val tester = StateRestorationTester(composeRule)
+        search = Search("fresh")
+        tester.setContent { Home() }
+        composeRule.applyInsets()
+        node(HomeTestTags.LIST).performScrollToIndex(30)
+        composeRule.waitForIdle()
+        val before = firstNote()
+        assertEquals("Note 30.", before.first)
+        isListLoaded = false
+        hasResults = false
+        tester.emulateSavedInstanceStateRestore()
+        composeRule.applyInsets()
+        assertEquals(0, rowCount())
+        isListLoaded = true
+        composeRule.waitForIdle()
+        node(SearchTestTags.FIELD).assertIsDisplayed().assertIsNotFocused()
+        assertEquals("Not the whole list, which would pass for the results", 0, rowCount())
+        hasResults = true
+        composeRule.waitForIdle()
+        assertEquals(before, firstNote())
+        // With nothing to search for, the whole list needs no results.
+        hasResults = false
+        search = Search()
+        composeRule.waitForIdle()
+        assertTrue(rowCount() > 0)
+    }
+
+    /** The first note shown, and its place. */
+    private fun firstNote() = composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNodes()
+        .first().let { it.config[SemanticsProperties.Text].single().text to it.boundsInRoot.top }
+
+    @Test
+    fun theKeyboard_opensOnlyWithTheSearch_notWhenTheFieldComesBack() {
+        setHome()
+        click(SearchTestTags.OPEN)
+        node(SearchTestTags.FIELD).assertIsFocused()
+        click(SearchTestTags.filter(SearchPanel.DATE))
+        isListLoaded = false
+        composeRule.waitForIdle()
+        isListLoaded = true
+        composeRule.waitForIdle()
+        node(SearchTestTags.FIELD).assertIsNotFocused()
+        node(SearchTestTags.panel(SearchPanel.DATE)).assertIsDisplayed()
+        // The next search opens with it again.
+        click(SearchTestTags.CLOSE)
+        click(SearchTestTags.OPEN)
+        node(SearchTestTags.FIELD).assertIsFocused()
+    }
+
     @Test
     fun aScrollTarget_waitsForTheEndOfTheSearch() {
         rows = List(60) { i -> ScreenshotSamples.searchRows.first().copy(id = i + 100L, uuid = "many-$i") }
@@ -443,8 +528,14 @@ class SearchScreenTest {
     fun inLandscape_everyMonthAndBothAmountsCanBeReached() {
         setHome(Search())
         click(SearchTestTags.filter(SearchPanel.DATE))
+        node(SearchTestTags.SHOWN_YEAR).assertIsDisplayed()
         node(SearchTestTags.month(12)).performScrollTo().performClick()
         assertEquals(12, search!!.date!!.month)
+        // Opened again, the panel is at the chosen month.
+        click(SearchTestTags.filter(SearchPanel.DATE))
+        click(SearchTestTags.filter(SearchPanel.DATE))
+        node(SearchTestTags.month(12)).assertIsDisplayed()
+        node(SearchTestTags.SHOWN_YEAR).assertIsNotDisplayed()
         node(SearchTestTags.filter(SearchPanel.DATE)).assertIsDisplayed()
         click(SearchTestTags.filter(SearchPanel.TOTAL))
         composeRule.applyInsets(keyboard = 170.dp)

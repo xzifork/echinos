@@ -61,7 +61,7 @@ sealed interface HomeListItem {
     }
 
     /** "No receipts found", with what helps. */
-    data class NothingFound(val hasWords: Boolean, val hasFilters: Boolean, val hasUnread: Boolean) : HomeListItem {
+    data class NothingFound(val hasWords: Boolean, val filterCount: Int, val hasUnread: Boolean) : HomeListItem {
         override val key: String get() = "nothing-found"
     }
 

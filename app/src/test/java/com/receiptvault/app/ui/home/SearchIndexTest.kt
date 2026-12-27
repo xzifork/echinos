@@ -31,6 +31,7 @@ class SearchIndexTest {
         isTotalUnsure: Boolean = false,
         statuses: List<String> = listOf(OcrStatus.DONE),
         status: ReadStatus? = null,
+        sign: String = "$",
     ) = Sample(
         row = ReceiptRow(
             id = id,
@@ -38,7 +39,7 @@ class SearchIndexTest {
             addedAtMillis = LocalDate.parse(added).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() + id,
             pageCount = statuses.size,
             thumbnail = null,
-            values = ShownValues(merchant, total?.let { "$$it" }, date?.let(LocalDate::parse), isTotalUnsure, isDateUnsure),
+            values = ShownValues(merchant, total?.let { sign + it }, date?.let(LocalDate::parse), isTotalUnsure, isDateUnsure),
             status = status,
             isRead = OcrStatus.PENDING !in statuses,
             note = note,
@@ -126,6 +127,16 @@ class SearchIndexTest {
         assertFalse("Not a total from 42 to 43", found(sample, "2.85"))
     }
 
+    @Test
+    fun aTotalTypedAsItsRowShowsIt_findsTheReceipt() {
+        for ((sign, words) in listOf("CHF " to "CHF 42.85", "CHF " to "chf 42", "F CFA " to "F CFA 42.85", "\u2212CHF " to "\u2212CHF 42.85", "CA$" to "CA$42.85", "CA$" to "CA$ 42.85", "€" to "€ 42.85")) {
+            assertTrue(words, found(receipt(1, "SHOP", "42.85", sign = sign, text = "TOTAL\t42.85"), words))
+        }
+        assertFalse("Another currency", found(receipt(1, "SHOP", "42.85", sign = "EUR "), "CHF 42.85"))
+        assertFalse("Another total", found(receipt(1, "SHOP", "42.85", sign = "CHF "), "CHF 42.86"))
+        assertFalse("Only the sign, not the digits as words", found(receipt(1, "SHOP", "42.85", sign = "CHF "), "85"))
+    }
+
     // --- Groups ---
 
     @Test
@@ -207,15 +218,19 @@ class SearchIndexTest {
     }
 
     @Test
-    fun withWords_theLinesSayWhatRemovingTheDateShows() {
+    fun withWords_theLinesHoldWhatTheDateLeavesOut_andOtherDatesOpensLikeTheRest() {
         val index = index(*dated)
         val search = Search("market", date = oct)
         val items = index.items(search)
         assertEquals(listOf(2L, 1L), items.results())
         assertEquals(mapOf(SearchLine.DATE to 2, SearchLine.OTHER_DATES to 4), items.lines())
-        val all = index.items(search.lineTapped(SearchLine.OTHER_DATES))
+        assertEquals(listOf(5L, 6L, 7L, 9L), index.opened(search, SearchLine.OTHER_DATES))
+        val all = index.items(search.copy(date = null))
         assertEquals(items.results().size + items.lines().values.sum(), all.results().size)
         assertEquals(emptyMap<SearchLine, Int>(), all.lines())
+        val opened = search.lineTapped(SearchLine.OTHER_DATES)
+        assertEquals(search.copy(openLines = setOf(SearchLine.OTHER_DATES)), opened)
+        assertEquals(search, opened.lineTapped(SearchLine.OTHER_DATES))
     }
 
     @Test
@@ -234,10 +249,10 @@ class SearchIndexTest {
             receipt(5, "A", "50", isTotalUnsure = true), receipt(6, "A", "5", isTotalUnsure = true), receipt(7, "A"), receipt(8, "A", "-50"),
         )
         fun results(search: Search) = index.items(search).results().sorted()
-        assertEquals(listOf(2L, 3L, 5L), results(Search(from = "40", to = "60")))
-        assertEquals(listOf(2L, 3L, 4L, 5L), results(Search(from = "40.")))
+        assertEquals("A refund counts without its sign", listOf(2L, 3L, 5L, 8L), results(Search(from = "40", to = "60")))
+        assertEquals(listOf(2L, 3L, 4L, 5L, 8L), results(Search(from = "40.")))
         assertEquals(listOf(1L, 2L, 3L, 5L, 6L, 8L), results(Search(to = "60")))
-        assertEquals("The same with words", listOf(2L, 3L, 5L), results(Search("a", from = "40", to = "60")))
+        assertEquals("The same with words", listOf(2L, 3L, 5L, 8L), results(Search("a", from = "40", to = "60")))
         val search = Search(from = "40", to = "60")
         assertEquals(mapOf(SearchLine.TOTAL to 2), index.items(search).lines())
         assertEquals(listOf(7L, 6L), index.opened(search, SearchLine.TOTAL))
@@ -257,13 +272,21 @@ class SearchIndexTest {
     }
 
     @Test
-    fun aTotalField_takesOnlyWhatCanBecomeAnAmount() {
-        for ((old, new) in listOf("" to "4", "4" to "40", "40" to "40.", "40." to "40.5", "1" to "1,", "1,23" to "1,234", "1,234" to "1,23", "4" to "")) {
-            assertTrue("$old to $new", Search.takesAmount(old, new))
+    fun aTotalField_takesDigitsPointsAndCommas_andFiltersOnlyWhileTheyAreAnAmount() {
+        for ((typed, amounts) in listOf(
+            "1.234,50" to listOf("1", "1", "1.20", "1.23", null, null, "1234.50", "1234.50"),
+            "1,234.50" to listOf("1", "1", "1.20", "1.23", "1234", "1234", "1234.50", "1234.50"),
+            "1,234,567" to listOf("1", "1", "1.20", "1.23", "1234", "1234", null, null, "1234567"),
+            ".5" to listOf(null, null),
+        )) {
+            typed.indices.forEach { i ->
+                val text = typed.take(i + 1)
+                assertTrue(text, Search.takesAmount(text))
+                assertEquals(text, amounts[i], Search(from = text).total?.from)
+            }
         }
-        for ((old, new) in listOf("" to ".", "4" to "4-", "4" to "4a", "40.50" to "40.505", "1.23" to "1.234", "4" to "4 0")) {
-            assertFalse("$old to $new", Search.takesAmount(old, new))
-        }
+        assertTrue("Emptied", Search.takesAmount(""))
+        for (text in listOf("4-", "-4", "4a", "4 0", "$4")) assertFalse(text, Search.takesAmount(text))
     }
 
     @Test
@@ -331,10 +354,11 @@ class SearchIndexTest {
     @Test
     fun nothingFound_saysWhatWasSearched_aboveTheLines() {
         val index = index(*unread)
-        assertEquals(HomeListItem.NothingFound(hasWords = true, hasFilters = false, hasUnread = true), index.items(Search("zebra")).first())
+        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 0, hasUnread = true), index.items(Search("zebra")).first())
         assertEquals(mapOf(SearchLine.UNREADABLE to 3, SearchLine.NOT_READ to 3), index.items(Search("zebra")).lines())
-        assertEquals(HomeListItem.NothingFound(hasWords = true, hasFilters = true, hasUnread = true), index.items(Search("zebra", oct)).first())
-        assertEquals(HomeListItem.NothingFound(hasWords = false, hasFilters = true, hasUnread = false), index(receipt(1, "A", "4")).items(Search(from = "5")).single())
+        assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 1, hasUnread = true), index.items(Search("zebra", oct)).first())
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, hasUnread = false), index(receipt(1, "A", "4")).items(Search(from = "5")).single())
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 2, hasUnread = false), index(receipt(1, "A", "4")).items(Search(date = oct, from = "5", to = "6")).single())
     }
 
     @Test

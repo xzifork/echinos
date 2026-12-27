@@ -45,6 +45,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -221,6 +222,10 @@ class HomeViewModel(
     /** One-shot messages for the UI; each is delivered once. */
     val messages: Flow<HomeMessage> = messageChannel.receiveAsFlow()
 
+    /** What the query answered last: it shows until the query answers again when the screen comes back. */
+    @Volatile
+    private var lastState: ListState = ListState.Loading
+
     private val receipts: Flow<ListState> = combine<_, _, ListState>(repository.observeReceiptList(), reading) { items, state ->
         ListState.Loaded(
             rows = items.map { it.toRow(state) },
@@ -229,8 +234,9 @@ class HomeViewModel(
             },
         )
     }
+        .onEach { lastState = it }
         .flowOn(Dispatchers.IO)
-        .onStart { emit(ListState.Loading) }
+        .onStart { emit(lastState) }
         .catch { e ->
             onQueryFailed(e)
             emit(ListState.Failed)

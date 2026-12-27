@@ -226,12 +226,13 @@ fun HomeScreen(
         currentOnScrolledToReceipt(target)
     }
     // What the search found, once there is something to search for.
-    val results = searchResults.takeIf { openSearch?.isEmpty == false }
+    val isFinding = openSearch?.isEmpty == false
+    val results = searchResults.takeIf { isFinding }
     val foundItems = results?.items
     val focusManager = LocalFocusManager.current
     val resultsState = rememberLazyListState()
-    StartAtTopWhenSearchChanges(openSearch, results, resultsState)
-    // Not when the screen comes back, only when the user opened the search.
+    StartAtTopWhenSearchChanges(search, results, resultsState)
+    // Only once the user opened the search, not when the field comes back.
     var wantsKeyboard by remember { mutableStateOf(false) }
     if (openSearch != null) {
         BackHandler(enabled = !LocalScreenInert.current) {
@@ -257,7 +258,13 @@ fun HomeScreen(
                 )
             }
             when {
-                openSearch != null -> SearchBar(openSearch, wantsKeyboard, onSearchChange, onSearchClose)
+                openSearch != null -> SearchBar(
+                    search = openSearch,
+                    wantsKeyboard = wantsKeyboard,
+                    onKeyboardOpened = { wantsKeyboard = false },
+                    onChange = onSearchChange,
+                    onClose = onSearchClose,
+                )
                 items.isNullOrEmpty() -> AppBar(title = stringResource(R.string.home_title).takeIf { items != null }, actions = more)
                 else -> SearchOpener(
                     onClick = {
@@ -291,6 +298,8 @@ fun HomeScreen(
                             hintTag = HomeTestTags.EMPTY_HINT,
                             modifier = Modifier.align(Alignment.Center),
                         )
+                        // After a killed process: the whole list would pass for the results.
+                        isFinding && results == null -> Unit
                         else -> ReceiptList(
                             items = foundItems ?: items,
                             listState = if (foundItems == null) listState else resultsState,

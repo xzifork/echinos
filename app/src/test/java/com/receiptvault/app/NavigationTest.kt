@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -24,11 +26,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -49,6 +53,7 @@ import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
+import com.receiptvault.app.ui.home.SearchPanel
 import com.receiptvault.app.ui.home.SearchTestTags
 import com.receiptvault.app.ui.openReceipt
 import com.receiptvault.app.ui.openTrash
@@ -302,6 +307,50 @@ class NavigationTest {
         awaitRows(2)
         composeRule.onNodeWithTag(SearchTestTags.OPEN).assertIsDisplayed()
         assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun aSearch_isAsItWas_afterMoreThanFiveSecondsAway() {
+        listWithOneReceipt(pages = 1)
+        val repository = container.receiptRepository
+        runBlocking {
+            repeat(30) { repository.createReceipt(listOf(scannerOutputFile(composeRule.activity, "nav_many_$it.jpg", jpegBytes())), ReceiptSource.SCAN) }
+            repository.observeReceiptList().first().forEach { repository.updateNote(it.id, "Paint ${it.id}.") }
+        }
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).performClick()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).performTextInput("paint")
+        /** The first row and its place; null without rows. */
+        fun position() = composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNodes()
+            .firstOrNull()?.let { it.config[SemanticsProperties.Text].single().text to it.boundsInRoot.top }
+        composeRule.waitUntil(10_000) { position() != null }
+        composeRule.onNodeWithTag(HomeTestTags.LIST).performScrollToIndex(15)
+        composeRule.onNodeWithTag(SearchTestTags.filter(SearchPanel.DATE)).performClick()
+        composeRule.waitForIdle()
+        val before = position()
+        assertEquals("Paint 16.", before?.first)
+
+        fun assertAsItWas() {
+            // The queries answer again meanwhile.
+            repeat(20) {
+                composeRule.waitForIdle()
+                assertEquals(before, position())
+                composeRule.onNodeWithTag(SearchTestTags.panel(SearchPanel.DATE)).assertIsDisplayed()
+                composeRule.onNodeWithTag(SearchTestTags.FIELD).assertIsNotFocused()
+                Thread.sleep(25)
+            }
+        }
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        shadowOf(Looper.getMainLooper()).idleFor(AWAY_SECONDS, TimeUnit.SECONDS)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertAsItWas()
+
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SCREEN), timeoutMillis = 10_000)
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(SearchTestTags.FIELD).fetchSemanticsNodes().isEmpty() }
+        shadowOf(Looper.getMainLooper()).idleFor(AWAY_SECONDS, TimeUnit.SECONDS)
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        assertAsItWas()
     }
 
     @Test
@@ -825,5 +874,10 @@ class NavigationTest {
         Espresso.pressBack()
         assertOnTheList()
         assertEquals(0, markedRows())
+    }
+
+    private companion object {
+        /** The search's query runs on for 5 seconds without its screen, and the list's, which it reads, for 5 more. */
+        const val AWAY_SECONDS = 11L
     }
 }

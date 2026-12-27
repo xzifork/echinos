@@ -47,7 +47,9 @@ class SearchIndex(
     currentYear: Int,
 ) {
     private class Entry(val row: ReceiptRow, val dayAdded: LocalDate, val text: ReceiptText?) {
-        val values: String = folded(listOfNotNull(row.values.merchant, row.note).joinToString("\n"))
+        /** With the currency sign, for a total typed as its row shows it: "CHF 42.85". */
+        val values: String =
+            folded(listOfNotNull(row.values.merchant, row.note, row.values.total?.takeWhile { !it.isDigit() }).joinToString("\n"))
         val isNotRead: Boolean = !row.isRead || (text == null && row.pageCount > 0) || text?.isPending == true
         val isUnreadable: Boolean = row.status == ReadStatus.UNREADABLE || text?.hasFailedPages == true
 
@@ -113,13 +115,13 @@ class SearchIndex(
             if (items.isEmpty()) {
                 items += HomeListItem.NothingFound(
                     hasWords = words.isNotEmpty(),
-                    hasFilters = search.hasFilters,
+                    filterCount = search.filterCount,
                     hasUnread = lines.getValue(SearchLine.NOT_READ).isNotEmpty(),
                 )
             }
             for ((line, entries) in lines) {
                 if (entries.isEmpty()) continue
-                val isOpen = line in search.openLines && line != SearchLine.OTHER_DATES
+                val isOpen = line in search.openLines
                 items += HomeListItem.Line(line, entries.size, isOpen)
                 if (isOpen) entries.mapTo(items) { it.item(match = null) }
             }
