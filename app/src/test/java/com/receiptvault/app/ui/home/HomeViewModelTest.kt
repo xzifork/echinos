@@ -51,6 +51,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -365,13 +366,26 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun aMessageThatWaits_isNotQueuedAgain() {
+    fun twoEqualFailures_showOneAfterTheOther_andMovedToTrashBeforeThem() {
         val vm = HomeViewModel(repository(), files, preferences, saveScope, onListLoadFailed = {}).also { shownMessages[it] = ArrayDeque() }
         repeat(2) { vm.onScanFinished(listOf(unreadablePhoto("twice-$it"))) }
         runMainUntil("the saves to finish") { Unit.takeIf { saveScope.coroutineContext.job.children.none() } }
-        vm.viewModelScope.launch { vm.messages.collect { shownMessages.getValue(vm) += it } }
+        mainLooper.idle()
+        vm.onMovedToTrash()
+        // As a snackbar, each stays until it is closed.
+        val closed = Channel<Unit>(Channel.UNLIMITED)
+        vm.viewModelScope.launch {
+            vm.messages.collect {
+                shownMessages.getValue(vm) += it
+                closed.receive()
+            }
+        }
 
-        assertEquals(HomeMessage.SaveFailed, vm.awaitMessage())
+        for (message in listOf(HomeMessage.MovedToTrash, HomeMessage.SaveFailed, HomeMessage.SaveFailed)) {
+            assertEquals(message, vm.awaitMessage())
+            vm.assertNoMessage()
+            closed.trySend(Unit)
+        }
         vm.assertNoMessage()
     }
 

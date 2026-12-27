@@ -485,7 +485,7 @@ class HomeViewModel(
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not save the receipt ($source)", e)
-                failureMessage(e, source)?.let(::showLater)
+                failureMessage(e, source)?.let { message -> pendingMessages.update { it + message } }
             } finally {
                 savesInProgress.update { it - 1 }
             }
@@ -518,7 +518,7 @@ class HomeViewModel(
                 }
                 arrived(created, isDuringSearch)
                 if (created.size < uris.size && !repository.isDatabaseFailed()) {
-                    showLater(HomeMessage.ImportedSome(imported = created.size, total = uris.size))
+                    pendingMessages.update { it + HomeMessage.ImportedSome(imported = created.size, total = uris.size) }
                 }
             } finally {
                 savesInProgress.update { it - 1 }
@@ -552,9 +552,6 @@ class HomeViewModel(
         savedStateHandle[KEY_BLOCKING_PROBLEM] = problem?.name
         blockingProblem.value = problem
     }
-
-    /** After the messages that wait; not again when it waits or still shows, as its ✕ would then seem to do nothing. */
-    private fun showLater(message: HomeMessage) = pendingMessages.update { if (message in it) it else it + message }
 
     /** The message for a failed save of one receipt, or null when the database is FAILED (its screen shows). */
     private fun failureMessage(e: Exception, source: String): HomeMessage? = when {

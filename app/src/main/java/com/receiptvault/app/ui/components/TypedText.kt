@@ -20,7 +20,10 @@ class TypedText(text: String, selection: TextRange = TextRange(text.length)) {
         return if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length))
     }
 
-    /** Reports a changed text. Several changes can come before the next composition, and the last may undo the first. */
+    /**
+     * Reports a changed text. Several changes can come before the next frame, and the last may undo the first. One back to
+     * exactly what the field shows, cursor included, is still lost: BasicTextField does not report it.
+     */
     fun onValueChange(value: TextFieldValue, onChange: (String) -> Unit) {
         typed = value
         if (value.text == reported) return

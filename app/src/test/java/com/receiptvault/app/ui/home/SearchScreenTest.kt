@@ -161,7 +161,8 @@ class SearchScreenTest {
     @Test
     fun aLetterTypedAndDeletedAtOnce_doesNotComeBack() {
         setHome(Search("market"))
-        // With another cursor: BasicTextField itself drops a change back to the very value it shows.
+        // With another cursor: a change back to exactly the shown text, cursor included, before the next frame is still
+        // lost, because BasicTextField does not report it.
         node(SearchTestTags.FIELD).performTextInputSelection(TextRange(0))
         val setText = node(SearchTestTags.FIELD).fetchSemanticsNode().config[SemanticsActions.SetText].action!!
         // Both before the next composition.
