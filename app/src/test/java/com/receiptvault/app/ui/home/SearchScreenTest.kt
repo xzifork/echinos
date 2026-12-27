@@ -395,6 +395,20 @@ class SearchScreenTest {
     }
 
     @Test
+    fun belowOtherDates_aReceiptShowsWhereItMatched() {
+        setHome(Search("farmers", DateFilter(2026, 11)))
+        composeRule.onAllNodesWithTag(SearchTestTags.TEXT_LINE, useUnmergedTree = true).assertCountEquals(0)
+        composeRule.onNodeWithText("1 with other dates").performClick()
+        composeRule.onNodeWithTag(SearchTestTags.TEXT_LINE, useUnmergedTree = true).assertTextEquals("FARMERS MARKET EGGS 12CT")
+
+        search = Search("flower", DateFilter(2026, 11), openLines = setOf(SearchLine.OTHER_DATES))
+        composeRule.waitForIdle()
+        val note = composeRule.onNodeWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNode()
+            .config[SemanticsProperties.Text].single()
+        assertEquals(listOf("flower"), note.spanStyles.map { note.text.substring(it.start, it.end) })
+    }
+
+    @Test
     fun aResultFromTheText_showsItsLine_alsoToTalkBack() {
         setHome(Search("farmers"))
         composeRule.onNodeWithTag(SearchTestTags.TEXT_LINE, useUnmergedTree = true).assertTextEquals("FARMERS MARKET EGGS 12CT")

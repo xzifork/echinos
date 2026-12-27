@@ -74,7 +74,7 @@ class SearchIndex(
         val total = search.total
         val found = mutableListOf<HomeListItem.Receipt>()
         val foundInText = mutableListOf<HomeListItem.Receipt>()
-        val lines = SearchLine.entries.associateWith { mutableListOf<Entry>() }
+        val lines = SearchLine.entries.associateWith { mutableListOf<HomeListItem.Receipt>() }
         for (entry in entries) {
             val row = entry.row
             val values = row.values
@@ -82,6 +82,8 @@ class SearchIndex(
             val isInText = others.isNotEmpty() && entry.text != null && others.all { it.isIn(entry.text.folded) }
             val hasWords = others.isEmpty() || isInText
             if (!hasWords && (texts == null || entry.isTextComplete)) continue
+            // The same in the results and below the lines.
+            val item = entry.item(if (words.isEmpty() || !hasWords) null else SearchMatch(words, inText = others, entry.text))
 
             val hasTotal = total == null || row.amount?.let(total::contains) == true
             if (!hasTotal && row.amount != null && !values.isTotalUnsure) continue
@@ -89,18 +91,15 @@ class SearchIndex(
             val hasDate = date == null || values.date?.let(date::contains) == true
             if (!hasDate && (values.date != null && !values.isDateUnsure || entry.dayAdded < date.start)) {
                 // With the date alone these are simply the other receipts.
-                if (hasWords && hasTotal && (words.isNotEmpty() || total != null)) lines.getValue(SearchLine.OTHER_DATES) += entry
+                if (hasWords && hasTotal && (words.isNotEmpty() || total != null)) lines.getValue(SearchLine.OTHER_DATES) += item
                 continue
             }
             when {
-                hasWords && hasTotal && hasDate -> {
-                    val match = if (words.isEmpty()) null else SearchMatch(words, if (isInText) others else emptyList(), entry.text)
-                    (if (isInText) foundInText else found) += entry.item(match)
-                }
-                entry.isNotRead -> lines.getValue(SearchLine.NOT_READ) += entry
-                entry.isUnreadable -> lines.getValue(SearchLine.UNREADABLE) += entry
-                !hasDate -> lines.getValue(SearchLine.DATE) += entry
-                else -> lines.getValue(SearchLine.TOTAL) += entry
+                hasWords && hasTotal && hasDate -> (if (isInText) foundInText else found) += item
+                entry.isNotRead -> lines.getValue(SearchLine.NOT_READ) += item
+                entry.isUnreadable -> lines.getValue(SearchLine.UNREADABLE) += item
+                !hasDate -> lines.getValue(SearchLine.DATE) += item
+                else -> lines.getValue(SearchLine.TOTAL) += item
             }
         }
         // Those added soonest after the chosen date first.
@@ -119,11 +118,11 @@ class SearchIndex(
                     hasUnread = lines.getValue(SearchLine.NOT_READ).isNotEmpty(),
                 )
             }
-            for ((line, entries) in lines) {
-                if (entries.isEmpty()) continue
+            for ((line, receipts) in lines) {
+                if (receipts.isEmpty()) continue
                 val isOpen = line in search.openLines
-                items += HomeListItem.Line(line, entries.size, isOpen)
-                if (isOpen) entries.mapTo(items) { it.item(match = null) }
+                items += HomeListItem.Line(line, receipts.size, isOpen)
+                if (isOpen) items += receipts
             }
         }
         return SearchResults(search.criteria, items, years)

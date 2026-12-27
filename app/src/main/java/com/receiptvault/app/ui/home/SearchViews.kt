@@ -575,7 +575,9 @@ fun NothingFound(item: HomeListItem.NothingFound, onRemoveFilters: () -> Unit) {
                 text = pluralStringResource(R.plurals.search_remove_filters, item.filterCount),
                 onClick = onRemoveFilters,
                 style = AppButtonStyle.Tonal,
-                modifier = Modifier.testTag(SearchTestTags.REMOVE_FILTERS),
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .testTag(SearchTestTags.REMOVE_FILTERS),
             )
         }
     }

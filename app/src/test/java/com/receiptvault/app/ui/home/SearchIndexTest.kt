@@ -234,6 +234,25 @@ class SearchIndexTest {
     }
 
     @Test
+    fun belowTheLines_receiptsThatHaveTheWords_sayWhere_likeTheResults() {
+        val index = index(
+            receipt(1, "BIGMART", date = "2026-11-20", text = "GRAPES\nFARMERS MARKET EGGS\t3.99"),
+            receipt(2, "QUICK CLEAN", date = "2026-09-12", note = "by the flower market"),
+            receipt(3, "BIGMART", text = "MARKET BAG"),
+            receipt(4, statuses = listOf(OcrStatus.PENDING)),
+        )
+        val items = index.items(Search("market", oct, openLines = SearchLine.entries.toSet()))
+        val matches = items.filterIsInstance<HomeListItem.Receipt>().associate { it.row.id to it.match }
+        assertEquals(setOf(1L, 2L, 3L, 4L), matches.keys)
+        assertEquals("FARMERS MARKET EGGS 3.99", matches[1L]!!.line!!.text)
+        assertEquals(listOf(8..13), matches[1L]!!.line!!.marks)
+        assertNull("Its note matched", matches[2L]!!.line)
+        assertEquals(listOf(14..19), matches[2L]!!.inNote("by the flower market").marks)
+        assertEquals("MARKET BAG", matches[3L]!!.line!!.text)
+        assertNull("Not known to have the word", matches[4L])
+    }
+
+    @Test
     fun theYears_areThoseWithAReceipt_andTheCurrentOne() {
         val index = index(receipt(1, date = "2024-05-05"), receipt(2, date = "2062-05-05"), receipt(3, added = "2025-01-01"))
         assertEquals(listOf(2024, 2025, 2026, 2062), index.search(Search()).years)
