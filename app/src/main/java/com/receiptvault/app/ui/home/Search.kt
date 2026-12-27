@@ -62,8 +62,8 @@ data class Search(
     /** Neither words nor a filter: the whole list shows. */
     val isEmpty: Boolean get() = !hasWords && filterCount == 0
 
-    /** What decides which receipts are found, for telling a new search from an old one. */
-    val criteria: String get() = listOf(words, date, from, to).joinToString("\n")
+    /** What decides which receipts are found, for telling a new search from an old one: not a text in "From" or "To" that is no amount. */
+    val criteria: String get() = listOf(words, date, total).joinToString("\n")
 
     /** The panel's button was tapped; the date panel opens at the chosen year or [currentYear]. */
     fun toggled(tapped: SearchPanel, currentYear: Int): Search = if (panel == tapped) {

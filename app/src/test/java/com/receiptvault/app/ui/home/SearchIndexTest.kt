@@ -38,6 +38,7 @@ class SearchIndexTest {
             thumbnail = null,
             values = ShownValues(merchant, total?.let { sign + it }, date?.let(LocalDate::parse), isTotalUnsure, isDateUnsure),
             isRead = isRead,
+            hasUnreadPages = !isRead,
             note = note,
             amount = total,
         ),
@@ -264,6 +265,15 @@ class SearchIndexTest {
     }
 
     @Test
+    fun theCriteria_changeOnlyWithWhatFilters() {
+        val search = Search("a", oct, from = "40", panel = SearchPanel.TOTAL)
+        for (same in listOf(search.panelClosed(), search.copy(to = "1..2"), search.copy(from = "40."))) assertEquals("$same", search.criteria, same.criteria)
+        for (other in listOf(search.copy(words = "b"), search.copy(date = null), search.copy(from = "41"), search.copy(to = "60"))) {
+            assertFalse("$other", search.criteria == other.criteria)
+        }
+    }
+
+    @Test
     fun wordsDateAndTotal_workTogether() {
         val index = index(
             receipt(1, "MARKET", "50", "2026-10-03"), receipt(2, "MARKET", "50", "2026-09-03"), receipt(3, "MARKET", "5", "2026-10-03"),
@@ -297,12 +307,12 @@ class SearchIndexTest {
     // --- No match ---
 
     @Test
-    fun nothingFound_countsTheUnreadReceipts_unlessOnlyADateIsChosen() {
+    fun nothingFound_countsTheUnreadReceipts() {
         fun nothing(search: Search, vararg samples: Sample) = index(*samples).items(search).single() as HomeListItem.NothingFound
         assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 0, unreadCount = 3), nothing(Search("zebra"), *unread))
         assertEquals(HomeListItem.NothingFound(hasWords = true, filterCount = 1, unreadCount = 3), nothing(Search("zebra", oct), *unread))
         assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, unreadCount = 3), nothing(Search(from = "60"), *unread))
-        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, unreadCount = 0), nothing(Search(date = DateFilter(2025)), *unread))
+        assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 1, unreadCount = 3), nothing(Search(date = DateFilter(2025)), *unread))
         assertEquals(HomeListItem.NothingFound(hasWords = false, filterCount = 2, unreadCount = 0), nothing(Search(date = oct, from = "5"), receipt(1, "A", "4")))
     }
 

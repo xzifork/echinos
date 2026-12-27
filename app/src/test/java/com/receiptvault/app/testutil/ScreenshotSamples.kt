@@ -95,7 +95,7 @@ object ScreenshotSamples {
     )
 
     /** 120 more that are not read yet. */
-    val searchUnreadRows = searchRows + List(120) { row(500L + it, "2026-11-01T18:00:00Z", status = ReadStatus.NEEDS_PLAY_SERVICES).copy(isRead = false) }
+    val searchUnreadRows = searchRows + List(120) { row(500L + it, "2026-11-01T18:00:00Z", status = ReadStatus.NEEDS_PLAY_SERVICES).copy(isRead = false, hasUnreadPages = true) }
 
     private const val SEARCH_IN_TEXT = 32L
 

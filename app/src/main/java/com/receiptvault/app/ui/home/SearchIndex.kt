@@ -79,9 +79,7 @@ class SearchIndex(
         items += foundInText
         // Until the texts are searched, too, nothing is said about what was not found.
         if (items.isEmpty() && texts != null) {
-            // The day a receipt was added is known; its words and total are not until it is read.
-            val unreadCount = if (words.isEmpty() && total == null) 0 else entries.count { !it.row.isRead }
-            items += HomeListItem.NothingFound(hasWords = words.isNotEmpty(), search.filterCount, unreadCount)
+            items += HomeListItem.NothingFound(words.isNotEmpty(), search.filterCount, unreadCount = entries.count { it.row.hasUnreadPages })
         }
         return SearchResults(search.criteria, items, years)
     }

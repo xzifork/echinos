@@ -33,7 +33,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ReceiptVault">
 
-        <!-- Portrait on phones only: from Android 16 on, tablets ignore this and still turn. -->
+        <!-- Always portrait on phones; tablets ignore this, and turn, only from Android 16 on. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"

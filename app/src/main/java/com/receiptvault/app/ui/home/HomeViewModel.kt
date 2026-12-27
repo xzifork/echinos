@@ -68,6 +68,8 @@ data class ReceiptRow(
     val status: ReadStatus? = null,
     /** Every page was read, so a missing date is "No date". */
     val isRead: Boolean = true,
+    /** A page is not read yet; [isRead] is false also while only the rules have to run again. */
+    val hasUnreadPages: Boolean = false,
     /** The user's note, or null when there is none. */
     val note: String? = null,
     /** The total in its stored form, for a search. */
@@ -555,6 +557,7 @@ class HomeViewModel(
             values = shown,
             status = rowStatus(shown, reading),
             isRead = pendingCount == 0 && values.isExtracted,
+            hasUnreadPages = pendingCount > 0,
             note = note,
             amount = values.total,
             thumbnail = thumbnailFileName?.let { receiptFiles.pageFileOrNull(uuid, it, TAG, id) },

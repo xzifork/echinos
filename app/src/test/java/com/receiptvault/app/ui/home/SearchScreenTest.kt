@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
@@ -348,6 +349,22 @@ class SearchScreenTest {
         node(HomeTestTags.LIST).performTouchInput { swipeUp() }
         node(SearchTestTags.FIELD).assertIsNotFocused()
         assertEquals("a", search!!.words)
+    }
+
+    @Test
+    fun theFirstSwipe_doesNotJumpBackToTheTop_whenItEmptiesATextThatIsNoAmount() {
+        rows = ScreenshotSamples.searchUnreadRows
+        setHome(Search(date = DateFilter(2026)))
+        click(SearchTestTags.filter(SearchPanel.TOTAL))
+        node(SearchTestTags.FROM).performTextInput("1..2")
+        node(HomeTestTags.LIST).performTouchInput {
+            down(center)
+            moveBy(Offset(0f, -100f))
+        }
+        composeRule.waitForIdle()
+        assertEquals("", search!!.from)
+        val scrolled = node(HomeTestTags.LIST).fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        assertTrue("$scrolled", scrolled > 0f)
     }
 
     @Test

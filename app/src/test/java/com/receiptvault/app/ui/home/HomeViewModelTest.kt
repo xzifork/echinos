@@ -19,6 +19,7 @@ import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
+import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.allPages
 import com.receiptvault.app.testutil.allReceipts
@@ -1028,10 +1029,10 @@ class HomeViewModelTest {
     // --- The search ---
 
     /** Makes [text] what was read from the only page of [uuid]; the values are [merchant] and [date]. */
-    private fun read(uuid: String, merchant: String, date: String? = null, text: String = "") = runBlocking {
+    private fun read(uuid: String, merchant: String, date: String? = null, text: String = "", version: Int = ReceiptRules.VERSION) = runBlocking {
         val id = database.findReceiptByUuid(uuid)!!.id
         database.receiptDao().finishOcr(database.pagesOfReceipt(id).single().id, "done", text)
-        database.receiptDao().storeExtraction(id, merchant, date, null, null, false, false, null, 1)
+        database.receiptDao().storeExtraction(id, merchant, date, null, null, false, false, null, version)
     }
 
     /** Collects the results, too, as the screen does. */
@@ -1104,6 +1105,16 @@ class HomeViewModelTest {
 
         runMainUntil("the texts to be let go") { Unit.takeIf { subscriptions.get() == 0 && vm.search.results.value == null } }
         assertEquals(before, Triple(database.allReceipts(), database.allPages(), filesBelow(context.filesDir)))
+    }
+
+    @Test
+    fun aReadReceipt_doesNotCountAsUnread_whileTheRulesHaveToRunAgain() {
+        val repo = repository()
+        val (outdated, _) = listOf("o.jpg", "u.jpg").map { runBlocking { repo.createReceipt(listOf(page(it)), ReceiptSource.SCAN) } }
+        read(outdated, "FRESH MARKET", version = ReceiptRules.VERSION - 1)
+        val vm = searching(viewModel(repo), "zebra")
+        assertFalse(vm.currentState().receipts!!.single { it.uuid == outdated }.isRead)
+        assertEquals(1, (vm.awaitFound("nothing", nothing).single() as HomeListItem.NothingFound).unreadCount)
     }
 
     @Test
