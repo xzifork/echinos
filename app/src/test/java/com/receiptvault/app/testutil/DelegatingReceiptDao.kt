@@ -1,5 +1,6 @@
 package com.receiptvault.app.testutil
 
+import com.receiptvault.app.data.PageText
 import com.receiptvault.app.data.PageToRead
 import com.receiptvault.app.data.ReceiptDao
 import com.receiptvault.app.data.ReceiptEdit
@@ -13,6 +14,8 @@ import kotlinx.coroutines.flow.Flow
 /** A DAO that forwards every call to [real]; tests override single calls to make them fail or misbehave. */
 open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
     override fun observeReceiptList(): Flow<List<ReceiptListItem>> = real.observeReceiptList()
+
+    override fun observePageTexts(): Flow<List<PageText>> = real.observePageTexts()
 
     override fun observeTrash(): Flow<List<ReceiptListItem>> = real.observeTrash()
 

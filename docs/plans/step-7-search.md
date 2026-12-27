@@ -43,7 +43,7 @@ Approved by the owner, 2026-12-27. Numbers in brackets are the drawings in `docs
 - **Code**: everything searched is already stored (schema 5); the list does not load the receipt texts today, so a search loads them.
 - **Speed**: searching 5,000 receipts took 2–34 ms per letter on the development machine, after 60–90 ms of preparation. Not measured on a phone.
 - **Short words**, on the 1,136 test photos of `lab/`: one letter matches the text of about 73 % of receipts, two letters 23 %, three 2 %. Numbers are similar: "20" stands at the start of a word in the text of 77 %, "42" of 12 %. All these stand below the merchant, note and total matches and get fewer as more is typed. Typing a second word that is on the receipt never emptied the list.
-- **Missing or unsure**, same photos: about a third of dates (311 of 975) and of totals (377 of 953), hence the lines below the results. Without a "?", 32 dates were in the wrong month and 9 totals wrong.
+- **Missing or unsure**, same photos: about a third of dates (316 of 975) and of totals (374 of 953), hence the lines below the results. Without a "?", 31 dates were in the wrong month and 9 totals wrong.
 - **Usual practice**: Material 3 puts the search field at the top, shows results while typing and allows filter chips with it; Gmail on Android has its filters below the field. Here they are at the bottom, within reach of the thumb.
 
 ## Data safety

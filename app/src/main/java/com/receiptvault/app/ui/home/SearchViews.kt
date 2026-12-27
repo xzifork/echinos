@@ -1,0 +1,598 @@
+package com.receiptvault.app.ui.home
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.expand
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.receiptvault.app.R
+import com.receiptvault.app.ui.components.AppButton
+import com.receiptvault.app.ui.components.AppButtonStyle
+import com.receiptvault.app.ui.components.AppIconButton
+import com.receiptvault.app.ui.components.DOCK_MAX_PART
+import com.receiptvault.app.ui.components.Dock
+import com.receiptvault.app.ui.components.InputBox
+import com.receiptvault.app.ui.components.InputField
+import com.receiptvault.app.ui.components.InputHint
+import com.receiptvault.app.ui.components.isLargeFont
+import com.receiptvault.app.ui.components.scrollEdgeFades
+import com.receiptvault.app.ui.components.tapGuard
+import com.receiptvault.app.ui.shortMonth
+import com.receiptvault.app.ui.shownAmount
+import com.receiptvault.app.ui.theme.ReceiptVaultShapes
+import com.receiptvault.app.ui.theme.ReceiptVaultTheme
+import java.time.LocalDate
+import java.time.Month
+import java.time.format.TextStyle as MonthStyle
+import java.util.Locale
+
+object SearchTestTags {
+    /** What looks like the field and opens the search. */
+    const val OPEN = "search_open"
+    const val FIELD = "search_field"
+    const val CLOSE = "search_close"
+    const val FROM = "search_from"
+    const val TO = "search_to"
+    const val PREVIOUS_YEAR = "search_previous_year"
+    const val NEXT_YEAR = "search_next_year"
+    const val SHOWN_YEAR = "search_shown_year"
+    const val WHOLE_YEAR = "search_whole_year"
+    const val IN_TEXT = "search_in_text"
+    const val TEXT_LINE = "search_text_line"
+    const val NOTHING = "search_nothing"
+    const val NOTHING_HINT = "search_nothing_hint"
+    const val REMOVE_FILTERS = "search_remove_filters"
+
+    fun filter(panel: SearchPanel) = "search_filter_${panel.name}"
+    fun removeFilter(panel: SearchPanel) = "search_remove_${panel.name}"
+    fun panel(panel: SearchPanel) = "search_panel_${panel.name}"
+    fun month(month: Int) = "search_month_$month"
+    fun line(line: SearchLine) = "search_line_${line.name}"
+}
+
+/** The top bar of the list with receipts: what opens the search, in place of the app's title, and [actions]. */
+@Composable
+fun SearchOpener(onClick: () -> Unit, actions: @Composable RowScope.() -> Unit) {
+    SearchBarRow(Modifier.padding(start = 16.dp, end = 8.dp)) {
+        InputBox(
+            icon = R.drawable.ic_search,
+            isFocused = false,
+            modifier = Modifier
+                .weight(1f)
+                // Not the second tap of a double tap on the "←" that was here.
+                .tapGuard()
+                .clip(ReceiptVaultShapes.card)
+                .clickable(role = Role.Button, onClick = onClick)
+                .testTag(SearchTestTags.OPEN),
+        ) {
+            InputHint(stringResource(R.string.search_hint))
+        }
+        actions()
+    }
+}
+
+/**
+ * The top bar of a search: "←" ([onClose]) and the field, which names the filters while it is empty. It opens with the
+ * keyboard if it [wantsKeyboard].
+ */
+@Composable
+fun SearchBar(search: Search, wantsKeyboard: Boolean, onChange: ((Search) -> Search) -> Unit, onClose: () -> Unit) {
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    LaunchedEffect(Unit) { if (wantsKeyboard) focusRequester.requestFocus() }
+    val hint = searchHint(search)
+    SearchBarRow(Modifier.padding(start = 4.dp, end = 16.dp)) {
+        AppIconButton(
+            icon = R.drawable.ic_back,
+            contentDescription = stringResource(R.string.search_close),
+            onClick = onClose,
+            modifier = Modifier.testTag(SearchTestTags.CLOSE),
+        )
+        InputField(
+            text = search.words,
+            onChange = { words -> onChange { it.copy(words = words) } },
+            label = hint,
+            fieldTag = SearchTestTags.FIELD,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            hint = hint,
+            focusRequester = focusRequester,
+            // The keyboard takes the panel's place.
+            onFocused = { onChange(Search::panelClosed) },
+            modifier = Modifier.weight(1f),
+        )
+    }
+}
+
+/** As high as the app bar, so the list below never moves. */
+@Composable
+private fun SearchBarRow(modifier: Modifier, content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(ReceiptVaultTheme.colors.bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+            .heightIn(min = 56.dp)
+            .then(modifier),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+@Composable
+private fun searchHint(search: Search): String {
+    val date = search.date
+    val total = search.total
+    return when {
+        date != null && total != null -> stringResource(R.string.search_hint_both)
+        date != null -> stringResource(R.string.search_hint_date, dateLabel(date))
+        total != null -> total.text(R.string.search_hint_total, R.string.search_hint_total_from, R.string.search_hint_total_to)
+        else -> stringResource(R.string.search_hint)
+    }
+}
+
+@Composable
+private fun dateLabel(date: DateFilter): String =
+    if (date.month == null) yearLabel(date.year) else shortMonth(LocalContext.current, date.start)
+
+private fun yearLabel(year: Int): String = String.format(Locale.getDefault(), "%d", year)
+
+@Composable
+private fun totalLabel(total: TotalFilter): String =
+    total.text(R.string.search_total_range, R.string.search_total_from, R.string.search_total_to)
+
+@Composable
+private fun TotalFilter.text(@StringRes range: Int, @StringRes onlyFrom: Int, @StringRes onlyTo: Int): String {
+    val least = from?.let { shownAmount(it, null) }
+    val most = to?.let { shownAmount(it, null) }
+    return when {
+        least == null -> stringResource(onlyTo, most.orEmpty())
+        most == null -> stringResource(onlyFrom, least)
+        else -> stringResource(range, least, most)
+    }
+}
+
+/**
+ * The bottom of a search: the filter buttons and, while one is open, its panel, which scrolls when it is too high.
+ * [years] are those the date panel can show. [captureBar] stands below while no panel is open; the keyboard covers it.
+ */
+@Composable
+fun SearchDock(
+    search: Search,
+    years: List<Int>,
+    screenHeight: Dp,
+    onChange: ((Search) -> Search) -> Unit,
+    captureBar: @Composable () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    val panel = search.panel
+    Dock(
+        screenHeight = screenHeight,
+        // The total's one row may need all the height above the keyboard.
+        maxPart = if (panel == SearchPanel.TOTAL) 1f else DOCK_MAX_PART,
+        atBottom = panel != null,
+    ) {
+        Row(
+            Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            for (filter in SearchPanel.entries) {
+                FilterButton(
+                    filter = filter,
+                    value = when (filter) {
+                        SearchPanel.DATE -> search.date?.let { dateLabel(it) }
+                        SearchPanel.TOTAL -> search.total?.let { totalLabel(it) }
+                    },
+                    isOpen = panel == filter,
+                    onClick = {
+                        // The total's own field takes the keyboard over.
+                        if (filter == SearchPanel.DATE || panel == filter) focusManager.clearFocus()
+                        onChange { it.toggled(filter, LocalDate.now().year) }
+                    },
+                    onRemove = { onChange { it.without(filter) } },
+                )
+            }
+        }
+        if (panel != null) {
+            // Not kept from one panel to the other.
+            key(panel) {
+                val scroll = rememberScrollState()
+                Column(
+                    Modifier
+                        .weight(1f, fill = false)
+                        .tapGuard()
+                        .scrollEdgeFades(scroll, ReceiptVaultTheme.colors.surface)
+                        .verticalScroll(scroll)
+                        .testTag(SearchTestTags.panel(panel))
+                        .padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+                ) {
+                    when (panel) {
+                        SearchPanel.DATE -> DatePanel(search, years, onChange)
+                        SearchPanel.TOTAL -> TotalPanel(search, onChange)
+                    }
+                }
+            }
+        }
+    }
+    if (panel == null) CoveredByKeyboard(captureBar)
+}
+
+/** [content] at the bottom of the screen; the keyboard slides over it. */
+@Composable
+private fun CoveredByKeyboard(content: @Composable () -> Unit) {
+    val keyboard = WindowInsets.ime
+    Layout(content, Modifier.fillMaxWidth().background(ReceiptVaultTheme.colors.surface)) { measurables, constraints ->
+        val bar = measurables.single().measure(constraints.copy(minHeight = 0))
+        val covered = keyboard.getBottom(this)
+        layout(bar.width, maxOf(bar.height, covered)) {
+            // Not there for TalkBack either once it is covered.
+            if (covered < bar.height) bar.placeRelative(0, 0)
+        }
+    }
+}
+
+/** "Date" or "Total", or the chosen [value] with "✕"; an arrow says whether the panel [isOpen]. */
+@Composable
+private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, onClick: () -> Unit, onRemove: () -> Unit) {
+    val colors = ReceiptVaultTheme.colors
+    val name = stringResource(if (filter == SearchPanel.DATE) R.string.search_date else R.string.search_total)
+    val description = if (value == null) name else stringResource(R.string.search_filter_description, name, value)
+    val hasRemove = value != null && !isOpen
+    Row(
+        Modifier
+            .heightIn(min = 48.dp)
+            .clip(ReceiptVaultShapes.button)
+            .background(if (value != null) colors.accentWash else colors.surface)
+            .then(
+                when {
+                    isOpen -> Modifier.border(2.dp, colors.accent, ReceiptVaultShapes.button)
+                    value == null -> Modifier.border(1.dp, colors.fadedInk, ReceiptVaultShapes.button)
+                    else -> Modifier
+                },
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .expandable(isOpen, onClick)
+                .semantics { contentDescription = description }
+                .testTag(SearchTestTags.filter(filter))
+                .heightIn(min = 48.dp)
+                .padding(start = 16.dp, end = if (hasRemove) 0.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(value ?: name, style = ReceiptVaultTheme.type.button, color = colors.ink, maxLines = 1, softWrap = false)
+            if (!hasRemove) Chevron(if (isOpen) UP else DOWN, colors.ink)
+        }
+        if (hasRemove) {
+            AppIconButton(
+                icon = R.drawable.ic_close,
+                contentDescription = stringResource(R.string.search_filter_remove, value),
+                onClick = onRemove,
+                modifier = Modifier.testTag(SearchTestTags.removeFilter(filter)),
+                iconModifier = Modifier.size(SMALL_ICON),
+            )
+        }
+    }
+}
+
+/** The size of the icons beside the filters' names and the year. */
+private val SMALL_ICON = 18.dp
+
+private const val DOWN = 0f
+private const val UP = 180f
+
+@Composable
+private fun Chevron(degrees: Float, color: Color) {
+    Icon(painterResource(R.drawable.ic_chevron), contentDescription = null, tint = color, modifier = Modifier.size(SMALL_ICON).rotate(degrees))
+}
+
+/** A button that opens and closes something in place; TalkBack says which. */
+private fun Modifier.expandable(isOpen: Boolean, onClick: () -> Unit): Modifier = clickable(role = Role.Button, onClick = onClick)
+    .semantics {
+        val toggle = {
+            onClick()
+            true
+        }
+        if (isOpen) collapse(action = toggle) else expand(action = toggle)
+    }
+
+/** One year's months, the arrows to the other years with receipts, and the whole year. */
+@Composable
+private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> Search) -> Unit) {
+    val year = search.shownYear ?: LocalDate.now().year
+    val wholeYear = DateFilter(year)
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        YearArrow(isNext = false, years.lastOrNull { it < year }, onChange)
+        Text(
+            text = yearLabel(year),
+            style = ReceiptVaultTheme.type.dialogTitle,
+            color = ReceiptVaultTheme.colors.ink,
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .testTag(SearchTestTags.SHOWN_YEAR),
+        )
+        YearArrow(isNext = true, years.firstOrNull { it > year }, onChange)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            val isChosen = search.date == wholeYear
+            AppButton(
+                text = stringResource(R.string.search_all_of_year, yearLabel(year)),
+                onClick = { onChange { it.dateToggled(wholeYear) } },
+                style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.AccentText,
+                modifier = Modifier
+                    .semantics { selected = isChosen }
+                    .testTag(SearchTestTags.WHOLE_YEAR),
+            )
+        }
+    }
+    for (row in Month.entries.chunked(if (isLargeFont()) 3 else 4)) {
+        Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (month in row) {
+                val filter = DateFilter(year, month.value)
+                val isChosen = search.date == filter
+                AppButton(
+                    text = month.getDisplayName(MonthStyle.SHORT_STANDALONE, Locale.getDefault()),
+                    onClick = { onChange { it.dateToggled(filter) } },
+                    style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.Tonal,
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics { selected = isChosen }
+                        .testTag(SearchTestTags.month(month.value)),
+                )
+            }
+        }
+    }
+}
+
+/** To [target], the nearest year with a receipt on that side; off without one. */
+@Composable
+private fun YearArrow(isNext: Boolean, target: Int?, onChange: ((Search) -> Search) -> Unit) {
+    val pointsRight = isNext == (LocalLayoutDirection.current == LayoutDirection.Ltr)
+    AppIconButton(
+        icon = R.drawable.ic_chevron,
+        contentDescription = stringResource(if (isNext) R.string.search_next_year else R.string.search_previous_year),
+        onClick = { onChange { it.copy(shownYear = target) } },
+        enabled = target != null,
+        modifier = Modifier.testTag(if (isNext) SearchTestTags.NEXT_YEAR else SearchTestTags.PREVIOUS_YEAR),
+        iconModifier = Modifier.size(SMALL_ICON).rotate(if (pointsRight) -90f else 90f),
+    )
+}
+
+/** "From" and "To"; it opens with the keyboard on "From". */
+@Composable
+private fun TotalPanel(search: Search, onChange: ((Search) -> Search) -> Unit) {
+    val from = remember { FocusRequester() }
+    val to = remember { FocusRequester() }
+    LaunchedEffect(Unit) { from.requestFocus() }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        AmountField(
+            label = stringResource(R.string.search_from),
+            text = search.from,
+            fieldTag = SearchTestTags.FROM,
+            focusRequester = from,
+            imeAction = ImeAction.Next,
+            onNext = to::requestFocus,
+            onChange = { text -> onChange { it.copy(from = text) } },
+        )
+        AmountField(
+            label = stringResource(R.string.search_to),
+            text = search.to,
+            fieldTag = SearchTestTags.TO,
+            focusRequester = to,
+            imeAction = ImeAction.Done,
+            onNext = {},
+            onChange = { text -> onChange { it.copy(to = text) } },
+            modifier = Modifier.padding(start = 4.dp),
+        )
+    }
+}
+
+@Composable
+private fun RowScope.AmountField(
+    label: String,
+    text: String,
+    fieldTag: String,
+    focusRequester: FocusRequester,
+    imeAction: ImeAction,
+    onNext: () -> Unit,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = label,
+        style = ReceiptVaultTheme.type.body,
+        color = ReceiptVaultTheme.colors.fadedInk,
+        maxLines = 1,
+        softWrap = false,
+        // The field says it.
+        modifier = modifier.clearAndSetSemantics {},
+    )
+    InputField(
+        text = text,
+        onChange = { if (Search.takesAmount(text, it)) onChange(it) },
+        label = label,
+        fieldTag = fieldTag,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
+        keyboardActions = KeyboardActions(onNext = { onNext() }),
+        focusRequester = focusRequester,
+        modifier = Modifier.weight(1f),
+    )
+}
+
+/** "Found in the text", above those results. */
+@Composable
+fun InTextHeader(modifier: Modifier = Modifier) {
+    ListHeaderText(
+        AnnotatedString(stringResource(R.string.search_in_text)),
+        modifier
+            .semantics { heading() }
+            .testTag(SearchTestTags.IN_TEXT),
+    )
+}
+
+/** One line below the results; it opens in place, or removes the date. */
+@Composable
+fun SearchLineRow(item: HomeListItem.Line, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = ReceiptVaultTheme.colors
+    val opens = item.line != SearchLine.OTHER_DATES
+    Row(
+        modifier
+            .fillMaxWidth()
+            .background(colors.bg)
+            .then(if (opens) Modifier.expandable(item.isOpen, onClick) else Modifier.clickable(role = Role.Button, onClick = onClick))
+            .testTag(SearchTestTags.line(item.line))
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = stringResource(item.line.text, item.count),
+            style = ReceiptVaultTheme.type.button,
+            color = if (opens) colors.ink else colors.accent,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (opens) Chevron(if (item.isOpen) UP else DOWN, colors.ink)
+    }
+}
+
+private val SearchLine.text: Int
+    @StringRes get() = when (this) {
+        SearchLine.DATE -> R.string.search_line_date
+        SearchLine.TOTAL -> R.string.search_line_total
+        SearchLine.OTHER_DATES -> R.string.search_line_other_dates
+        SearchLine.UNREADABLE -> R.string.search_line_unreadable
+        SearchLine.NOT_READ -> R.string.search_line_not_read
+    }
+
+/** "No receipts found", with a tip where one helps and "Remove filters" where there are some. */
+@Composable
+fun NothingFound(item: HomeListItem.NothingFound, onRemoveFilters: () -> Unit) {
+    ListMessage(
+        title = stringResource(R.string.search_nothing),
+        titleTag = SearchTestTags.NOTHING,
+        hint = when {
+            item.hasWords && item.hasFilters -> stringResource(R.string.search_nothing_filters)
+            item.hasWords && !item.hasUnread -> stringResource(R.string.search_nothing_words)
+            else -> null
+        },
+        hintTag = SearchTestTags.NOTHING_HINT,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 32.dp, bottom = 24.dp),
+    ) {
+        if (item.hasFilters) {
+            AppButton(
+                text = stringResource(R.string.search_remove_filters),
+                onClick = onRemoveFilters,
+                style = AppButtonStyle.Tonal,
+                modifier = Modifier.testTag(SearchTestTags.REMOVE_FILTERS),
+            )
+        }
+    }
+}
+
+/**
+ * [marked] in at most [maxLines] lines, with its words in bold. When the first of them would be cut off, the text starts
+ * shortly before it.
+ */
+@Composable
+fun MarkedLine(marked: MarkedText, style: TextStyle, color: Color, maxLines: Int, modifier: Modifier = Modifier) {
+    var start by remember(marked.text, marked.marks) { mutableIntStateOf(0) }
+    val shown = remember(marked.text, marked.marks, start) {
+        buildAnnotatedString {
+            if (start > 0) append("…")
+            append(marked.text, start, marked.text.length)
+            val shift = length - marked.text.length
+            for (mark in marked.marks) {
+                if (mark.first >= start) addStyle(SpanStyle(fontWeight = FontWeight.Bold), mark.first + shift, mark.last + 1 + shift)
+            }
+        }
+    }
+    Text(
+        text = shown,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layout ->
+            val first = marked.marks.firstOrNull()
+            if (start == 0 && first != null && layout.hasVisualOverflow &&
+                first.last >= layout.getLineEnd(layout.lineCount - 1, visibleEnd = true)
+            ) {
+                start = marked.text.lastIndexOf(' ', (first.first - LEAD).coerceAtLeast(0)) + 1
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/** About how many characters stand before a word that would be cut off. */
+private const val LEAD = 10

@@ -4,10 +4,13 @@ import android.app.Activity
 import android.content.Intent
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -16,26 +19,25 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.test.click
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.archive.ArchiveJobState
-import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.testutil.BackupTestApp
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.ui.backup.BackupTestTags
 import com.receiptvault.app.ui.backup.RESTORE_MIME_TYPES
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
+import com.receiptvault.app.ui.home.SearchTestTags
 import java.io.FilterOutputStream
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -228,6 +230,22 @@ class MainActivityBackupTest {
         assertEquals(ArchiveJobState.Idle, container.archiveJobs.state.value)
         assertTrue(app.docs.file(app.docs.uri("backup.zip")).length() > 0)
         assertFalse(screenKeptOn())
+    }
+
+    @Test
+    fun anExportDuringASearch_holdsEveryReceipt() {
+        awaitHome()
+        saveReceipt(jpegBytes(width = 40))
+        saveReceipt(jpegBytes(width = 41))
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).performClick()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).performTextInput("no receipt has this")
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().isEmpty() }
+
+        assertTrue(container.archiveJobs.startExport(app.docs.uri("backup.zip")))
+
+        awaitText(string(R.string.export_done_title))
+        awaitRow(string(R.string.stat_receipts), "2")
     }
 
     @Test

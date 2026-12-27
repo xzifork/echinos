@@ -55,6 +55,11 @@ fun HomeRoute(
         DatabaseErrorScreen()
         return
     }
+    val search = viewModel.search
+    val searchResults by search.results.collectAsStateWithLifecycle()
+    // Nothing is left to search: receipts that come later start with the whole list.
+    val hasNone = state.receipts?.isEmpty() == true
+    LaunchedEffect(hasNone) { if (hasNone) search.close() }
     HomeScreen(
         items = state.listItems,
         isSaving = state.isSaving,
@@ -68,6 +73,11 @@ fun HomeRoute(
                 state.receipts?.firstOrNull { it.id == id }?.let { viewModel.onReceiptOpened(it.uuid) }
             }
         },
+        search = search.current,
+        searchResults = searchResults,
+        onSearchClick = viewModel::onSearchClick,
+        onSearchChange = search::change,
+        onSearchClose = search::close,
         importChoiceCount = state.importChoiceCount,
         onCombine = viewModel::onCombineChosen,
         onImportSeparately = viewModel::onImportSeparatelyChosen,

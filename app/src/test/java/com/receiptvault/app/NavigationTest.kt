@@ -10,6 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
@@ -38,6 +39,7 @@ import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
+import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.HomeKey
 import com.receiptvault.app.ui.ReceiptDetailKey
 import com.receiptvault.app.ui.TrashKey
@@ -47,6 +49,7 @@ import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
+import com.receiptvault.app.ui.home.SearchTestTags
 import com.receiptvault.app.ui.openReceipt
 import com.receiptvault.app.ui.openTrash
 import com.receiptvault.app.ui.openTrashedReceipt
@@ -254,6 +257,69 @@ class NavigationTest {
         // Without the editor, Back leaves the receipt as before.
         Espresso.pressBack()
         assertOnTheList()
+    }
+
+    // --- The search ---
+
+    /** Searches for the note of the one receipt with one, of two. */
+    private fun searchForTheNote() {
+        listWithOneReceipt(pages = 1)
+        runBlocking {
+            val repository = container.receiptRepository
+            repository.updateNote(repository.observeReceiptList().first().single().id, "Hallway paint")
+            repository.createReceipt(listOf(scannerOutputFile(composeRule.activity, "nav_other.jpg", jpegBytes())), ReceiptSource.SCAN)
+        }
+        awaitRows(2)
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).performClick()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).performTextInput("hallway")
+        assertSearching()
+    }
+
+    private fun awaitRows(count: Int) = composeRule.waitUntil(10_000) {
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == count
+    }
+
+    private fun assertSearching() {
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assert(hasText("hallway"))
+        awaitRows(1)
+    }
+
+    @Test
+    fun aSearch_isStillThere_afterAResult_aRotationAndAKilledProcess_andBackEndsItOnly() {
+        searchForTheNote()
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertSearching()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assertIsNotFocused()
+        recreate()
+        assertSearching()
+        recreateWithNewViewModels()
+        assertSearching()
+
+        Espresso.pressBack()
+        awaitRows(2)
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).assertIsDisplayed()
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun aResultMovedToTheTrash_leavesTheResults_andTheSearchEndsWithTheLastReceipt() {
+        searchForTheNote()
+        openTheReceipt()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).performClick()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM).performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assert(hasText("hallway"))
+        awaitRows(0)
+
+        val repository = container.receiptRepository
+        runBlocking { repository.moveToTrash(repository.observeReceiptList().first().single().id) }
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.EMPTY), timeoutMillis = 10_000)
+        runBlocking { repository.observeTrash().first().forEach { repository.restoreFromTrash(it.id) } }
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
+        awaitRows(2)
     }
 
     // --- The info strip remembers whether it was expanded ---

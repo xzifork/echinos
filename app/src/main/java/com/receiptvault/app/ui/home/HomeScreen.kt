@@ -1,21 +1,26 @@
 package com.receiptvault.app.ui.home
 
 import android.text.format.DateUtils
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -41,14 +46,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -63,7 +71,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
@@ -99,6 +106,8 @@ import com.receiptvault.app.ui.theme.ReceiptVaultShapes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import java.util.Locale
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.filter
 
 object HomeTestTags {
     const val SCAN_FAB = CaptureBarTestTags.SCAN
@@ -135,21 +144,26 @@ object HomeTestTags {
 /** The lazy list's content type of a header (also used to find its height). */
 private const val HEADER_TYPE = "header"
 private const val RECEIPT_TYPE = "receipt"
+private const val LINE_TYPE = "line"
 
 /**
- * The list: the app bar "Receipt Vault" with one ⋮ button whose menu has Export ([onExportClick]), Import
- * ([onRestoreClick]) and Trash ([onTrashClick]); the receipts (none in the trash) under sticky headers, "Last added"
+ * The list: the search field, or the app's name while there are no receipts, with one ⋮ button whose menu has Export
+ * ([onExportClick]), Import ([onRestoreClick]) and Trash ([onTrashClick]); the receipts (none in the trash) under sticky headers, "Last added"
  * and the months, with day stubs ([receiptListItems]); the capture bar at the bottom (Photos, Scan, the saving line)
- * and short messages just above it. Tapping a row opens the receipt. Stateless apart from whether the menu is open
- * (saveable); every event goes to the caller.
+ * and short messages just above it. Tapping a row opens the receipt. During a [search] the results take the list's place,
+ * and the filters stand above the capture bar. Stateless apart from whether the menu is open and where the lists are
+ * scrolled to (saveable); every event goes to the caller.
  *
  * @param items the list's items ([receiptListItems]), or null while they are loading (nothing is shown then).
+ * @param search the open search, or null ([onSearchClick] opens one, [onSearchChange] changes it, [onSearchClose] ends it);
+ *   [searchResults] is what it, or the search just before the last letter, found.
  * @param importChoiceCount when not null, the "N photos picked" question is shown for that many photos; it closes only
  *   through Cancel or Back ([onImportChoiceDismiss]).
  * @param readingNotice what unread receipts wait for, as a card above the list: internet once, or an update of Google Play
  *   services ([onUpdatePlayServicesClick]).
  * @param scrollToReceiptUuid a newly saved or corrected receipt: once its row is in [items], the list scrolls to it
- *   (below its pinned header) and then calls [onScrolledToReceipt] with its uuid. While the row is not there yet, nothing happens.
+ *   (below its pinned header) and then calls [onScrolledToReceipt] with its uuid. While the row is not there yet, and
+ *   during a search, nothing happens.
  * @param backupEnabled false while an export or import job is not idle (running or its result is showing): the menu's Export and Import are off.
  * @param blockingProblem a dialog with OK ([onBlockingProblemOk]) for a failure whose fix lies outside the app.
  * @param initialMenuOpen whether the ⋮ menu starts open (it is saveable state); used by screenshots.
@@ -165,6 +179,11 @@ fun HomeScreen(
     onScanHintDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     onReceiptClick: (receiptId: Long) -> Unit = {},
+    search: Search? = null,
+    searchResults: SearchResults? = null,
+    onSearchClick: () -> Unit = {},
+    onSearchChange: ((Search) -> Search) -> Unit = {},
+    onSearchClose: () -> Unit = {},
     importChoiceCount: Int? = null,
     onCombine: () -> Unit = {},
     onImportSeparately: () -> Unit = {},
@@ -188,8 +207,10 @@ fun HomeScreen(
     var headerHeight by remember { mutableIntStateOf(0) }
     StayInPlaceWhenReceiptsMove(items, listState)
     val currentOnScrolledToReceipt by rememberUpdatedState(onScrolledToReceipt)
-    LaunchedEffect(scrollToReceiptUuid, items) {
-        val target = scrollToReceiptUuid ?: return@LaunchedEffect
+    val openSearch = search.takeUnless { items.isNullOrEmpty() }
+    val isSearching = openSearch != null
+    LaunchedEffect(scrollToReceiptUuid, items, isSearching) {
+        val target = scrollToReceiptUuid.takeUnless { isSearching } ?: return@LaunchedEffect
         // Room's update with the new row arrives after the save returns: until then, the target just waits.
         val index = items?.indexOfFirst { it is HomeListItem.Receipt && it.row.uuid == target } ?: -1
         if (index < 0) return@LaunchedEffect
@@ -204,14 +225,28 @@ fun HomeScreen(
         }
         currentOnScrolledToReceipt(target)
     }
-    Column(
+    // What the search found, once there is something to search for.
+    val results = searchResults.takeIf { openSearch?.isEmpty == false }
+    val foundItems = results?.items
+    val focusManager = LocalFocusManager.current
+    val resultsState = rememberLazyListState()
+    StartAtTopWhenSearchChanges(openSearch, results, resultsState)
+    // Not when the screen comes back, only when the user opened the search.
+    var wantsKeyboard by remember { mutableStateOf(false) }
+    if (openSearch != null) {
+        BackHandler(enabled = !LocalScreenInert.current) {
+            if (openSearch.panel != null) onSearchChange(Search::panelClosed) else onSearchClose()
+        }
+        LeaveKeyboardAndPanel(openSearch, listOf(listState, resultsState), onSearchChange)
+    }
+    BoxWithConstraints(
         modifier
             .fillMaxSize()
             .background(colors.bg),
     ) {
-        AppBar(
-            title = stringResource(R.string.home_title),
-            actions = {
+        val screenHeight = maxHeight
+        Column(Modifier.fillMaxSize()) {
+            val more: @Composable RowScope.() -> Unit = {
                 MoreMenu(
                     open = menuOpen,
                     onOpenChange = { menuOpen = it },
@@ -220,30 +255,65 @@ fun HomeScreen(
                     onImportClick = onRestoreClick,
                     onTrashClick = onTrashClick,
                 )
-            },
-        )
-        if (readingNotice != null && !items.isNullOrEmpty()) {
-            ReadingNotice(readingNotice, onUpdatePlayServicesClick)
-        }
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-        ) {
+            }
             when {
-                items == null -> Unit
-                items.isEmpty() -> EmptyList(Modifier.align(Alignment.Center))
-                else -> ReceiptList(
-                    items = items,
-                    listState = listState,
-                    onReceiptClick = onReceiptClick,
-                    onHeaderMeasured = { headerHeight = it },
+                openSearch != null -> SearchBar(openSearch, wantsKeyboard, onSearchChange, onSearchClose)
+                items.isNullOrEmpty() -> AppBar(title = stringResource(R.string.home_title).takeIf { items != null }, actions = more)
+                else -> SearchOpener(
+                    onClick = {
+                        wantsKeyboard = true
+                        onSearchClick()
+                    },
+                    actions = more,
                 )
             }
-            AppSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+            // Beside a keyboard in landscape the filters need the notice's room, too.
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clipToBounds(),
+            ) {
+                if (readingNotice != null && !items.isNullOrEmpty()) {
+                    ReadingNotice(readingNotice, onUpdatePlayServicesClick)
+                }
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+                ) {
+                    when {
+                        items == null -> Unit
+                        items.isEmpty() -> ListMessage(
+                            title = stringResource(R.string.home_empty),
+                            titleTag = HomeTestTags.EMPTY,
+                            hint = stringResource(R.string.home_empty_hint),
+                            hintTag = HomeTestTags.EMPTY_HINT,
+                            modifier = Modifier.align(Alignment.Center),
+                        )
+                        else -> ReceiptList(
+                            items = foundItems ?: items,
+                            listState = if (foundItems == null) listState else resultsState,
+                            onReceiptClick = { id ->
+                                focusManager.clearFocus()
+                                onReceiptClick(id)
+                            },
+                            onHeaderMeasured = { headerHeight = it },
+                            onSearchChange = onSearchChange,
+                        )
+                    }
+                    AppSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+                }
+            }
+            val captureBar = @Composable {
+                CaptureBar(isSaving = isSaving, onImportClick = onImportClick, onScanClick = onScanClick)
+            }
+            if (openSearch == null) {
+                captureBar()
+            } else {
+                SearchDock(openSearch, searchResults?.years.orEmpty(), screenHeight, onSearchChange, captureBar)
+            }
         }
-        CaptureBar(isSaving = isSaving, onImportClick = onImportClick, onScanClick = onScanClick)
     }
 
     if (showScanHint) {
@@ -283,9 +353,58 @@ fun HomeScreen(
     }
 }
 
-/** "No receipts yet" and one short hint line; no button (the capture bar is right below). */
+/** A new search shows its first results; the same one stays where it is, also after a receipt was opened from it. */
 @Composable
-private fun EmptyList(modifier: Modifier = Modifier) {
+private fun StartAtTopWhenSearchChanges(search: Search?, results: SearchResults?, listState: LazyListState) {
+    var shown by rememberSaveable { mutableStateOf<String?>(null) }
+    if (search?.isEmpty != false) {
+        SideEffect { shown = null }
+    } else if (results != null && results.criteria != shown) {
+        SideEffect {
+            shown = results.criteria
+            listState.requestScrollToItem(0)
+        }
+    }
+}
+
+/**
+ * Scrolling a list closes the keyboard and the panel. When the keyboard goes, its field loses the focus and the total's
+ * panel, which is made of such fields, closes.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LeaveKeyboardAndPanel(search: Search, lists: List<LazyListState>, onChange: ((Search) -> Search) -> Unit) {
+    val focusManager = LocalFocusManager.current
+    val currentOnChange by rememberUpdatedState(onChange)
+    LaunchedEffect(lists) {
+        // Only a scroll that starts now, not one that still runs out when the search opens.
+        snapshotFlow { lists.any { it.isScrollInProgress } }.drop(1).filter { it }.collect {
+            focusManager.clearFocus()
+            currentOnChange(Search::panelClosed)
+        }
+    }
+    val hasKeyboard = WindowInsets.isImeVisible
+    var hadKeyboard by remember { mutableStateOf(false) }
+    val isTotalOpen by rememberUpdatedState(search.panel == SearchPanel.TOTAL)
+    LaunchedEffect(hasKeyboard) {
+        if (hadKeyboard && !hasKeyboard) {
+            focusManager.clearFocus()
+            if (isTotalOpen) currentOnChange(Search::panelClosed)
+        }
+        hadKeyboard = hasKeyboard
+    }
+}
+
+/** What stands in place of receipts: a title, one short line and, where one helps, a button. */
+@Composable
+internal fun ListMessage(
+    title: String,
+    titleTag: String,
+    hint: String?,
+    hintTag: String,
+    modifier: Modifier = Modifier,
+    button: @Composable () -> Unit = {},
+) {
     val colors = ReceiptVaultTheme.colors
     Column(
         modifier.padding(horizontal = 32.dp),
@@ -293,19 +412,22 @@ private fun EmptyList(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            text = stringResource(R.string.home_empty),
+            text = title,
             style = ReceiptVaultTheme.type.dialogTitle,
             color = colors.ink,
             textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(HomeTestTags.EMPTY),
+            modifier = Modifier.testTag(titleTag),
         )
-        Text(
-            text = stringResource(R.string.home_empty_hint),
-            style = ReceiptVaultTheme.type.body,
-            color = colors.fadedInk,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(HomeTestTags.EMPTY_HINT),
-        )
+        if (hint != null) {
+            Text(
+                text = hint,
+                style = ReceiptVaultTheme.type.body,
+                color = colors.fadedInk,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.testTag(hintTag),
+            )
+        }
+        button()
     }
 }
 
@@ -380,6 +502,7 @@ private fun ReceiptList(
     listState: LazyListState,
     onReceiptClick: (Long) -> Unit,
     onHeaderMeasured: (heightPx: Int) -> Unit,
+    onSearchChange: ((Search) -> Search) -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -393,7 +516,15 @@ private fun ReceiptList(
                 is HomeListItem.Receipt -> item(key = item.key, contentType = RECEIPT_TYPE) {
                     ReceiptListRow(item, onClick = { onReceiptClick(item.row.id) })
                 }
-                else -> stickyHeader(key = item.key, contentType = HEADER_TYPE) {
+                is HomeListItem.NothingFound -> item(key = item.key, contentType = item.key) {
+                    NothingFound(item, onRemoveFilters = { onSearchChange(Search::withoutFilters) })
+                }
+                // A header, too, so the one above it does not stand over its receipts.
+                is HomeListItem.Line -> stickyHeader(key = item.key, contentType = LINE_TYPE) {
+                    SearchLineRow(item, onClick = { onSearchChange { it.lineTapped(item.line) } })
+                }
+                HomeListItem.InTextHeader -> stickyHeader(key = item.key, contentType = HEADER_TYPE) { InTextHeader() }
+                HomeListItem.LastAddedHeader, is HomeListItem.MonthHeader -> stickyHeader(key = item.key, contentType = HEADER_TYPE) {
                     ListHeader(item, Modifier.onSizeChanged { onHeaderMeasured(it.height) })
                 }
             }
@@ -407,16 +538,24 @@ private fun ReceiptList(
  */
 @Composable
 private fun ListHeader(item: HomeListItem, modifier: Modifier = Modifier) {
-    val colors = ReceiptVaultTheme.colors
     val month = item as? HomeListItem.MonthHeader
-    Text(
+    ListHeaderText(
         text = if (month == null) AnnotatedString(stringResource(R.string.home_last_added)) else monthLabel(month),
+        modifier = modifier
+            .testTag(HomeTestTags.MONTH_HEADER)
+            .then(if (month == null) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {}),
+    )
+}
+
+@Composable
+internal fun ListHeaderText(text: AnnotatedString, modifier: Modifier = Modifier) {
+    val colors = ReceiptVaultTheme.colors
+    Text(
+        text = text,
         style = ReceiptVaultTheme.type.rowTime,
         color = colors.ink,
         modifier = modifier
             .fillMaxWidth()
-            .testTag(HomeTestTags.MONTH_HEADER)
-            .then(if (month == null) Modifier.semantics { heading() } else Modifier.clearAndSetSemantics {})
             .background(colors.bg)
             .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp),
     )
@@ -445,9 +584,9 @@ private fun monthLabel(item: HomeListItem.MonthHeader): AnnotatedString {
 
 /**
  * One receipt, at least 76 dp high: the day stub, the 48 × 64 dp thumbnail (from the top), then the shop name and the
- * total ([RowHeadline]), the day it was added when it has no date, up to two lines of the note and the page count when
- * there are several. One click target, labelled for TalkBack "‹values›, ‹date›, ‹n pages›[, note: …][, new]"; the stub
- * and the thumbnail are hidden from TalkBack.
+ * total ([RowHeadline]), the day it was added when it has no date, up to two lines of the note, the line of the text a
+ * search found and the page count when there are several. One click target, labelled for TalkBack "‹values›, ‹date›, ‹n
+ * pages›[, note: …][, in the text: …][, new]"; the stub and the thumbnail are hidden from TalkBack.
  */
 @Composable
 private fun ReceiptListRow(item: HomeListItem.Receipt, onClick: () -> Unit) {
@@ -462,6 +601,8 @@ private fun ReceiptListRow(item: HomeListItem.Receipt, onClick: () -> Unit) {
     val spoken = spokenValues(context.resources, row.values, row.status, row.values.date?.let { fullDay(context, it) }, added)
     var label = stringResource(R.string.home_row_description, spoken, pages)
     if (note != null) label = stringResource(R.string.home_row_description_note, label, note)
+    val found = item.match?.line
+    if (found != null) label = stringResource(R.string.search_row_description_text, label, found.text)
     if (row.isNew) label = stringResource(R.string.home_row_description_new, label)
     Row(
         Modifier
@@ -499,14 +640,16 @@ private fun ReceiptListRow(item: HomeListItem.Receipt, onClick: () -> Unit) {
             val details = @Composable {
                 if (added != null) Text(text = added, style = type.meta, color = colors.fadedInk)
                 if (note != null) {
-                    Text(
-                        text = note,
+                    MarkedLine(
+                        marked = remember(note, item.match) { item.match?.inNote(note) ?: MarkedText(note, emptyList(), 0) },
                         style = type.meta,
                         color = colors.ink,
                         maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag(HomeTestTags.RECEIPT_NOTE),
                     )
+                }
+                if (found != null) {
+                    MarkedLine(found, type.meta, colors.fadedInk, maxLines = 1, Modifier.testTag(SearchTestTags.TEXT_LINE))
                 }
             }
             when {

@@ -158,5 +158,12 @@ fun fullDay(context: Context, date: LocalDate): String = formatDay(context, date
 /** "Sat, Nov 28", in the phone's own format. */
 fun shortDay(context: Context, date: LocalDate): String = formatDay(context, date, SHORT_DAY or DateUtils.FORMAT_NO_YEAR)
 
+/** "Oct 2026", the month [date] is in, in the phone's own format. */
+fun shortMonth(context: Context, date: LocalDate): String = formatDay(
+    context,
+    date,
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_YEAR,
+)
+
 private const val SHORT_DAY = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH
