@@ -163,7 +163,8 @@ private const val RECEIPT_TYPE = "receipt"
  * @param scrollToReceiptUuid a newly saved or corrected receipt: once its row is in [items], the list scrolls to it
  *   (below its pinned header) and then calls [onScrolledToReceipt] with its uuid. While the row is not there yet, and
  *   during a search, nothing happens.
- * @param backupEnabled false while an export or import job is not idle (running or its result is showing): the menu's Export and Import are off.
+ * @param backupEnabled false while a receipt is being saved or an export or import job is not idle (running or
+ *   its result is showing): the menu's Export and Import are off.
  * @param blockingProblem a dialog with OK ([onBlockingProblemOk]) for a failure whose fix lies outside the app.
  * @param initialMenuOpen whether the ⋮ menu starts open (it is saveable state); used by screenshots.
  */
@@ -762,7 +763,7 @@ internal fun String.asOneLine(): String =
 
 /**
  * The ⋮ button (TalkBack "More options") and its menu: Export, Import and Trash. Each entry closes the menu first.
- * Export and Import are off while [backupEnabled] is false (a job is not idle). The menu is a separate window, so it is
+ * Export and Import are off while [backupEnabled] is false. The menu is a separate window, so it is
  * not shown on a screen that no longer takes input ([LocalScreenInert]).
  */
 @Composable

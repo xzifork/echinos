@@ -12,12 +12,15 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -715,12 +718,19 @@ class NavigationTest {
         Espresso.pressBack()
         assertOnTheList()
 
-        // A scan result delivered to the activity's HomeViewModel (as the scanner's result launcher does), for a
-        // page that blocks while it is read and then turns out unreadable.
-        val activityViewModel = ViewModelProvider(
-            composeRule.activity,
-            HomeViewModel.factory(container),
-        )[HomeViewModel::class.java]
+        // The list screen observes that same instance: it shows the progress bar, then the error message.
+        val release = startABlockedSave()
+        release.countDown()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.save_failed)), timeoutMillis = 10_000)
+        composeRule.onAllNodesWithTag(HomeTestTags.SAVING).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().assertIsDisplayed()
+    }
+
+    /**
+     * A scan result delivered to the activity's HomeViewModel (as the scanner's result launcher does), for a page that
+     * blocks while it is read, until the returned latch is released, and then turns out unreadable.
+     */
+    private fun startABlockedSave(): CountDownLatch {
         val page = Uri.parse("content://com.receiptvault.test/blocked/page.jpg")
         val release = CountDownLatch(1)
         // The repository reads through the application's ContentResolver.
@@ -730,14 +740,25 @@ class NavigationTest {
                 override fun read(): Int = throw IOException("unreadable test page")
             }
         }
-        composeRule.runOnUiThread { activityViewModel.onScanFinished(listOf(page)) }
-
-        // The list screen observes that same instance: it shows the progress bar, then the error message.
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(listOf(page)) }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SAVING), timeoutMillis = 10_000)
+        return release
+    }
+
+    /** A backup made meanwhile would miss the receipt. */
+    @Test
+    fun exportAndImport_areOffWhileAReceiptIsSaved() {
+        listWithOneReceipt(pages = 1)
+        val release = startABlockedSave()
+
+        composeRule.onNodeWithTag(HomeTestTags.MORE).performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.MENU), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(HomeTestTags.MENU_EXPORT).assertIsNotEnabled()
+        composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsNotEnabled()
+
         release.countDown()
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.save_failed)), timeoutMillis = 10_000)
-        composeRule.onAllNodesWithTag(HomeTestTags.SAVING).assertCountEquals(0)
-        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.MENU_EXPORT) and isEnabled(), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsEnabled()
     }
 
     // --- "New" marks ---
