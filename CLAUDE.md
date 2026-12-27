@@ -63,8 +63,8 @@ This section applies to the coordinator only.
 
 The main session is the coordinator: feature code is written by the `implementer` in its worktree. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
 
-1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; for steps that change screens or flows the owner sees, the `ux-reviewer` reviews the plan's design concepts before the owner chooses one; the owner approves.
-2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the screenshots when screens change (start CI with `gh workflow run android-ci.yml --ref <branch>` and give it the run).
+1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; for steps that affect the UX, the `ux-reviewer` reviews the plan's whole UX (flows, behaviour, texts and design concepts) before the owner chooses; the owner approves.
+2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the flows, behaviour, texts and screenshots when the UX is affected, even if no screen changes (start CI with `gh workflow run android-ci.yml --ref <branch>` and give it the run).
 3. **Deliver**: every PR, step or not, is opened, delivered and merged through the `pr` skill.
 4. **Release**: the `release` skill, only when the owner asks for a release.
 

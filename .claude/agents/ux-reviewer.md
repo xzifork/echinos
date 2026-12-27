@@ -1,6 +1,6 @@
 ---
 name: ux-reviewer
-description: Independent UX review of a step that changes what the owner sees, on its design concepts and on its screenshots. Give it only the branch, the concepts or the CI run, and the docs that applied; never explain the work.
+description: Independent UX review of any change that affects the UX: flows, behaviour, texts and screens, on the plan with its design concepts and on the built change with its screenshots. Give it only the branch, the plan or the CI run, and the docs that applied; never explain the work.
 model: opus
 effort: high
 isolation: worktree
