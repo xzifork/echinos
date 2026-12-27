@@ -16,14 +16,34 @@ import kotlin.math.abs
 internal object TotalRule {
 
     /**
+     * @param rows the paper's rows as they were read here, a lost point put back.
      * @param amounts every amount on the paper, the likeliest total first.
      * @param isFound whether the first one is filled in as the total.
      * @param unsure whether that one may be wrong.
      */
-    class Result(val amounts: List<Candidate>, val isFound: Boolean, val unsure: Boolean)
+    class Result(val rows: List<String>, val amounts: List<Candidate>, val isFound: Boolean, val unsure: Boolean)
 
     /** @param repaired the rows whose amounts were put right ([Misreadings.withAmounts]). */
     fun find(rows: List<String>, repaired: Set<Int>): Result {
+        val result = read(rows, repaired)
+        val amounts = rows.map(Amounts::withDecimals).filter { it.isNotEmpty() }
+        if (!result.unsure || amounts.size < 2 || rows.any(WHOLE_CURRENCY::containsMatchIn)) return result
+        val largest = amounts.flatten().maxOf { it.cents }
+        val pointed = rows.map { withLostPoint(it, largest) }
+        return if (pointed == rows) result else read(pointed, repaired + rows.indices.filter { pointed[it] != rows[it] })
+    }
+
+    /** [row] with the point put back in "TOTAL 2150" or "TAX 1.20 BAL 2150", when that is about as much as the [largest] amount. */
+    private fun withLostPoint(row: String, largest: Long): String {
+        // "AMOUNT DUE BY 15 OCT 2026" ends with a year.
+        if (!isTotal(row) || isSentence(row) || MONTH.containsMatchIn(row) || Amounts.withDecimals(row).isNotEmpty() && !isBalance(row)) return row
+        return POINTLESS.replace(row) {
+            val number = it.value
+            if (number.toLong() in largest / 10..largest * 10) "${number.dropLast(2)}.${number.takeLast(2)}" else number
+        }
+    }
+
+    private fun read(rows: List<String>, repaired: Set<Int>): Result {
         val exact = Paper(rows, repaired, rows.map(Amounts::withDecimals))
         if (exact.hasLabelledTotal) return exact.result()
         // No amount with two decimals stands beside a total word: "¥1200", "1,234" and "12.5" count there as well.
@@ -33,7 +53,13 @@ internal object TotalRule {
             repaired,
             rows.mapIndexed { i, row ->
                 val belowTotal = i > 0 && isTotal(rows[i - 1]) && !Amounts.hasWords(row) && Amounts.any(rows[i - 1]).isEmpty()
-                if (isTotal(row) || belowTotal) Amounts.any(row) else Amounts.withDecimals(row)
+                val decimals = Amounts.withDecimals(row)
+                when {
+                    !isTotal(row) && !belowTotal -> decimals
+                    // "Please pay the total amount by 15 Oct 2026"
+                    isSentence(row) -> decimals.ifEmpty { Amounts.any(row).filter { Amounts.signBeside(row, it.text) != null } }
+                    else -> Amounts.any(row)
+                }
             },
             otherNumbers = rows.flatMap(Amounts::wholeAtEnd),
         )
@@ -89,8 +115,14 @@ internal object TotalRule {
             }
         }
 
-        private val tips = lastAmounts { TIP.containsMatchIn(it) && !TOTAL.containsMatchIn(it) && '%' !in it }.filter { it != 0L }
-        private val taxes = lastAmounts { TAX.containsMatchIn(it) && !TAX_INCLUDED.containsMatchIn(it) }.filter { it != 0L }
+        private val tipRows = rowsWith { TIP.containsMatchIn(it) && !TOTAL.containsMatchIn(it) && '%' !in it }
+        private val taxRows = rowsWith { TAX.containsMatchIn(it) && !TAX_INCLUDED.containsMatchIn(it) }
+        private val tips = tipRows.mapNotNull { near(it).lastOrNull() }.filter { it != 0L }
+
+        /** The one tip that was given, not suggested; null when there are several, which can be a list to choose from. */
+        private val givenTip = tipRows.filterNot { SUGGESTED.containsMatchIn(rows[it]) }.flatMap(::near).filter { it != 0L }
+            .distinct().singleOrNull()
+        private val taxes = taxRows.mapNotNull { near(it).lastOrNull() }.filter { it != 0L }
 
         /**
          * The rows that name a total. "TOTAL INCL TAX 6.00" is the tax itself beside a total of more than four times that;
@@ -110,7 +142,7 @@ internal object TotalRule {
             val earlier = rowsWith(EARLIER::containsMatchIn).flatMap(::near)
             // Nothing is charged below a payment: "Greeting card 6.00" above another item is one itself.
             fun isCharge(row: Int, payment: Int) = Amounts.hasWords(rows[row]) && near(row).any { it !in near(payment) } &&
-                LABELS.none { it.containsMatchIn(rows[row]) }
+                (LABELS + TIP + FEE_OR_CHECK).none { it.containsMatchIn(rows[row]) }
             fun isLeft(row: Int): Boolean {
                 val left = near(row).maxOrNull() ?: return false
                 val isBelowPayment = paymentRows.any { other ->
@@ -146,25 +178,45 @@ internal object TotalRule {
 
         fun result(): Result {
             val ranked = scores.keys.sortedWith(compareByDescending<Long> { scores.getValue(it) }.thenByDescending { it })
-            val total = ranked.firstOrNull() ?: return Result(emptyList(), isFound = false, unsure = false)
-            // An amount that was paid and is the subtotal plus tax or the cash minus change comes before a total without proof.
-            val isConfirmed = evidence(total).any { it in STRONG_EVIDENCE }
-            val proven = if (isConfirmed) null else ranked.drop(1).filter(::isProven).maxOrNull()
-            if (proven != null && (total < proven || !isPaidInParts(total))) {
-                return Result((listOf(proven) + (ranked - proven)).map(::candidate), isFound = true, unsure = true)
-            }
-            val computed = if (isConfirmed) null else subtotalPlusExtras(total)
-            if (computed != null) {
-                return Result(listOf(computed) + ranked.map(::candidate).filter { it.value != computed.value }, isFound = true, unsure = true)
-            }
-            val rivals = ranked.drop(1).filter { scores.getValue(it) >= LABELLED }
+            val total = ranked.firstOrNull() ?: return Result(rows, emptyList(), isFound = false, unsure = false)
             // Without any total word the largest amount is still filled in, marked; but not one labelled "DUE" alone.
             val isGuess = scores.getValue(total) <= 0.0
+            // An amount that was paid and is the subtotal plus tax or the cash minus change comes before a total without proof.
+            // The items add up to a subtotal as well: their sum does not confirm a guess.
+            val isConfirmed = evidence(total).any { it in if (isGuess) PROOFS else STRONG_EVIDENCE }
+            val proven = if (isConfirmed) null else ranked.drop(1).filter(::isProven).maxOrNull()
+            if (proven != null && (total < proven || !isPaidInParts(total))) {
+                return Result(rows, (listOf(proven) + (ranked - proven)).map(::candidate), isFound = true, unsure = true)
+            }
+            val computed = if (isConfirmed) null else subtotalPlusExtras(total, isGuess)
+            if (computed != null) {
+                return Result(rows, listOf(computed) + ranked.map(::candidate).filter { it.value != computed.value }, isFound = true, unsure = true)
+            }
+            // The one card payment of a paper without any total word comes before a larger amount, but not before the same with
+            // its first digits lost ("9.80" for 39.80).
+            // "BALANCE DUE 10.00" below the payment: that was only a part.
+            val isPartlyPaid = rowsWith(::isTotal).flatMap(::near).any { it != 0L }
+            val charged = if (!isGuess || isConfirmed || isPartlyPaid) null else chargedCard(total)
+            if (charged != null && !"$total".endsWith("$charged")) {
+                // "VISA -45.00" is a payment; on a refund the other amounts have a minus as well.
+                val isRefund = candidate(total).value.startsWith('-')
+                val payment = candidate(charged).let { if (isRefund) it else it.copy(value = it.value.removePrefix("-")) }
+                return Result(rows, listOf(payment) + (ranked - charged).map(::candidate), isFound = true, unsure = true)
+            }
+            val rivals = ranked.drop(1).filter { scores.getValue(it) >= LABELLED }
             return Result(
+                rows,
                 amounts = ranked.map(::candidate),
                 isFound = !isGuess || rows.indices.any { total in cents[it] && !DUE.containsMatchIn(rows[it]) },
                 unsure = !isSure(evidence(total), rivals.isNotEmpty()) || isOnlyRepaired(total),
             )
+        }
+
+        /** The amount charged to a card, when it is the only payment, and nothing printed (cash, a tip) is what is missing to [largest]. */
+        private fun chargedCard(largest: Long): Long? {
+            fun paid(rows: Collection<Int>) = rows.flatMap(::near).filter { it != 0L }.distinct().singleOrNull()
+            val cardRows = rowsWith { CARD.containsMatchIn(it) || ONLY_CARD.matches(Amounts.withoutAmounts(it)) }
+            return paid(cardRows)?.takeIf { charged -> charged == paid(cardRows union paymentRows) && largest - charged !in scores }
         }
 
         private fun candidate(value: Long): Candidate {
@@ -173,24 +225,36 @@ internal object TotalRule {
         }
 
         /**
-         * What the total must be when [total] is less than the last subtotal, so misread: that subtotal plus the taxes, tips and
-         * service charges below it. Null when there is none of these, or when [total] is right because the difference stands
-         * below the subtotal as well (a discount, a deposit). It stands on the subtotal's row unless it is printed itself.
+         * What the total must be when [total] is less than the last subtotal, so misread, or a guess that is that
+         * subtotal itself: the subtotal plus the taxes, tips and service charges below it. Null when there is none of these, or
+         * when [total] can be right: something is taken off below the subtotal (a discount, a deposit), or [total] stands beside
+         * two total words, or the subtotal is printed again below, as what was paid. The result stands on the subtotal's row
+         * unless it is printed itself.
          */
-        private fun subtotalPlusExtras(total: Long): Candidate? {
-            fun last(row: Int): Amount? = amountRow[row]?.let { amounts[it].lastOrNull() }?.takeIf { it.cents != 0L }
+        private fun subtotalPlusExtras(total: Long, isGuess: Boolean): Candidate? {
             fun isMinus(amount: Amount) = amount.text.startsWith('-')
-            val row = rowsWith { SUBTOTAL.containsMatchIn(it) }.lastOrNull { last(it) != null } ?: return null
-            val subtotal = last(row)!!
-            if (total >= subtotal.cents) return null
-            val extras = rowsWith { TAX_OR_TIP.containsMatchIn(it) && !TAX_INCLUDED.containsMatchIn(it) && !TOTAL.containsMatchIn(it) }
-                .filter { it > row }.mapNotNull(::last).filter { isMinus(it) == isMinus(subtotal) }
-            val sum = subtotal.cents + extras.sumOf { it.cents }
-            if (extras.isEmpty() || cents.drop(row + 1).any { sum - total in it }) return null
+            val row = rowsWith { SUBTOTAL.containsMatchIn(it) }.lastOrNull { (near(it).lastOrNull() ?: 0L) != 0L } ?: return null
+            val subtotal = amounts[amountRow[row]!!].last()
+            val below = row + 1 until rows.size
+            val isReduced = below.any { DEDUCTION.containsMatchIn(rows[it]) || !isMinus(subtotal) && amounts[it].any(::isMinus) }
+            val isSubtotal = isGuess && total == subtotal.cents
+            val isPaid = isSubtotal && below.any { total in cents[it] }
+            if (total >= subtotal.cents && !isSubtotal || isReduced || isPaid || isNamedTwice(total)) return null
+            fun extras(named: Collection<Int>) =
+                named.filter { it in below && !TOTAL.containsMatchIn(rows[it]) }.mapNotNull { near(it).lastOrNull() }
+            val taxes = extras(taxRows)
+            // "GST 0.90", "PST 0.54", "TAXES 1.44": the last one is their sum.
+            val tax = if (taxes.size > 2 && taxes.any { it * 2 == taxes.sum() }) taxes.max() else taxes.sum()
+            val extra = tax + extras(tipRows union rowsWith { SERVICE.containsMatchIn(it) } subtract taxRows).sum()
+            val sum = subtotal.cents + extra
+            // What is taken off can also have a name the rules do not know.
+            if (extra == 0L || !isSubtotal && below.any { sum - total in cents[it] }) return null
             if (sum in scores) return candidate(sum)
-            val text = (extras + subtotal).sumOf { BigDecimal(it.text) }.toPlainString()
-            return StoredValues.amount(text)?.let { Candidate(it, row) }
+            val text = StoredValues.amount(BigDecimal.valueOf(sum, 2).toPlainString()) ?: return null
+            return Candidate(if (isMinus(subtotal)) "-$text" else text, row)
         }
+
+        private fun isNamedTwice(total: Long): Boolean = totalRows.count { total in near(it) } > 1
 
         /**
          * Whether [total] was found only where the number was put right, and neither the subtotal plus tax, the cash minus
@@ -255,12 +319,12 @@ internal object TotalRule {
             addTips(paid)
         }
 
-        /** The total before the tip, plus the tip, is the total when that amount was paid or stands beside a total word. */
+        /** The total before the tip, plus the tip, is the total when that amount was paid or stands beside a total or weak word. */
         private fun addTips(paid: List<Long>) {
+            val named = totalRows + rowsWith(WEAK::containsMatchIn)
             scores.keys.toList().filter { scores.getValue(it) >= LABELLED }.forEach { value ->
                 tips.map { value + it }.filter { it in scores }.forEach { withTip ->
-                    val confirmed = withTip in paid ||
-                        totalRows.any { near(it).toSet() == setOf(withTip) }
+                    val confirmed = withTip in paid || named.any { near(it).toSet() == setOf(withTip) }
                     if (confirmed) scores[withTip] = maxOf(scores.getValue(withTip), scores.getValue(value) + 3)
                 }
             }
@@ -317,8 +381,10 @@ internal object TotalRule {
             val change = changeRows.mapNotNull { near(it).lastOrNull() }
             val all = cents.flatten()
             if (total == 0L) add(Evidence.AGAINST)
-            if (totalRows.any { total in near(it) }) add(Evidence.WORD)
-            if (total in payments) {
+            val hasWord = totalRows.any { total in near(it) }
+            if (hasWord) add(Evidence.WORD)
+            // "CARD TOTAL 23.80" does not confirm itself.
+            if (paymentRows.any { it !in totalRows && total in near(it) }) {
                 add(Evidence.PAID)
                 if (tips.any { total - it in all }) add(Evidence.TIP)
             }
@@ -327,8 +393,12 @@ internal object TotalRule {
             val subtotals = lastAmounts { SUBTOTAL.containsMatchIn(it) }.filter { it != 0L }
             val taxes = lastAmounts { TAX_OR_TIP.containsMatchIn(it) && !SUBTOTAL.containsMatchIn(it) }.filter { it != 0L }
             if (subtotals.any { s -> (taxes + taxes.sum()).any { it != 0L && abs(s + it - total) <= 1 } }) add(Evidence.SUBTOTAL_PLUS_TAX)
+            // The bill's total and the tip make the card slip's.
+            if (hasWord && givenTip != null && totalRows.any { total - givenTip in near(it) }) add(Evidence.SUBTOTAL_PLUS_TAX)
             if (isSumOfItems(total)) add(Evidence.ITEMS)
-            if (all.count { it == total } >= 2) add(Evidence.TWICE)
+            // Not enough beside a larger total or subtotal, unless both stand beside a total word.
+            val totals = rowsWith { TOTAL.containsMatchIn(it) && !SAVINGS.containsMatchIn(it) }.flatMap(::near)
+            if (all.count { it == total } >= 2 && (isNamedTwice(total) || totals.none { it > total })) add(Evidence.TWICE)
             if (Evidence.CASH_MINUS_CHANGE !in this) {
                 val charged = rowsWith { row ->
                     PAYMENT.containsMatchIn(row) && listOf(CHANGE, NOT_TOTAL, OTHER_AMOUNT).none { it.containsMatchIn(row) }
@@ -372,7 +442,12 @@ internal object TotalRule {
     /** The points of an amount that is known to be something else. */
     private const val OTHER = -1.0
 
+    /** Whether [row] names a card or cash ("10/23/2026 VISA (0494) 152.30"), also with its amount lost; not a refund, correction or expiry. */
+    fun isPayment(row: String): Boolean = listOf(CARD, CARD_OR_CASH).any { it.containsMatchIn(row) } && !NO_PAYMENT.containsMatchIn(row)
+
     private fun isTotal(row: String): Boolean = TOTAL.containsMatchIn(row) && !NOT_TOTAL.containsMatchIn(row) || isBalance(row)
+
+    private fun isSentence(row: String): Boolean = row.split(' ').count { word -> word.any(Char::isLetter) } >= 6
 
     /** "*** BALANCE 31.15", "BALANCE DUE 31.15", "TAX 0.80 BAL 10.80" or "PAYMENT AMOUNT 31.15"; not with any other word. */
     private fun isBalance(row: String): Boolean = BALANCE.matches(Amounts.withoutAmounts(row))
@@ -381,14 +456,23 @@ internal object TotalRule {
 
     // OCR often reads O as 0.
     private val TOTAL = words(
-        "BAL\\.? ?DUE|GROSS AMT|PAY (?:THIS )?AMOUNT|T[O0]TA?L|BILL ?AMOUNT|PLEASE ?PAY|AMOUNT DUE|^[^A-Z0-9]*DUE AMOUNT|A[MN]T DUE|AMOUNT PAYABLE|" +
-            "\\bNETT?\\b|BALANCE DUE|PAYABLE|TO ?PAY",
+        "BAL\\.? ?DUE|GROSS AMT|PAY (?:THIS )?AMOUNT|T[O0]TA?L|BILL ?AMOUNT|PLEASE ?PAY|AMOUNT DUE|^[^A-Z0-9]*DUE AMOUNT|" +
+            "A[MN]T(?: |\\. ?)DUE|AMOUNT PAYABLE|\\bNETT?\\b|BALANCE DUE|PAYABLE|" +
+            // Not in a sentence: "agree to pay for any part".
+            "\\bTO ?PAY(?![A-Z])(?! (?:FOR|YOUR|US|BY|ANY|ALL)\\b)",
     )
 
     // The first star of "**** BALANCE" can be read as a letter.
     private val BALANCE = words("(?:[A-Z]\\*)?[^A-Z]*(?:(?:TAX[^A-Z]*)?BAL(?:ANCE)?(?:\\.? ?DUE)?|PAYMENT (?:AMOUNT|DUE))[^A-Z]*(?:USD[^A-Z]*)?")
 
     private val PAYMENT_AMOUNT = words("PAYMENT AMOUNT")
+
+    /** A whole number at the end of its row, also before a tax letter; not behind another one ("10 15 2026"). */
+    private val POINTLESS = words("(?<![0-9.,/:#-]|[0-9,] )[1-9][0-9]{2,5}(?=(?: ?[A-Z])?\\W*$)")
+    private val MONTH = words("\\b${DateRule.MONTH_NAME}\\b")
+
+    /** Currencies that are printed without decimals. */
+    private val WHOLE_CURRENCY = words("[¥\uFFE5₩₫]|NT\\$|\\b(?:JPY|KRW|VND|ISK|CLP|IDR|HUF|TWD|RP)(?![A-Z])")
     private const val EARLIER_BILL = "PREVIOUS|\\b(?:LAST|PRIOR) (?:BILL|PAYMENT|BALANCE|STATEMENT|INVOICE)"
     private val EARLIER = words(EARLIER_BILL)
 
@@ -397,13 +481,17 @@ internal object TotalRule {
         "^[^A-Z]*(?:AMOUNT|PAYMENT)[^A-Z]*$|FUEL (?:SALE|AMOUNT|TOTAL)|SALE AMOUNT|AMOUNT PAID|PAID AMOUNT|TOT(?:AL)? PAID|" +
             "[0-9] ITEMS? TOTAL|TOTAL FOR [0-9]+ ITEM|AUTH(?:ORIZED)? ?(?:AMOUNT|AMT)",
     )
+
+    /** "Amount due after 03/14/2026": asked for once that day has passed; not "TOTAL AFTER MARKDOWN". */
+    private const val LATE_AMOUNT = "\\bTHEREAFTER\\b|\\bAFTER:? +(?:[0-9]{1,2}(?:/|[.-][0-9]{1,2}[.-])[0-9]|${DateRule.MONTH_NAME}\\b)"
     private val NOT_TOTAL = words(
-        "COUPON|NUMBER OF|S.{0,2}B ?T[O0]T|SOUS|ZWISCHEN|FUEL|RECIPIENT|T[O0]TAL PAID|SUB|INCLUDES|$EARLIER_BILL|REMAINING|" +
-            "(?:GST|VAT|TAX) *INCLUDED|FOOD|BEV|(?:GST|TAX|VAT) *PAYABLE|" +
+        "COUPON|NUMBER OF|S.{0,2}B ?T[O0]T|\\bS[^ ]{1,2}8 ?T[O0]T|SOUS|ZWISCHEN|FUEL|RECIPIENT|T[O0]TAL PAID|SUB|INCLUDES|" +
+            "$EARLIER_BILL|$LATE_AMOUNT|REMAINING|(?:GST|VAT|TAX) *INCLUDED|FOOD|BEV|\\bWINE\\b|(?:GST|TAX|VAT) *PAYABLE|" +
             "(?<!(?:INCL?[. ]{1,3}|INCLUDING |AFTER |WITH )(?:(?:TAX|VAT|[GHPQ]ST)[^A-Z0-9]{1,3}(?:AND )?)?)(?:TAX|\\b[HPQ]ST)\\b(?! *INCL)|" +
-            "TOTAL *(?:EFT|GST|TAX|VAT|DISC|SAV|QTY|ITEM|#|WINE)|EXC?L|DISC|QTY|ITEM|SAV(?:E|ING)|CHANGE|TENDER|POINT|TIP\\b|" +
-            // A weight or count ("TOTAL 7 lb") and payment terms ("NET 30").
-            "^[^0-9]*[0-9]+(?:[.,][0-9]+)? ?(?:LBS?|KG|OZ|PCS)\\W*$|\\bNET +(?:7|10|14|15|20|30|45|60|90)(?: *DAYS?)?\\W*$",
+            "TOTAL *(?:EFT|GST|TAX|VAT|DISC|SAV|QTY|ITEM|#)|EXC?L|DISC|QTY|ITEM|SAV(?:E|ING)|CHANGE|TENDER|POINT|TIP\\b|" +
+            // A weight or count ("TOTAL 7 lb", "NET WT 2150 g") and payment terms ("NET 30").
+            "^[^0-9]*[0-9]+(?:[.,][0-9]+)? ?(?:LBS?|KG|OZ|PCS)\\W*$|\\bNET +(?:7|10|14|15|20|30|45|60|90)(?: *DAYS?)?\\W*$|" +
+            "\\bNETT? +W(?:EIGH)?T\\b",
     )
     private val STRONG = words("GRAND|ROUNDED|AFTER|INC?L")
     private val FINAL = words("DUE|PAYABLE|TO PAY")
@@ -414,20 +502,37 @@ internal object TotalRule {
     /** Not "PAYMENT AMOUNT" or "TOTAL PAYMENT": they can name the total itself, which must not confirm itself. */
     private val PAID = words("$PAYMENTS|TENDER|\\b(?:EBT|SNAP)\\b|(?<!TOTAL )\\bPAYMENTS?\\b(?! AMOUNT)")
     private val PAYMENT = words("$PAYMENTS|PAYMENT|CHARGED|TEND")
+
+    /**
+     * These are words of their own as well ("MC DOUBLE", "Lions VS Bears"): they count only before a card's digits or stars
+     * ([CARD]), or alone, also behind a date ([ONLY_CARD]).
+     */
+    private const val SHORT_CARDS = "(?:VS|VI|MC|AX)"
+    private val CARD = words("\\b(?:VISA|MASTERCARD|AMEX)\\b(?! ?GIFT)|\\b$SHORT_CARDS\\b\\W*(?:[*X]|[0-9]{4}(?![0-9.,]))")
+    private val ONLY_CARD = words("\\W*(?:[0-9]{1,2}[/-][0-9A-Z]{2,3}(?:[/-][0-9]{2,4})?\\W+)?(?:C?CARD\\W*)?$SHORT_CARDS\\W*")
+    private val CARD_OR_CASH = words("VISA|MASTER ?CAR|AMEX|AMERICAN EXPRESS|\\b(?:DISCOVER|CASH)\\b")
+    private val NO_PAYMENT = words("CORRECT|REFUND|\\bADJ|\\bEXP(?!RESS)")
     private val CHANGE = words("(?<![A-Z])CHANGE(?:DUE)?(?![A-Z])")
     private val ONLY_CHANGE = words("\\W*CHANGE ?(?:DUE)?\\W*")
 
     /** HST, PST and QST as well, but not the time zones ("10:31 PST"). */
-    private const val TAXES = "GST|(?<![0-9M] )\\b[HPQ]ST(?![A-Z])|TAX|VAT"
+    private const val TAXES = "GST|(?<![0-9M] )\\b[HPQ]ST(?![A-Z])|TAX(?!ABLE)|VAT"
     private val TAX = words(TAXES)
     private val INCLUDED = words("\\bINC(?:L|\\b)")
     private val TAX_INCLUDED = words("INC?L|EXC?L|SUB")
     private val TAX_OR_TIP = words("$TAXES|TIP|GRAT|SERV")
+    private val SERVICE = words("SERV")
+    private val FEE_OR_CHECK = words("\\b(?:FEES?|CHECK|CHEQUE)\\b")
     private val SUBTOTAL = words("SUB")
-    private val SAVINGS = words("SAV(?:E|IN)")
-    private val OTHER_AMOUNT = words("SAV(?:E|IN)|\\bPOINTS?\\b|BALANCE|PAYMENT DUE")
+    private const val SAVED = "SAV(?:E|IN)"
+    private val SAVINGS = words(SAVED)
+    private val DEDUCTION = words(
+        "DISC(?!OVER|RETION)|COUPON|\\bOFF\\b|DEPOSIT|$SAVED|\\bREWARDS?\\b|\\bPROMO|VOUCHER|LOYALTY|STORE CREDIT",
+    )
+    private val OTHER_AMOUNT = words("$SAVED|\\bPOINTS?\\b|BALANCE|PAYMENT DUE|$LATE_AMOUNT")
     private val SUBTOTAL_OR_NET = words("SUB|EXC?L")
     private val ROUNDING = words("ROUND")
     private val TIP = words("\\bTIPS?\\b|GRATUITY")
+    private val SUGGESTED = words("SUGGEST|RECOMMEND|GUIDE|OPTION")
     private val LABELS = listOf(PAID, CHANGE, TAX, SUBTOTAL, OTHER_AMOUNT, WEAK)
 }

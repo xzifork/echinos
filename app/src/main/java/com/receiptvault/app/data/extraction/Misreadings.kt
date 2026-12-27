@@ -17,6 +17,9 @@ internal object Misreadings {
         return if (Amounts.withDecimals(text).isEmpty()) SPACED.replace(text, "$1.$2") else text
     }
 
+    /** [text] in capitals, with the letters its digits and bars can be ("T0TA|"). */
+    fun withLetters(text: String): String = text.uppercase().map { LETTERS[it] ?: it }.joinToString("")
+
     /** How many letters are wrong, missing or extra in [read]. */
     fun differences(read: String, text: String): Int {
         var above = IntArray(text.length + 1) { it }
@@ -31,7 +34,7 @@ internal object Misreadings {
 
     /** The label word [word] was read from, with digits for letters or one letter wrong, missing or extra; else [word]. */
     private fun labelWord(word: String): String {
-        val letters = word.uppercase().map { LETTERS[it] ?: it }.joinToString("")
+        val letters = withLetters(word)
         if (letters in OTHER_WORDS) return word
         return LABEL_WORDS.firstOrNull { differences(letters, it) <= 1 } ?: word
     }
@@ -50,8 +53,8 @@ internal object Misreadings {
         "MOUNT", "PAYMENTS", "RENDERED", "TONAL", "TOTALS", "VALANCE",
     )
 
-    /** A label word as it is printed, also with an amount glued on ("TOTAL8.50"). */
-    private val LABEL = pattern("(?<![a-z])(?:${LABEL_WORDS.joinToString("|")})(?![a-z])")
+    /** A label word as it is printed, also with an amount glued on ("TOTAL8.50"); not a part of "SU8TOTAL". */
+    private val LABEL = pattern("(?<![a-z0-9])(?:${LABEL_WORDS.joinToString("|")})(?![a-z])")
 
     /** Not a word with the start of an amount glued on. */
     private val WORD = pattern("(?<![a-z0-9])[a-z][a-z0158!|]{3,10}(?![a-z0-9]|[.,][0-9])")

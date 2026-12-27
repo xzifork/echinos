@@ -1,11 +1,11 @@
 """Downloads shard I of N of the public photos named in ids.txt (and urls.txt) into the folder OUT."""
-import io, os, subprocess, sys, tarfile, threading, urllib.request, zipfile, concurrent.futures as cf
+import io, os, time, subprocess, sys, tarfile, threading, urllib.request, zipfile, concurrent.futures as cf
 i, n, out = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 here = os.path.dirname(os.path.abspath(__file__))
 ids = [x for x in open(here + '/ids.txt').read().split('\n') if x][i::n]
 os.makedirs(out, exist_ok=True)
 name = lambda f: f.replace('/', '__')
-def curl(url, to): subprocess.run(['curl', '-sSL', '--retry', '4', '-o', to, url], check=True)
+def curl(url, to): subprocess.run(['curl', '-sSL', '--retry', '8', '--retry-all-errors', '-o', to, url], check=True)
 def of(p): return {f for f in ids if f.startswith(p)}
 H = 'https://huggingface.co/datasets/'
 def wild():
@@ -44,26 +44,28 @@ class R(io.RawIOBase):
         if n == 0: return b''
         if not (s.o <= s.p and s.p + n <= s.o + len(s.buf)):
             e = min(s.SIZE, s.p + max(n, 1 << 18))
-            for k in range(5):
+            for k in range(9):
                 try:
                     q = urllib.request.Request(s.U, headers={'Range': 'bytes=%d-%d' % (s.p, e - 1)})
                     s.buf = urllib.request.urlopen(q, timeout=60).read(); s.o = s.p; break
                 except Exception:
-                    if k == 4: raise
+                    if k == 8: raise
+                    time.sleep(5 * 2 ** min(k, 5))
         b = s.buf[s.p - s.o:s.p - s.o + n]; s.p += len(b); return b
 def rb():
     w = {os.path.splitext(f.split('/')[-1])[0]: f for f in of('rb/')}
     z = zipfile.ZipFile(R())
     for m in z.infolist():
         k = os.path.splitext(m.filename.split('/')[-1])[0]
-        if k in w and 'MACOSX' not in m.filename: open(f'{out}/{name(w[k])}', 'wb').write(z.read(m))
+        if k in w and 'MACOSX' not in m.filename and not os.path.exists(f'{out}/{name(w[k])}'):
+            b = z.read(m); open(f'{out}/{name(w[k])}', 'wb').write(b)
 def urls():
     p = here + '/urls.txt'
     if not os.path.exists(p): return
     for l in [x for x in open(p).read().split('\n') if x][i::n]:
         f, u = l.split('\t')
         try:
-            subprocess.run(['curl', '-fsSL', '--retry', '3', '-m', '90', '-o', 'x', u], check=True)
+            subprocess.run(['curl', '-fsSL', '--retry', '6', '--retry-all-errors', '-m', '90', '-o', 'x', u], check=True)
             if u.lower().endswith('.pdf'):
                 subprocess.run(['pdftoppm', '-jpeg', '-r', '200', '-l', '1', '-singlefile', '-scale-to', '3000', 'x', 'y'], check=True)
                 os.replace('y.jpg', f'{out}/{f}')
