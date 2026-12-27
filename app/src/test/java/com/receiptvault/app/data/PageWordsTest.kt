@@ -13,9 +13,11 @@ import com.receiptvault.app.testutil.withExif
 import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.abs
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -68,7 +70,8 @@ class PageWordsTest {
         val starts = (0 until length).filter { isBlack(it) && (it == 0 || !isBlack(it - 1)) }
         return starts.map { start ->
             val end = (start..length).first { !isBlack(it) }
-            if (isWide) word(start.toFloat(), 0f, end.toFloat(), across.toFloat()) else word(0f, start.toFloat(), across.toFloat(), end.toFloat())
+            // Without text, so that they do not count as tall letters.
+            if (isWide) word(start.toFloat(), 0f, end.toFloat(), across.toFloat(), "") else word(0f, start.toFloat(), across.toFloat(), end.toFloat(), "")
         }
     }
 
@@ -181,5 +184,107 @@ class PageWordsTest {
     @Test
     fun aMissingImage_hasNoWords() {
         assertNull(read(File(folder.root, "missing.jpg")))
+    }
+
+    // --- Tall letters, read once more squeezed to half their height ---
+
+    /** A word in letters 10 wide and [height] high. */
+    private fun printed(text: String, left: Float, top: Float, height: Float, confidence: Float) =
+        Word(text, floatArrayOf(left, top, left + 10 * text.length, top, left + 10 * text.length, top + height, left, top + height), confidence)
+
+    /** [this] turned clockwise by 90° around the origin and moved right by [height], as on a photo that lies on its side. */
+    private fun Word.turned(height: Float) =
+        Word(text, FloatArray(8) { if (it % 2 == 0) height - corners[it + 1] else corners[it - 1] }, confidence)
+
+    private fun Word.scaled(x: Float, y: Float) = Word(text, FloatArray(8) { corners[it] * if (it % 2 == 0) x else y }, confidence)
+
+    private fun List<Word>.places() = map { word -> word.text to word.corners.map { Math.round(it) } }
+
+    @Test
+    fun tallLetters_areReadAgainSqueezed_andTheSurerWordStandsWhereItIsPrinted() {
+        val koz = printed("KOZ", 20f, 40f, 32f, confidence = 0.4f)
+        val moz = printed("MOZ", 20f, 40f, 32f, confidence = 0.8f)
+        val street = printed("Street", 20f, 100f, 16f, confidence = 0.6f)
+        val streel = printed("Streel", 20f, 100f, 16f, confidence = 0.9f)
+        for (orientation in listOf(ExifInterface.ORIENTATION_NORMAL, ExifInterface.ORIENTATION_ROTATE_90)) {
+            for (isOnItsSide in listOf(false, true)) {
+                val name = "orientation $orientation, on its side $isOnItsSide"
+                sizes.clear()
+                rotations.clear()
+                fun seen(word: Word) = if (isOnItsSide) word.turned(height = 200f) else word
+                val image = file(withExif(jpegBytes(width = 100, height = 120), "jpg", mapOf(ExifInterface.TAG_ORIENTATION to "$orientation")))
+                val page = read(image) {
+                    if (sizes.size == 1) listOf(seen(koz), seen(street))
+                    else listOf(seen(moz), seen(streel)).map { if (isOnItsSide) it.scaled(0.5f, 1f) else it.scaled(1f, 0.5f) }
+                }!!
+                // The ordinary print stays, however sure the second reading is of it.
+                assertEquals(name, listOf(seen(street), seen(moz)).places(), page.words.places())
+                assertEquals(name, listOf(200 to 240, if (isOnItsSide) 100 to 240 else 200 to 120), sizes)
+                assertEquals(name, rotations[0], rotations[1])
+            }
+        }
+    }
+
+    @Test
+    fun onlyThePiecesWithTallLetters_areReadAgain() {
+        // Pieces of 60 from 0, 30 and 60, enlarged to 80 x 120; the second has a tall word, 32 high from 65 on.
+        val page = read(file(jpegBytes(width = 40, height = 120))) {
+            when (sizes.size) {
+                2 -> listOf(printed("KOZ", 10f, 32f, 32f, confidence = 0.4f))
+                3 -> listOf(printed("MOZ", 10f, 32f, 32f, confidence = 0.8f).scaled(1f, 0.5f))
+                else -> emptyList()
+            }
+        }!!
+        assertEquals(listOf(80 to 120, 80 to 120, 80 to 60, 80 to 120), sizes)
+        assertEquals(listOf(printed("MOZ", 10f, 92f, 32f, 0f).scaled(0.5f, 0.5f)).places(), page.words.places())
+    }
+
+    @Test
+    fun ordinaryLetters_andAPageReadAsItIs_areReadOnce() {
+        read(file(jpegBytes(width = 100, height = 120))) { listOf(printed("Street", 20f, 100f, 25f, confidence = 0.2f)) }
+        assertEquals(1, sizes.size)
+        read(file(jpegBytes(width = 100, height = 120)), enlarge = false) { listOf(printed("KOZ", 20f, 40f, 32f, confidence = 0.2f)) }
+        assertEquals(2, sizes.size)
+    }
+
+    @Test
+    fun aFailedSqueezedReading_keepsTheFirstOne_butOneThatWasStoppedStops() {
+        fun read(failure: Throwable) = read(file(jpegBytes(width = 100, height = 120))) {
+            if (sizes.size % 2 == 0) throw failure
+            listOf(printed("KOZ", 20f, 40f, 32f, confidence = 0.4f))
+        }!!
+        for (failure in listOf(RecognizerException(IllegalStateException()), OutOfMemoryError())) {
+            assertEquals(listOf("KOZ"), read(failure).words.map { it.text })
+        }
+        for (failure in listOf(CancellationException(), RecognitionTimeoutException(), RecognitionModelMissingException())) {
+            assertThrows(failure::class.java) { read(failure) }
+        }
+    }
+
+    @Test
+    fun aTallRow_isTakenWhole_whenItIsReadClearlyBetter_andNothingElseChanges() {
+        val first = listOf(
+            printed("TOTAL", 10f, 40f, 32f, confidence = 0.5f),
+            printed("4.0", 200f, 42f, 32f, confidence = 0.4f),
+            printed("Milk", 10f, 100f, 16f, confidence = 0.3f),
+        )
+        fun merged(vararg squeezed: Word) = withTallRows(first, squeezed.toList()).map { it.text }
+        fun total(confidence: Float) = printed("TOTAL", 10f, 40f, 32f, confidence)
+        fun amount(confidence: Float) = printed("4.80", 195f, 42f, 32f, confidence)
+
+        assertEquals("clearly surer", listOf("Milk", "TOTAL", "4.80"), merged(total(0.7f), amount(0.9f)))
+        assertEquals("hardly surer", first.map { it.text }, merged(total(0.55f), amount(0.6f)))
+        assertEquals("a part is missing", first.map { it.text }, merged(amount(0.9f)))
+        assertEquals("ordinary print", first.map { it.text }, merged(printed("Silk", 10f, 100f, 16f, 0.9f)))
+        assertEquals(
+            "one word read as two, and one that was missed",
+            listOf("Milk", "TO", "TAL", "$", "4.80"),
+            merged(printed("TO", 10f, 40f, 32f, 0.8f), printed("TAL", 30f, 40f, 32f, 0.8f), printed("$", 170f, 42f, 32f, 0.6f), amount(0.9f)),
+        )
+        assertEquals(
+            "one that reaches into another row",
+            listOf("Milk", "TOTAL", "4.80"),
+            merged(total(0.7f), amount(0.9f), printed("Mi", 10f, 50f, 60f, 0.9f)),
+        )
     }
 }

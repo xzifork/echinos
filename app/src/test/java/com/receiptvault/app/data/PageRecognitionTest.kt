@@ -996,6 +996,40 @@ class PageRecognitionTest {
         }
     }
 
+    // --- Tall letters ([readWords] reads such a page once more, squeezed) ---
+
+    @Test
+    fun aFailedSqueezedReading_neverLosesTheFirstOne_andOneThatIsStoppedStopsTheRun() {
+        val tall = LineReconstruction.Word("KOZ", floatArrayOf(2f, 2f, 32f, 2f, 32f, 34f, 2f, 34f), confidence = 0.4f)
+        val endings = listOf<Pair<() -> List<LineReconstruction.Word>, Int?>>(
+            { throw IllegalStateException("cannot be read") } to null,
+            { throw OutOfMemoryError("squeezed") } to null,
+            { throw RecognitionTimeoutException() } to 1,
+            { throw RecognitionModelMissingException() } to 0,
+        )
+        for ((ending, attempts) in endings) {
+            vault.wipe()
+            sizes.clear()
+            vault.scan(jpegBytes(width = 41))
+            behaviour[41] = { if (sizes.size == 1) listOf(tall) else ending() }
+            run()
+            assertEquals(listOf(82 to 120, 82 to 60), sizes)
+            if (attempts == null) assertPage(41, OcrStatus.DONE, "KOZ", attempts = 0) else assertPage(41, OcrStatus.PENDING, null, attempts)
+        }
+
+        // An export that started during the first reading does not wait for the second.
+        vault.wipe()
+        sizes.clear()
+        vault.scan(jpegBytes(width = 41))
+        behaviour[41] = {
+            archiveJob.set(true)
+            listOf(tall)
+        }
+        run()
+        assertEquals(1, sizes.size)
+        assertPage(41, OcrStatus.PENDING, null, attempts = 0)
+    }
+
     // --- Pages an older version of the reading read ---
 
     /** The page as the version before this one left it: read, with "Old <width>", or failed, without text. */
