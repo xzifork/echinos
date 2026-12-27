@@ -545,8 +545,8 @@ class SearchScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w740dp-h360dp-land")
-    fun inLandscape_everyMonthAndBothAmountsCanBeReached() {
+    @Config(qualifiers = "en-rUS-w320dp-h480dp", fontScale = 2f)
+    fun onASmallPhone_everyMonthAndBothAmountsCanBeReached() {
         setHome(Search())
         click(SearchTestTags.filter(SearchPanel.DATE))
         node(SearchTestTags.SHOWN_YEAR).assertIsDisplayed()

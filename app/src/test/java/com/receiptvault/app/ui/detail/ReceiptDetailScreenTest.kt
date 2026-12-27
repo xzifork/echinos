@@ -1215,10 +1215,10 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w780dp-h360dp-land")
-    fun anInvalidAmount_isInView_aboveTheKeyboardOfAPhoneOnItsSide() = assertTheErrorIsInView(
-        height = 360,
-        keyboard = 190,
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
+    fun anInvalidAmount_isInView_aboveTheKeyboardOfANarrowPhone_atFontScale200() = assertTheErrorIsInView(
+        height = 640,
+        keyboard = 300,
         start = editorUi { it.typed("171.0.2") },
     ) { it.copy(editor = it.editor.copy(isAmountInvalid = true)) }
 
@@ -1311,8 +1311,8 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land")
-    fun theReceipt_staysInViewAboveTheEditor_inLandscape() = assertTheReceiptStaysInView()
+    @Config(qualifiers = "en-rUS-w1280dp-h800dp-land")
+    fun theReceipt_staysInViewAboveTheEditor_onATabletOnItsSide() = assertTheReceiptStaysInView()
 
     @Test
     @Config(qualifiers = "en-rUS-w360dp-h640dp")

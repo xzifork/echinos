@@ -72,8 +72,9 @@ class ReceiptDetailScreenshotTest {
 
         const val SMALL_PHONE = "en-rUS-w360dp-h780dp-xxhdpi"
         const val SMALL_PHONE_DARK = "en-rUS-w360dp-h780dp-night-xxhdpi"
-        const val SMALL_PHONE_ON_ITS_SIDE = "en-rUS-w780dp-h360dp-land-xxhdpi"
-        const val SMALL_PHONE_ON_ITS_SIDE_DARK = "en-rUS-w780dp-h360dp-land-night-xxhdpi"
+
+        const val TABLET = "en-rUS-w1280dp-h800dp-land-xhdpi"
+        const val TABLET_DARK = "en-rUS-w1280dp-h800dp-land-night-xhdpi"
     }
 
     @get:Rule
@@ -435,19 +436,19 @@ class ReceiptDetailScreenshotTest {
     @Config(qualifiers = SMALL_PHONE_DARK)
     fun detail_edit_date_small_dark() = dateBetweenTheBars("detail_edit_date_small_dark")
 
-    /** On its side the calendar scrolls, and the receipt stays in view. */
+    /** Tablets turn. */
     @Test
-    @Config(qualifiers = "+land")
-    fun detail_edit_date_landscape_light() {
+    @Config(qualifiers = TABLET)
+    fun detail_edit_date_tablet_light() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
-        capture("detail_edit_date_landscape_light")
+        capture("detail_edit_date_tablet_light")
     }
 
     @Test
-    @Config(qualifiers = "+land-night")
-    fun detail_edit_date_landscape_dark() {
+    @Config(qualifiers = TABLET_DARK)
+    fun detail_edit_date_tablet_dark() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
-        capture("detail_edit_date_landscape_dark")
+        capture("detail_edit_date_tablet_dark")
     }
 
     @Test
@@ -506,35 +507,20 @@ class ReceiptDetailScreenshotTest {
 
     /** Where the editor is cut off it fades out: the outline of the field does not reach the keyboard. */
     @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE)
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
     fun theEditor_fadesOut_whereItIsCutOff() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
-        composeRule.applyInsets(keyboard = 200.dp)
+        composeRule.applyInsets(keyboard = 300.dp)
         val image = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).captureToImage()
         val pixels = image.toPixelMap()
         fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
-        val end = image.height - px(200)
+        val end = image.height - px(300)
         val outline = pixels[px(17), end - px(24)]
         val atTheEnd = pixels[px(17), end - 2]
         val background = pixels[px(8), end - 2]
         assertNotEquals(outline, background)
         assertEquals(background.luminance(), atTheEnd.luminance(), 0.1f)
     }
-
-    /** Above the keyboard of a phone on its side, the editor takes all the height for the error. */
-    private fun errorAboveTheKeyboard(name: String) {
-        detail(DetailSamples.unsure, editor = DetailSamples.invalidAmount, imageHeight = LONG_PAPER)
-        composeRule.applyInsets(keyboard = 200.dp)
-        capture(name)
-    }
-
-    @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE)
-    fun detail_edit_error_keyboard_landscape_light() = errorAboveTheKeyboard("detail_edit_error_keyboard_landscape_light")
-
-    @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE_DARK)
-    fun detail_edit_error_keyboard_landscape_dark() = errorAboveTheKeyboard("detail_edit_error_keyboard_landscape_dark")
 
     /** The save error above the keyboard of a narrow phone. */
     private fun saveErrorAboveTheKeyboard(name: String) {

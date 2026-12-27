@@ -274,7 +274,7 @@ fun HomeScreen(
                     actions = more,
                 )
             }
-            // Beside a keyboard in landscape the filters need the notice's room, too.
+            // Above the keyboard of a small phone the filters need the notice's room, too.
             Column(
                 Modifier
                     .weight(1f)

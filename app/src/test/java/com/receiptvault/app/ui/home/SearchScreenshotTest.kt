@@ -59,6 +59,8 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
         )
 
         private val KEYBOARD = 290.dp
+        private const val SMALL_PHONE = "en-rUS-w320dp-h640dp-xxhdpi"
+        private const val TABLET = "en-rUS-w1280dp-h800dp-land-xhdpi"
     }
 
     @get:Rule
@@ -182,24 +184,30 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
         "no_match_not_read", Search("umbrella"), ScreenshotSamples.searchUnreadRows, ReadingState.PLAY_SERVICES_OUTDATED,
     )
 
-    /** The panels beside the least room: a phone on its side, with its keyboard. */
+    /** Tablets turn. */
     @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")
-    fun landscapeDate() = capture("landscape_date", Search("market", oct, panel = SearchPanel.DATE, shownYear = 2026))
-
-    /** Not the first row nor the last one: between both fades. */
-    @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")
-    fun landscapeDateInTheMiddle() =
-        capture("landscape_date_middle", Search(date = DateFilter(2026, 6), panel = SearchPanel.DATE, shownYear = 2026))
+    @Config(qualifiers = TABLET)
+    fun tabletDate() = capture("tablet_date", Search("market", oct, panel = SearchPanel.DATE, shownYear = 2026))
 
     @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-xxhdpi")
-    fun landscapeTotal() = capture(
-        "landscape_total", Search(from = "40", to = "60", panel = SearchPanel.TOTAL), keyboard = 190.dp, focused = SearchTestTags.TO,
+    @Config(qualifiers = TABLET)
+    fun tabletTotal() = capture(
+        "tablet_total", Search(from = "40", to = "60", panel = SearchPanel.TOTAL), keyboard = KEYBOARD, focused = SearchTestTags.TO,
     )
 
     @Test
-    @Config(qualifiers = "en-rUS-w320dp-h640dp-xxhdpi")
+    @Config(qualifiers = SMALL_PHONE)
     fun smallDate() = capture("small_date", Search("market", oct, panel = SearchPanel.DATE, shownYear = 2026))
+
+    /** With little height, not the first row nor the last one: between both fades. */
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h480dp-xxhdpi")
+    fun smallDateInTheMiddle() =
+        capture("small_date_middle", Search(date = DateFilter(2026, 6), panel = SearchPanel.DATE, shownYear = 2026))
+
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun smallTotal() = capture(
+        "small_total", Search(from = "40", to = "60", panel = SearchPanel.TOTAL), keyboard = KEYBOARD, focused = SearchTestTags.TO,
+    )
 }
