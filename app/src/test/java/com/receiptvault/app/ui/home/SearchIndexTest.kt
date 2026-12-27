@@ -309,6 +309,18 @@ class SearchIndexTest {
     }
 
     @Test
+    fun whenThePanelCloses_aTotalFieldWithoutAnAmountIsEmptied() {
+        fun closed(from: String, to: String) = Search("a", oct, from, to, SearchPanel.TOTAL).panelClosed()
+        for (text in listOf("1.234", "1..2", ".", ",")) {
+            assertEquals(text, Search("a", oct), closed(text, ""))
+            assertEquals(text, Search("a", oct), closed("", text))
+            assertEquals("The other one stays", Search("a", oct, from = "40"), closed("40", text))
+            assertEquals("The other one stays", Search("a", oct, to = "60"), closed(text, "60"))
+        }
+        assertEquals("An amount stays as typed", Search("a", oct, "1.234,50", "2000."), closed("1.234,50", "2000."))
+    }
+
+    @Test
     fun wordsDateAndTotal_workTogether() {
         val index = index(
             receipt(1, "MARKET", "50", "2026-10-03"), receipt(2, "MARKET", "50", "2026-09-03"), receipt(3, "MARKET", "5", "2026-10-03"),

@@ -303,6 +303,13 @@ class SearchScreenTest {
         composeRule.applyInsets()
         assertGone(SearchTestTags.panel(SearchPanel.TOTAL))
         node(SearchTestTags.filter(SearchPanel.TOTAL)).assertTextEquals("5 – 40")
+        // What is no amount does not wait there unseen.
+        click(SearchTestTags.filter(SearchPanel.TOTAL))
+        node(SearchTestTags.FROM).performTextClearance()
+        node(SearchTestTags.FROM).performTextInput("1.234")
+        click(SearchTestTags.filter(SearchPanel.TOTAL))
+        node(SearchTestTags.filter(SearchPanel.TOTAL)).assertTextEquals("Up to 40")
+        assertEquals("", search!!.from)
         back()
         assertNull(search)
     }

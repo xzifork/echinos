@@ -89,12 +89,16 @@ data class Search(
         panelClosed().copy(panel = tapped, shownYear = date?.year ?: currentYear)
     }
 
-    /** Without a panel. "From" and "To" change places when they were typed the wrong way round. */
+    /**
+     * Without a panel. "From" and "To" are emptied when they are no amount, because they filter nothing, and change places
+     * when they were typed the wrong way round.
+     */
     fun panelClosed(): Search {
         val least = typedAmount(from)?.toBigDecimal()
         val most = typedAmount(to)?.toBigDecimal()
         val isReversed = least != null && most != null && most < least
-        return copy(panel = null, from = if (isReversed) to else from, to = if (isReversed) from else to)
+        val closed = copy(panel = null, from = if (least == null) "" else from, to = if (most == null) "" else to)
+        return if (isReversed) closed.copy(from = to, to = from) else closed
     }
 
     /** A second tap on the chosen date removes it. */
