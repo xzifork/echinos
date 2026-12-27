@@ -17,7 +17,7 @@ enum class ImageFormat(val extension: String) {
 /**
  * Detects a page's format from the first bytes of the file itself. The bytes are the single source of truth: the MIME
  * type a content provider reports is never trusted, and nothing is decoded here. Pure Kotlin (plain JUnit). Used by
- * saves and by restore.
+ * saves.
  */
 object ImageFormats {
     /** How many bytes of a file [detect] looks at (at most). */

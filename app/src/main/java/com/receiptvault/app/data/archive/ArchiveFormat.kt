@@ -1,6 +1,5 @@
 package com.receiptvault.app.data.archive
 
-import com.receiptvault.app.data.ImageFormat
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.StoredValues
@@ -139,9 +138,6 @@ object ArchiveFormat {
     /** `receipts/<uuid>/<position + 1>.<extension>`: the entry of a receipt's page at 0-based [position]. */
     fun pageEntryName(receiptUuid: String, position: Int, extension: String): String =
         "$IMAGES_PREFIX$receiptUuid/${position + 1}.$extension"
-
-    /** The image format a page file with [extension] must have (a `.jpg` must be JPEG), or null if unknown. */
-    fun formatOfExtension(extension: String): ImageFormat? = ImageFormat.entries.firstOrNull { it.extension == extension }
 
     /** True for 64 lowercase hex digits. */
     fun isSha256Hex(value: String): Boolean =
