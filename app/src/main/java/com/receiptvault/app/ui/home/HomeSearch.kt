@@ -8,6 +8,7 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.receiptvault.app.data.PageText
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CoroutineScope
@@ -73,7 +74,7 @@ class HomeSearch(
                 flowOf(null)
             }
         }
-        .stateIn(scope, SharingStarted.WhileSubscribed(HomeViewModel.STOP_TIMEOUT_MS), null)
+        .stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
 
     private fun search(): Flow<SearchResults?> {
         val loaded = pageTexts()

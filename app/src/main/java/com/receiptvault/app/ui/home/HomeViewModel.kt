@@ -23,6 +23,7 @@ import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.UnsupportedImageException
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.detail.CorrectedDate
 import com.receiptvault.app.ui.pageFileOrNull
@@ -394,17 +395,12 @@ class HomeViewModel(
      */
     fun onImagesPicked(uris: List<Uri>) {
         pickerLaunchInProgress = false
-        val selection = importSelection(uris)
-        if (selection == ImportSelection.Nothing) return
+        if (uris.isEmpty()) return
         if (repository.isDatabaseFailed()) {
             Log.w(TAG, "Picked photos arrived while the database is FAILED; not importing them")
             return
         }
-        when (selection) {
-            is ImportSelection.ImportDirectly -> saveOneReceipt(listOf(selection.uri), ReceiptSource.IMPORT)
-            is ImportSelection.Ask -> pendingImport.value = selection.uris
-            ImportSelection.Nothing -> Unit
-        }
+        if (uris.size == 1) saveOneReceipt(uris, ReceiptSource.IMPORT) else pendingImport.value = uris.toList()
     }
 
     /** "Combine into one receipt": one receipt whose pages are the photos in tap order (all or nothing). */
@@ -473,58 +469,58 @@ class HomeViewModel(
         return uris
     }
 
-    /** One receipt from [uris] (a scan, one photo, or "Combine"), saved in the application scope. */
-    private fun saveOneReceipt(uris: List<Uri>, source: String) {
+    /** One receipt from [uris] (a scan, one photo, or "Combine"). */
+    private fun saveOneReceipt(uris: List<Uri>, source: String) = launchSave { isDuringSearch ->
+        try {
+            arrived(listOf(repository.createReceipt(uris, source)), isDuringSearch)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "Could not save the receipt ($source)", e)
+            failureMessage(e, source)?.let(::post)
+        }
+    }
+
+    /**
+     * "Import as N receipts": N saves of one photo each, one after another in tap order. The list scrolls to the first
+     * created receipt once, after the last photo. Once the database is FAILED the remaining photos are not attempted
+     * (the error screen replaces everything).
+     */
+    private fun saveSeparately(uris: List<Uri>) = launchSave { isDuringSearch ->
+        val created = mutableListOf<String>()
+        for ((index, uri) in uris.withIndex()) {
+            if (repository.isDatabaseFailed()) {
+                Log.w(TAG, "The database is FAILED; skipping the remaining ${uris.size - index} photos")
+                return@launchSave
+            }
+            try {
+                created += repository.createReceipt(listOf(uri), ReceiptSource.IMPORT)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.e(TAG, "Could not import photo ${index + 1} of ${uris.size}", e)
+            }
+        }
+        arrived(created, isDuringSearch)
+        if (created.size < uris.size && !repository.isDatabaseFailed()) {
+            post(HomeMessage.ImportedSome(imported = created.size, total = uris.size))
+        }
+    }
+
+    /** Runs [save] in the application scope, with the progress bar on until it ends. */
+    private fun launchSave(save: suspend (isDuringSearch: Boolean) -> Unit) {
         val isDuringSearch = search.current != null
         savesInProgress.update { it + 1 }
         saveScope.launch {
             try {
-                val uuid = repository.createReceipt(uris, source)
-                arrived(listOf(uuid), isDuringSearch)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Could not save the receipt ($source)", e)
-                failureMessage(e, source)?.let { message -> pendingMessages.update { it + message } }
+                save(isDuringSearch)
             } finally {
                 savesInProgress.update { it - 1 }
             }
         }
     }
 
-    /**
-     * "Import as N receipts": N saves of one photo each, one after another in tap order, with the progress bar on
-     * until the last one finishes. The list scrolls to the first created receipt once, after the last photo.
-     * Once the database is FAILED the remaining photos are not attempted (the error screen replaces everything).
-     */
-    private fun saveSeparately(uris: List<Uri>) {
-        val isDuringSearch = search.current != null
-        savesInProgress.update { it + 1 }
-        saveScope.launch {
-            try {
-                val created = mutableListOf<String>()
-                for ((index, uri) in uris.withIndex()) {
-                    if (repository.isDatabaseFailed()) {
-                        Log.w(TAG, "The database is FAILED; skipping the remaining ${uris.size - index} photos")
-                        return@launch
-                    }
-                    try {
-                        created += repository.createReceipt(listOf(uri), ReceiptSource.IMPORT)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Could not import photo ${index + 1} of ${uris.size}", e)
-                    }
-                }
-                arrived(created, isDuringSearch)
-                if (created.size < uris.size && !repository.isDatabaseFailed()) {
-                    pendingMessages.update { it + HomeMessage.ImportedSome(imported = created.size, total = uris.size) }
-                }
-            } finally {
-                savesInProgress.update { it - 1 }
-            }
-        }
-    }
+    private fun post(message: HomeMessage) = pendingMessages.update { it + message }
 
     /**
      * A save ended having created [created] (in tap order): the list scrolls to the first one and they become the
@@ -590,7 +586,6 @@ class HomeViewModel(
     companion object {
         private const val TAG = "HomeViewModel"
         private const val LIST_LOAD_TAG = "HomeListLoad"
-        internal const val STOP_TIMEOUT_MS = 5_000L
 
         /** Saved-state key of the "New" marks' batch: the uuids of the latest arrival. */
         internal const val KEY_NEW_MARKS = "new_marks"

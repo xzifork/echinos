@@ -22,6 +22,7 @@ import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.pageFileOrNull
 import com.receiptvault.app.ui.rowStatus
@@ -254,7 +255,6 @@ class TrashViewModel(
     companion object {
         private const val TAG = "TrashViewModel"
         private const val LOAD_TAG = "TrashLoad"
-        private const val STOP_TIMEOUT_MS = 5_000L
 
         internal const val KEY_EMPTY_TRASH_DIALOG_OPEN = "empty_trash_dialog_open"
 

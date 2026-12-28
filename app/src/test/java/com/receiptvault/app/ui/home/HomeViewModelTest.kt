@@ -34,6 +34,7 @@ import com.receiptvault.app.testutil.registerContentUri
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -557,6 +558,24 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theQuestionKeepsThePickedPhotos_alsoWhenThePickersListChanges() {
+        val vm = viewModel()
+        vm.awaitState { it.receipts != null }
+        val bytes = listOf(pngBytes(width = 53), jpegBytes(width = 54))
+        val picked = mutableListOf(photo("kept-b", bytes[0]), photo("kept-a", bytes[1]))
+        vm.onImagesPicked(picked)
+        picked.clear()
+        assertEquals(2, vm.awaitState { it.importChoiceCount != null }.importChoiceCount)
+
+        vm.onCombineChosen()
+
+        vm.awaitState { !it.isSaving && it.receipts?.size == 1 }
+        val pages = pageBytes(receiptsInCreationOrder().single())
+        assertEquals(2, pages.size)
+        bytes.forEachIndexed { i, b -> assertArrayEquals("page $i", b, pages[i]) }
+    }
+
+    @Test
     fun importSeparately_oneReceiptPerPhoto_oneAfterAnotherInTapOrder() {
         val vm = viewModel()
         vm.awaitState { it.receipts != null }
@@ -715,6 +734,7 @@ class HomeViewModelTest {
         vm.onImagesPicked(emptyList())
         vm.assertNoMessage()
         assertNull(vm.currentState().importChoiceCount)
+        assertFalse(vm.currentState().isSaving)
         assertTrue(vm.onImportClick())
         // Scan and Import have separate guards.
         preferences.scanHintShown = true
@@ -1184,7 +1204,7 @@ class HomeViewModelTest {
         vm.awaitFound("the receipt") { it.uuids() == listOf(uuid) }
         screen.cancel()
         // The search's query runs on for one timeout, and the list's, which it reads, for another.
-        mainLooper.idleFor(3 * HomeViewModel.STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        mainLooper.idleFor(3 * STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         read(uuid, "NIGHT MARKET")
 
         val lists = mutableListOf<String?>()
