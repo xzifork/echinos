@@ -123,14 +123,7 @@ fun BlockingDialog(
             DialogMessage(message)
         }
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            AppButton(
-                text = stringResource(R.string.ok),
-                onClick = onOk,
-                style = AppButtonStyle.AccentText,
-                modifier = Modifier.testTag(okTag),
-            )
-        }
+        SingleButton(stringResource(R.string.ok), onOk, okTag)
     }
 }
 
@@ -171,16 +164,15 @@ fun ProgressDialog(
             Spacer(Modifier.width(16.dp))
             DialogTitle(title)
         }
-        if (cancelLabel != null) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                AppButton(
-                    text = cancelLabel,
-                    onClick = onCancel,
-                    style = AppButtonStyle.AccentText,
-                    modifier = Modifier.testTag(cancelTag),
-                )
-            }
-        }
+        if (cancelLabel != null) SingleButton(cancelLabel, onCancel, cancelTag)
+    }
+}
+
+/** A dialog's only button, at its end. */
+@Composable
+private fun SingleButton(text: String, onClick: () -> Unit, tag: String) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        AppButton(text = text, onClick = onClick, style = AppButtonStyle.AccentText, modifier = Modifier.testTag(tag))
     }
 }
 
