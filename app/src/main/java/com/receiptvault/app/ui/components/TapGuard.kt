@@ -18,7 +18,6 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -59,12 +58,17 @@ fun rememberAppearGuardPassed(): Boolean {
     var passed by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         val start = withFrameMillis { it }
-        do {
-            val now = withFrameMillis { it }
-        } while (now - start < TAP_GUARD_MILLIS)
+        awaitFrameAt(start + TAP_GUARD_MILLIS)
         passed = true
     }
     return passed
+}
+
+/** Waits for the first frame at or after [time]. Waiting for frames keeps a test's "wait for idle" waiting too. */
+private suspend fun awaitFrameAt(time: Long) {
+    do {
+        val now = withFrameMillis { it }
+    } while (now < time)
 }
 
 private data class TapGuardElement(
@@ -90,33 +94,23 @@ private class TapGuardNode(
 ) : Modifier.Node(), PointerInputModifierNode {
     /** Events up to (not including) this uptime are consumed; [Long.MAX_VALUE] until the guard's first frame. */
     private var guardedUntil = Long.MIN_VALUE
-    private var job: Job? = null
 
     /** The fingers that touched down while the guard was on (or while [blocked]): ignored until they lift. */
     private val ignoredPointers = mutableSetOf<PointerId>()
 
     override fun onAttach() {
-        if (guardOnAppear) startGuard()
+        if (!guardOnAppear) return
+        guardedUntil = Long.MAX_VALUE
+        coroutineScope.launch {
+            guardedUntil = withFrameMillis { it } + TAP_GUARD_MILLIS
+            awaitFrameAt(guardedUntil)
+            guardedUntil = Long.MIN_VALUE
+        }
     }
 
     override fun onDetach() {
-        job = null
         guardedUntil = Long.MIN_VALUE
         ignoredPointers.clear()
-    }
-
-    private fun startGuard() {
-        guardedUntil = Long.MAX_VALUE
-        job?.cancel()
-        job = coroutineScope.launch {
-            val start = withFrameMillis { it }
-            guardedUntil = start + TAP_GUARD_MILLIS
-            // Waiting for frames until the guard ends keeps a test's "wait for idle" waiting too.
-            do {
-                val now = withFrameMillis { it }
-            } while (now < guardedUntil)
-            guardedUntil = Long.MIN_VALUE
-        }
     }
 
     override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) {
