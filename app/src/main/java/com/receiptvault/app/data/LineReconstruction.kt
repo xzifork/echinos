@@ -82,8 +82,9 @@ object LineReconstruction {
             if (row != null) row.groups += group else rows += Row(group)
         }
         addToRows(main)
-        val amounts = amountsColumn(columns.filter { it !== main }, main, rows, slopes, unit)
-        columns.filter { it !== main }
+        val others = columns.filter { it !== main }
+        val amounts = amountsColumn(others, main, rows, slopes, unit)
+        others
             .sortedBy { column -> distance(column, receipt) }
             .forEach { column ->
                 val isAmounts = column === amounts
