@@ -16,7 +16,6 @@ import com.receiptvault.app.testutil.testArchiveReceipt
 import com.receiptvault.app.testutil.zipBytes
 import java.io.FilterInputStream
 import java.io.IOException
-import java.io.InputStream
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
