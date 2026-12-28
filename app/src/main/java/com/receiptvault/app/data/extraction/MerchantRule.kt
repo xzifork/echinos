@@ -185,7 +185,7 @@ internal object MerchantRule {
         val others = rows.filterIndexed { i, _ -> i != first?.row }.map { letters(it) }
         return rows.withIndex().firstNotNullOfOrNull { (i, row) -> THANKS.find(row)?.let { Candidate(it.groupValues[1].trim(), i) } }?.takeIf {
             val name = letters(it.value)
-            name.length > 3 && !SENTENCE.containsMatchIn(it.value.lowercase()) &&
+            name.length > 3 && !words(it.value).all(::isLabelWord) && !SENTENCE.containsMatchIn(it.value.lowercase()) &&
                 (first == null || name !in now && Misreadings.differences(name, now) > 2 && others.none { row -> now in row })
         }
     }
@@ -203,7 +203,7 @@ internal object MerchantRule {
             val rows = first.row..first.row + count
             val below = paper.drop(first.row + 1).take(count).map { withoutSigns(it.text) }
             val name = (listOf(first.value) + below).joinToString(" ")
-            val isPrinted = letters(name).length > SHORT && below.none { letters(it).isEmpty() || isLabel(it) } &&
+            val isPrinted = letters(name).length > SHORT && below.all { LETTER.containsMatchIn(it) && !isLabel(it) } &&
                 paper.filterIndexed { i, _ -> i !in rows }.any { '@' !in it.text && letters(name) in letters(it.text) }
             if (isPrinted && rows.last < paper.size) return Candidate(name, first.row)
         }
@@ -226,29 +226,32 @@ internal object MerchantRule {
      */
     private fun isCleaner(copy: String, name: String, surer: Int): Boolean {
         val read = letters(name)
-        // Not "W Harbour", whose first letter is a word.
+        // Not "W Harbour", whose first letter is a word, nor "Martins" beside "Cashier Martin".
         val isWithoutEmblem = copy == read.drop(1) && letters(name.substringBefore(' ')).length > 1 ||
-            surer > 0 && copy == read.dropLast(1) && copy.last() != read.last()
+            surer > 0 && copy == read.dropLast(1) && read.last() !in "S${copy.last()}"
         return copy.length > SHORT && copy.count(Char::isDigit) <= read.count(Char::isDigit) &&
             (isWithoutEmblem || surer >= MARGIN && copy.length >= read.length && copy.drop(1) !in listOf(read, read.drop(1)))
     }
 
-    /** [name] with the letters of [copy], word by word; null when a word would be another one. */
+    /** [name] with the letters of [copy], shared out so that every word changes least; null when a word would be another one. */
     private fun respell(name: String, copy: String): String? {
         var rest = copy
-        val words = name.split(' ')
-        return words.mapIndexed { i, word ->
+        var isSame = true
+        val spelled = PART_OF_WORD.replace(name) { match ->
+            val word = match.value
             val old = letters(word)
-            val new = if (i == words.lastIndex) rest else rest.take((0..old.length + 1).minBy { Misreadings.differences(rest.take(it), old) })
+            val oldRest = letters(name.substring(match.range.last + 1))
+            val new = rest.take((rest.length downTo 0).minBy { Misreadings.differences(rest.take(it), old) + Misreadings.differences(rest.drop(it), oldRest) })
             rest = rest.removePrefix(new)
-            if (Misreadings.differences(new, old) * 2 > old.length) return null
+            isSame = isSame && Misreadings.differences(new, old) * 2 <= old.length
             if (new == old) word else if (word.any(Char::isLowerCase)) new.take(1) + new.drop(1).lowercase() else new
-        }.joinToString(" ")
+        }
+        return spelled.takeIf { isSame }
     }
 
-    /** What the rows but [except] spell, without those with an amount: up to nine words together, and how sure the row is. */
+    /** What the rows but [except] spell, up to nine words together, and how sure the row is. Not rows with an amount or a street. */
     private fun spellings(paper: List<PaperRow>, except: Int): List<Pair<String, Int>> =
-        paper.filterIndexed { i, _ -> i != except }.filter { Amounts.withDecimals(it.text).isEmpty() }.flatMap { row ->
+        paper.filterIndexed { i, _ -> i != except }.filter { Amounts.withDecimals(it.text).isEmpty() && !ADDRESS.containsMatchIn(it.text) }.flatMap { row ->
             val parts = parts(row.text)
             parts.indices.flatMap { i -> parts.drop(i).take(9).runningReduce(String::plus) }.map { it to (row.confidence ?: 0) }
         }
@@ -343,6 +346,8 @@ internal object MerchantRule {
     private val AMOUNT = Regex("[0-9]+[.,]\\s?[0-9]{2}(?![0-9])")
     private val WORD = Regex("[\\p{L}\\p{M}0-9]+(?:['’][\\p{L}\\p{M}]+)*")
 
+    /** Without an apostrophe or hyphen, so that these stay where they are printed. */
+    private val PART_OF_WORD = Regex("[\\p{L}\\p{M}0-9]+")
     private val WORD_BORDER = Regex("[\\s./@_:]+")
     private val NO_PART = setOf("www", "com", "net", "org")
 
@@ -400,13 +405,14 @@ internal object MerchantRule {
     private val NO_NAME = pattern(
         "receipt|invoice|transaction|sub.?total|credit car[a-z]{0,2}\\b|boarding pass|[a-z]ed by\\b|items sold|customer satisfaction|gift cert|" +
             "store #|\\b(?:cashier|server|qty|chk|approved|survey|feedback|coupons?|re-?print|expires|dear customer|valued customer)\\b|since [0-9]{4}|" +
-            "www|blogspot|\\.\\s?com\\b|\\S@|@\\S|^\\W*(?:host|order|chk|tbl)\\b|^\\W*restaurant\\W*$|" +
+            "www|blogspot|\\.\\s?com\\b|\\S@|@\\S|^\\W*(?:host|order|chk|tbl)\\b|^\\W*restaurant\\W*$|^\\W*(?:to.?go|client|enjoy)\\b[\\W0-9]*$|see back|" +
             "\\b(?:address|copy|form|number|order|summary)\\W*$",
     )
 
     /** Not "for riding with Anna" or "for visiting today". */
     private val THANKS = pattern(
-        "thank(?:s| ?you) for (?:your )?(?:shopping|choosing|visiting|using|dining|staying|renting|stopping|flying|purchase|visit)" +
+        "thank(?:s| ?you) for (?:your )?(?:shopping|choosing|visiting|using|dining|staying|renting|stopping|flying|" +
+            "(?:purchase|visit)(?= (?:at|with|to|in|from)\\b))" +
             "(?: (?:at|with|by|to|in|from|the|here))*+ +(?-i:(?=\\p{Lu}))([^0-9.!,?*:|]{3,40})(?![0-9:|])",
     )
 

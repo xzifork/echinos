@@ -32,7 +32,7 @@ class MerchantRuleTest {
             "Items sold 4", "PURCHASE", "14:26", "***", "12", "Station Road", "Mill Ave 5", "Total due", "Guest check", "Guests: 2",
             "Customer: 42", "Customer service", "Member 1234", "Terminal 12", "Tel. 555", "Time: 14:26", "Ticket no 5", "Take out",
             "Welcome", "Pick up order", "Delivery time 18", "Save 5 today", "Server Anna", "Host: Ben", "Covers 2", "Enjoy your meal",
-            "2 Pieces", "3 items", "Guest Folio", "Folio 68", "GUEST ACCOUNT", "Account", "GST# 12345", "GST No: 12-34", "ABN no 12 345", "VAT number",
+            "To go", "Client 12", "Enjoy!", "See back for details", "2 Pieces", "3 items", "Guest Folio", "Folio 68", "GUEST ACCOUNT", "Account", "GST# 12345", "GST No: 12-34", "ABN no 12 345", "VAT number",
             "Our store", "Pay by mail", "Eat in. Pay by: cash", "Fare breakdown", "Your tax breakdown", "Account summary", "Bill date", "Bill summary May",
             "Item Qty Price", "QTY", "Delivered", "Delivered to", "Delivered by Ben", "Date issued", "Date description charges", "Statement",
             "Store: Pier 4", "Store: AB Till: 4", "NO: F", "No.: AB", "Address:", "Service address: Unit 5",
@@ -109,6 +109,12 @@ class MerchantRuleTest {
         }
         assertEquals("CITY LANTERN", name("CITY LANTORN" to 60, "Welcome to City Lantern" to 85))
         assertEquals("LANTERN CABS", name("LANTRN" to 60, "LANTERN CABS" to 85))
+        // Every word keeps its place and marks; a store number on the next row is no part of the name.
+        assertEquals("HARBOUR LIGHTS", name("HARBOR LIGHTS" to 60, "Welcome to Harbour Lights" to 85))
+        assertEquals("Books-by-Pier", name("Books-by-Tier" to 60, "www.booksbypier.com" to 85))
+        assertEquals("CITY LANTERN", readRows("CITY LANTERN" to 80, "# 1234" to 80, "Tea 5.00" to 90, "City Lantern 1234" to 90).merchant)
+        // Not a street, nor a cashier's name below a shop's with its "s".
+        for ((logo, repeat) in listOf("Harbor" to "12 Harbour Street", "MARTINS" to "Your cashier: Martin")) assertEquals(logo, name(logo to 80, repeat to 90))
         // A short logo only gets a missing letter back; the repeat ends where a word does.
         for ((logo, repeat) in listOf(
             "Pia" to "Pie and Tea", "Tony" to "Tonight only free dessert", "Theo" to "The best coffee in town", "LaNE'S" to "LAVE'S HOME CENTERS. LLC",
@@ -140,7 +146,10 @@ class MerchantRuleTest {
         // A part of the first row, the first row printed again, nobody's name, and what is no shop.
         assertEquals("Harbour Books North", name("Harbour Books North\nTea 5.00\nThank you for visiting Harbour Books"))
         assertEquals("Pier Cafe", name("Pier Cafe\nTea 5.00\nPier Cafe, One Lane 4\nThank you for choosing Harbour Pay"))
-        for (row in listOf("Thank you for visiting today", "Thank you for shopping with us", "Thank you for riding with Anna")) {
+        for (row in listOf(
+            "Thank you for visiting today", "Thank you for shopping with us", "Thank you for riding with Anna", "THANK YOU FOR SHOPPING TODAY",
+            "THANK YOU FOR YOUR PURCHASE HAVE A GREAT DAY", "THANK YOU FOR YOUR VISIT COME AGAIN",
+        )) {
             assertEquals(row, "Pier Cafe", name("Pier Cafe\nTea 5.00\n$row"))
         }
     }
