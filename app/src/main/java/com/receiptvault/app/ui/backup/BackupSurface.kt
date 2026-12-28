@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -53,7 +51,6 @@ import com.receiptvault.app.ui.components.StageState
 import com.receiptvault.app.ui.components.StatRow
 import com.receiptvault.app.ui.components.StatRows
 import com.receiptvault.app.ui.components.SurfaceButtons
-import com.receiptvault.app.ui.components.statRows
 import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
@@ -331,14 +328,13 @@ private fun QuestionContent(
 
 @Composable
 private fun ExportSavedContent(state: BackupDialogState.ExportSaved, onDone: () -> Unit) {
-    val texts = rememberStatTexts()
     ResultSurface(
         title = stringResource(R.string.export_done_title),
         icon = R.drawable.ic_check_circle,
         button = stringResource(R.string.backup_done),
         onButton = onDone,
     ) {
-        ResultRows(statRows(exportSavedLines(state, texts)))
+        ResultRows(exportSavedRows(state))
         JobLine(R.drawable.ic_lock, stringResource(R.string.export_not_encrypted))
     }
 }
@@ -387,10 +383,9 @@ private fun CancelledContent(@StringRes title: Int, onOk: () -> Unit, content: @
 
 @Composable
 private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
-    val texts = rememberStatTexts()
     if (summary.cancelled) {
         CancelledContent(R.string.backup_import_cancelled_title, onDone) {
-            ResultRows(statRows(importDoneLines(summary, texts)))
+            ResultRows(importDoneRows(summary))
             JobLine(R.drawable.ic_restore, stringResource(R.string.backup_import_cancelled_message))
         }
         return
@@ -401,7 +396,7 @@ private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
         button = stringResource(R.string.backup_done),
         onButton = onDone,
     ) {
-        ResultRows(statRows(importDoneLines(summary, texts)))
+        ResultRows(importDoneRows(summary))
         if (summary.failed > 0) JobLine(R.drawable.ic_restore, stringResource(R.string.backup_import_done_failed_hint))
     }
 }
@@ -477,11 +472,4 @@ private fun ProblemCode(code: String) {
         code = code,
         modifier = Modifier.testTag(BackupTestTags.PROBLEM_CODE),
     )
-}
-
-/** The labels from strings.xml for the pure stat mappings. */
-@Composable
-private fun rememberStatTexts(): StatTexts {
-    val resources = LocalResources.current
-    return remember(resources) { StatTexts { label -> resources.getString(label.text) } }
 }

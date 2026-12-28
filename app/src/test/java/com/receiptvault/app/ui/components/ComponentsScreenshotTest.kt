@@ -125,14 +125,13 @@ class ComponentsScreenshotTest {
         JobStage("Checking the saved file", StageState.Upcoming),
     )
 
-    private val rows = statRows(
-        listOf(
-            countLine("Receipts", 214, always = true, subRows = listOf(countLine("In the trash", 3))),
-            countLine("Added", 10, always = true),
-            countLine("Already on this phone", 202),
-            countLine("Couldn't add", 1, warning = true),
-            valueLine("File size", "412 MB"),
-        ),
+    private val rows = listOf(
+        StatRow(R.string.stat_receipts, "214"),
+        StatRow(R.string.stat_in_trash, "3", indent = true),
+        StatRow(R.string.stat_added, "10"),
+        StatRow(R.string.stat_present, "202"),
+        StatRow(R.string.stat_failed, "1", warning = true),
+        StatRow(R.string.stat_file_size, "412 MB"),
     )
 
     @Composable
