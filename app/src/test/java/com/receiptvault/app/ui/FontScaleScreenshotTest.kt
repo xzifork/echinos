@@ -4,24 +4,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.data.DatabaseBackupFailure
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReceiptRow
@@ -101,23 +95,11 @@ class FontScaleScreenshotTest {
 
     private fun capture(name: String) = captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
 
-    /** Captures every window, so dialogs and sheets are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
-
-    @OptIn(ExperimentalCoilApi::class)
     private fun setScreen(content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap().asImage()
+        val receiptImage = fakeReceiptBitmap()
         // The ring of "Reading…" turns forever, and only while the clock is paused.
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.mainClock.advanceTimeBy(1_000)
     }
 

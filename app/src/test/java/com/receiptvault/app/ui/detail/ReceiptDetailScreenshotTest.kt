@@ -3,10 +3,8 @@ package com.receiptvault.app.ui.detail
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,25 +13,20 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
-import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -99,17 +92,9 @@ class ReceiptDetailScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun setScreen(imageHeight: Int = 1600, content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight).asImage()
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight)
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.waitForIdle()
     }
 
@@ -148,10 +133,6 @@ class ReceiptDetailScreenshotTest {
 
     private fun capture(name: String) =
         captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
-
-    /** Captures every window, so dialogs are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
 
     // --- Active mode ---
 

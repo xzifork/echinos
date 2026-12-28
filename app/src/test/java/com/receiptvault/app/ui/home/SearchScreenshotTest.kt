@@ -2,31 +2,25 @@ package com.receiptvault.app.ui.home
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReceiptRow
-import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
@@ -88,7 +82,6 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
 
     private var search by mutableStateOf<Search?>(null)
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun capture(
         name: String,
         shown: Search?,
@@ -98,28 +91,23 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
         focused: String? = null,
     ) {
         search = shown?.copy(panel = null)
-        val receiptImage = fakeReceiptBitmap().asImage()
+        val receiptImage = fakeReceiptBitmap()
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme {
-                    HomeScreen(
-                        items = receiptListItems(rows, emptyList(), ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                        isSaving = false,
-                        showScanHint = false,
-                        onScanClick = {},
-                        onImportClick = {},
-                        onScanHintConfirm = {},
-                        onScanHintDismiss = {},
-                        readingNotice = readingNotice,
-                        search = search,
-                        searchResults = search?.let { remember(it) { ScreenshotSamples.searchResults(it, rows) } },
-                        onSearchChange = { edit -> search = search?.let(edit) },
-                    )
-                }
+            ThemeWithFakeImages(receiptImage) {
+                HomeScreen(
+                    items = receiptListItems(rows, emptyList(), ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                    isSaving = false,
+                    showScanHint = false,
+                    onScanClick = {},
+                    onImportClick = {},
+                    onScanHintConfirm = {},
+                    onScanHintDismiss = {},
+                    readingNotice = readingNotice,
+                    search = search,
+                    searchResults = search?.let { remember(it) { ScreenshotSamples.searchResults(it, rows) } },
+                    onSearchChange = { edit -> search = search?.let(edit) },
+                )
             }
         }
         composeRule.applyInsets(keyboard)
