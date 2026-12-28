@@ -685,12 +685,15 @@ class TotalRuleTest {
         for (row in listOf("TOTAI 3.12", "TOTAI\n3.12")) assertEquals(row, "3.12", total("KIOSK\n$row"))
         // Being printed on another row as well does not confirm it.
         assertEquals("12.50?", total("KIOSK\nPens 12.50\nTOTAL 12 50"))
-        // The items' sum, subtotal plus tax, cash minus change, and a payment read as it is do; one that was put right does not.
+        // The items' sum, subtotal plus tax, cash minus change, and a payment do.
         assertEquals("12.50", total("KIOSK\nPens 4.50\nPaper 8.00\nTOTAL 12 50"))
         assertEquals("12.50", total("KIOSK\nSUBTOTAL 11.50\nTAX 1.00\nTOTAL 12 50"))
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nCASH 20.00\nCHANGE 7.50"))
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nVISA 12.50"))
-        assertEquals("12.50?", total("KIOSK\nTOTAL 12 50\nVISA \$12 50"))
+        // Put right alike on two rows.
+        assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nVISA \$12 50"))
+        assertEquals("80.11", total("KIOSK\nBALANCE 80 11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
+        assertEquals("80.11", total("KIOSK\nBALANCE 80,11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
         // Another row names the same total and was read as it is; a repair elsewhere on the paper does not matter.
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nAMOUNT DUE 12.50"))
         assertEquals("12.50", total("KIOSK\nSUBT0TAL 11.50\nTOTAL 12.50\nVISA 12.50"))

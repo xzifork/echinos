@@ -411,10 +411,10 @@ internal object TotalRule {
             // "CHANGE 0.00" is often printed without a payment.
             val witnesses = if (change.isEmpty()) witnesses(total) - Witness.CHANGE else witnesses(total)
             if (Witness.WORD !in witnesses && (hasRival || total in subtotals)) return false
-            // Read only where the number was put right, and confirmed by no sum or payment that was read as it is.
-            fun isAsRead(row: Int) = total in near(row) && amountRow[row] !in repaired
+            // Read on a single row, where the number was put right, and confirmed by no sum; two rows are not misread alike.
             val named = totalRows.filter { total in near(it) }.ifEmpty { rows.indices }
-            if ((named + paymentRows).none(::isAsRead) && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
+            val readOn = (named + paymentRows).filter { total in near(it) }.map { amountRow[it] }.distinct()
+            if (readOn.size < 2 && readOn.all { it in repaired } && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
             if (Witness.CHANGE !in witnesses) {
                 // More was paid, or "TOTAL PAYMENT 20.00" with change is the cash handed over.
                 val payments = all(rowsWith { row -> PAID.containsMatchIn(row) && listOf(CHANGE, NOT_TOTAL, OTHER_AMOUNT).none { it.containsMatchIn(row) } })

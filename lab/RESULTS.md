@@ -12,7 +12,7 @@ Right values in %, every letter must be right. The total score is for orientatio
 | Version 0.2.1 | 3,115 | 50.8 | 84.1 | 80.6 | against 0.2.0, 10 right values became wrong |
 | 0.2.1 with new rules for the name | 3,115 | 57.5 | 84.1 | 80.6 | 207 names became right, none wrong; half of the gain is hotels. On shops not used for choosing the rules, about 9 in 3,000 became wrong |
 | 0.2.1 / with the new rules for the name | 200 new, set 1 | 62.8 / 66.3 | 79.0 | 91.0 | names 7 better, 0 worse |
-| 0.2.1 / with the new rules for the name | 200 new, set 2 | 63.9 / 66.0 | 83.8 | 91.8 | names 6 better, 1 worse: "Steak 'n Shake No:11" was refused as a row with a labelled number |
+| 0.2.1 / with the new rules for the name | 200 new, set 2 | 63.9 / 66.0 | 83.8 | 91.8 | names 6 better, 1 worse: a name with its branch number behind it was refused as a row with a labelled number |
 | Fixes for the errors seen in set 1, on top | set 1, set 2, 3,115 | | | | better / worse: 21 / 0, **2 / 0**, 25 / 0. Written while looking at set 1; on unseen photos only O/0 in names and stuck date characters helped (one photo each) |
 | The same, photos also read squeezed to 75, 60 and 50 % of their height | 2,877 | 56.1 | 85.3 | 79.6 | right in at least one of the four readings: 65.0 / 90.0 / 84.5. Majority of the four: names 117 better, 44 worse; totals 66 / 51; dates 79 / 9 |
 | New rules for name, date and total together, against 0.2.1 | 3,115 | 57.3 | 84.9 | 82.9 | 202 / 24 / 71 better, nothing right became wrong; 5 dates that were empty are now wrong |
@@ -21,11 +21,15 @@ Right values in %, every letter must be right. The total score is for orientatio
 | The same, and tall rows (letters 2.6 times as high as wide) read once more at half height | 3,115 | 58.2 | 85.5 | 83.0 | the reading alone: names 31 better, 2 worse; totals 20 / 0; dates 4 / 0, 1 empty date became wrong. 18 % of the photos are read again, 20 % more time |
 | | set 1 | 67.3 | 78.5 | 93.0 | names 9 better, totals 1 worse (9.29 became 10.00, both with "?"), dates 4 better |
 | | set 2 | 67.5 | 84.8 | 93.4 | 9 / 2 / 3 better, 1 name worse (as above) |
-| The same reading, all rules written anew (version 9, in the app), against the rules of 0.2.1 on the same words | 3,115 | 60.6 | 86.0 | 83.8 | 299 / 39 / 96 better. Worse: 3 names (2 papers without a name now show a word, one shows "Online Shop"), 14 empty dates are now wrong, with "?" |
+| The same reading, all rules written anew (version 9, in the app), against the rules of 0.2.1 on the same words | 3,115 | 60.6 | 86.0 | 83.9 | 300 / 39 / 97 better. Worse: 3 names that were empty (a person, a misread label, the words behind "Store:"), 14 empty dates are now wrong, with "?". Of the totals that stayed the same, 90 right ones lost their "?" and 51 right ones got one (all sets but the unseen half) |
 | | set 1 | 69.4 | 81.5 | 94.0 | 12 / 6 / 6 better, 1 missing date became wrong, with "?" |
 | | set 2 | 69.1 | 84.8 | 93.9 | 9 / 0 / 4 better, 1 missing date became wrong, with "?" |
 | | set 3, half seen | 56.7 | 87.3 | 87.0 | 30 / 11 / 15 better, 1 missing date became wrong, with "?"; 0.2.1: 48.0 / 84.0 / 82.7 |
 | | set 3, half never looked at | 59.3 | 83.7 | 85.4 | 22 / 9 / 9 better, 1 name and 1 total worse; 0.2.1: 53.4 / 81.0 / 82.7 |
+
+In the words of 90 of these photos, turned by their orientation, width and height were exchanged; the last five rows are measured with the right ones, as the app now gives them (1 name and 1 date better).
+
+Tried and left out: a chain's name beside other words on the first line that can be a name, in place of the text "McDonald's" (9 names better, 14 worse, 11 of them McDonald's: its name often stands further down, behind a survey or a logo).
 
 Lists and patches: `results/2026-12-27-rules/`. The re-reading of tall rows: `results/2026-12-27-tall/`.
 

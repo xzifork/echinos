@@ -113,8 +113,10 @@ class MerchantRuleTest {
         assertEquals("HARBOUR LIGHTS", name("HARBOR LIGHTS" to 60, "Welcome to Harbour Lights" to 85))
         assertEquals("Books-by-Pier", name("Books-by-Tier" to 60, "www.booksbypier.com" to 85))
         assertEquals("CITY LANTERN", readRows("CITY LANTERN" to 80, "# 1234" to 80, "Tea 5.00" to 90, "City Lantern 1234" to 90).merchant)
-        // Not a street, nor a cashier's name below a shop's with its "s".
-        for ((logo, repeat) in listOf("Harbor" to "12 Harbour Street", "MARTINS" to "Your cashier: Martin")) assertEquals(logo, name(logo to 80, repeat to 90))
+        // Not a street nor a person.
+        for ((logo, repeat) in listOf(
+            "Harbor" to "12 Harbour Street", "MARTINS" to "Your cashier: Martin", "Joanne" to "Cashier Joanna", "Joanne" to "Served by Joanna",
+        )) assertEquals(logo, name(logo to 80, repeat to 90))
         // A short logo only gets a missing letter back; the repeat ends where a word does.
         for ((logo, repeat) in listOf(
             "Pia" to "Pie and Tea", "Tony" to "Tonight only free dessert", "Theo" to "The best coffee in town", "LaNE'S" to "LAVE'S HOME CENTERS. LLC",
@@ -250,6 +252,9 @@ class MerchantRuleTest {
             "KROGER PLUS CUSTOMER ****77" to "Kroger",
             "Lyft fare (2.5mi, 4m 5s)" to "Lyft",
             "Harbour Road McDonald's #1234" to "McDonald's",
+            "McDonald's Harbour Restaurant" to "McDonald's",
+            "Store: McDonald's" to "McDonald's",
+            "Survey: www.mcdvoice.com" to "McDonald's",
             "Download the\nYoshinoya App" to "Yoshinoya",
             "Download the Yoshinoya App, get a free drink" to "Yoshinoya",
             "More saving.\nMore doing.™" to "Home Depot",
@@ -314,6 +319,8 @@ class MerchantRuleTest {
             "Saving you money every day", "Carl's junior menu", "Hertz", "Kroger", "Lyft driver", "Uber", "Uber Eats", "UberX", "Better than Uber XL", "Next to Carl's Jr. on Pier Lane", "Thanks for choosing us", "Tesco", "Avis",
             "More shaving. More going.", "Expect less. Pay more.", "Expect more. Get more.", "Pay less", "Save more. Live better.", "Save money. Buy better.",
             "Live better", "Download the App",
+            // Where a ride went, and other shops.
+            "Drop-off: McDonald's", "12:40 McDonald's, One Lane 4", "McDonalds Farm Shop", "McDonald's Pharmacy",
         )) {
             assertEquals(other, "Corner Shop", name("Corner Shop\nTea 5.00\n$other"))
         }
@@ -353,10 +360,12 @@ class MerchantRuleTest {
         for (row in listOf(
             "Restaurant Nora", "Restaurant Update", "Account Books", "Cookies Please", "Clean Laundry", "Sale & Pepe", "Paid Parking", "Numbers",
             "Anna Hill, MD", "Harbour Trading, CO.", "Tea, Pie", "Pier Cafe, North", "TEA, OR COFFEE", "Marina 12", "The Invoice", "Pageant 9",
-            "Page Lane Books", "Credit Carpets", "Voucher Corner", "Messenger", "Hotel", "Store & Co", "No Fuss Cafe", "Sales & Drafts Bar", "Account Tables", "Bank of the West", "Courtyard by Ben",
+            "Page Lane Books", "Credit Carpets", "Pick n Pay", "Hotel 1000 Seattle", "Unit 7 Books", "Voucher Corner", "Messenger", "Hotel", "Store & Co", "No Fuss Cafe", "Sales & Drafts Bar", "Account Tables", "Bank of the West", "Courtyard by Ben",
         )) {
             assertEquals(row, if (row == "The Invoice") "Tea" else row, name("$row\nTea\n5.00"))
         }
+        assertEquals("Harbour Books, Inc.", name("Harbour Books, Inc. Invoice\nTea\n5.00"))
+        assertEquals("PIER HOTEL", name("PIER\n-HOTEL -\nTea\n5.00"))
         // Without the label before it, or the number behind it.
         for (row in listOf("Restaurant: Pier Cafe", "Property: Pier Cafe", "Pier Cafe No 5")) assertEquals(row, "Pier Cafe", name("$row\nTea\n5.00"))
     }

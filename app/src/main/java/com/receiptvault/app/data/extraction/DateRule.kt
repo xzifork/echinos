@@ -9,9 +9,10 @@ import java.time.temporal.ChronoUnit
  *
  * 03/04 is the fourth of March, unless another date on the paper is one only with the day first.
  *
- * The dates are read as they are printed; only when none of them can be the purchase, once more as the recognizer errs: a
- * letter for a digit, a slashed zero as an 8 or 9, a mark lost or misread, a letter wrong in the month's name. Such a date is
- * always unsure. A date after the day of the scan or photo is none.
+ * What is no date as it is printed is read as the recognizer errs: a letter for a digit, a slashed zero as an 8 or 9, a mark
+ * lost or misread, a letter wrong in the month's name. Such a date comes after the printed ones that can be the purchase, but
+ * not on the paper of a stay or rental, and is unsure unless the same date is printed as well. A date after the day of the
+ * scan or photo is none.
  *
  * Of several dates the purchase is the one beside a time or the word "Date", or with the month's name at the top (a ride's,
  * above the card's charge); a due or return date only when there is no other, and an offer's last day never. Of a stay or
@@ -93,9 +94,14 @@ internal object DateRule {
 
     private class Reader(val capturedOn: LocalDate, val dayFirst: Boolean, val isForeign: Boolean, val isStay: Boolean) {
 
-        /** The dates on row [index], as they are printed or else as they are misread; a space read into one is taken out. */
+        /** The dates on row [index]; a space read into one is taken out, unless that gives none ("10/17/20 28"). */
         fun dates(printed: String, index: Int): List<PrintedDate> {
             val row = SPACE_INSIDE.replace(printed, "")
+            return dates(row, printed, index).ifEmpty { if (row == printed) emptyList() else dates(printed, printed, index) }
+        }
+
+        /** The dates on [row], as they are printed or else as they are misread. */
+        private fun dates(row: String, printed: String, index: Int): List<PrintedDate> {
             val used = mutableListOf<IntRange>()
             return SHAPES.flatMap { shape ->
                 generateSequence(find(row, shape, 0)) { find(row, shape, it.range.first + 1) }
@@ -145,8 +151,9 @@ internal object DateRule {
             val before = row.substring(0, match.range.first)
             fun hasLabel(label: Regex) = label.find(before, startIndex = maxOf(0, before.length - LABEL_LENGTH)) != null
             if (hasLabel(EXPIRY)) return null
-            val isDeparture = isDeparture(before) || isStay && RETURN.containsMatchIn(before)
-            val isLater = hasLabel(LATER)
+            val isReturn = isStay && RETURN.containsMatchIn(before)
+            val isDeparture = isReturn || isDeparture(before)
+            val isLater = !isReturn && hasLabel(LATER)
             return PrintedDate(
                 row = index,
                 readings = listOfNotNull(date, own, other, yearFirst).distinct(),
@@ -300,14 +307,14 @@ internal object DateRule {
             "(?<=[/.-] ?2) (?=[089][0-9]{2}(?![0-9:/.]))|(?<=[/.-]20) (?=[0-2][0-9](?:\\s*$| [0-9]{1,2}:[0-9]))",
     )
 
-    /** The last day of an offer, a coupon or a card, never the day of the purchase; not "Drive thru". */
+    /** The last day of an offer, a coupon or a card, never the day of the purchase; not "Drive thru", nor when its own date stands before this one. */
     private val EXPIRY = pattern("(?:\\bEX.IR|\\bENDS\\b|(?<!\\bDR.VE[ -]{0,2})\\bTHRU\\b)(?!.*[0-9]/[0-9])")
     private val LATER = pattern(
-        "ARRIV|CHECK.?IN(?![A-Z])|PICK.?UP|DELIVER|RETURN(?! DATE|ED ON)|VALID|UNTIL|THRU|THROUGH|" +
+        "ARRIV|CHECK.?IN(?![A-Z])|PICK.?UP|DELIVER|RETURN(?!ED ON)|VALID|UNTIL|THRU|THROUGH|" +
             "(?<!\\b(?:SERVED|SOLD|PRINTED|ISSUED|PREPARED|PAID) )\\bBY\\b|DUE|BIRTH|DOB|SINCE|WARRANT|EFFECTIVE",
     )
 
-    private val RENTAL = pattern("\\bRENT(?:AL|ED|ING|ER)\\b")
+    private val RENTAL = pattern("\\bRENT(?:ALS?|ED|ING|ER)\\b")
 
     /** Words of a stay or rental; not "DEPARTMENT", "SELF CHECK OUT", "PICK-UP IN STORE", "Tea Room" or "Late Night". */
     private val STAY = pattern(
