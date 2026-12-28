@@ -33,9 +33,12 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.ReceiptVault">
 
+        <!-- Always portrait on phones; tablets ignore this, and turn, only from Android 16 on. -->
         <activity
             android:name=".MainActivity"
-            android:exported="true">
+            android:exported="true"
+            android:screenOrientation="portrait"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

@@ -29,13 +29,14 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
-import com.receiptvault.app.data.GalleryPage
 import com.receiptvault.app.data.GallerySaveResult
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
+import com.receiptvault.app.data.SharedPage
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pagesOfReceipt
@@ -88,11 +89,11 @@ class ReceiptSaveToGalleryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Every call of the stand-in gallery, and what it answers. */
-    private val saved = mutableListOf<List<GalleryPage>>()
-    private var answer: suspend (List<GalleryPage>) -> GallerySaveResult = { GallerySaveResult.Saved(it.size) }
+    private val saved = mutableListOf<List<SharedPage>>()
+    private var answer: suspend (List<SharedPage>) -> GallerySaveResult = { GallerySaveResult.Saved(it.size) }
 
     /** The stand-in for GallerySaver.save. */
-    private val saveToGallery: suspend (List<GalleryPage>) -> GallerySaveResult = { pages ->
+    private val saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult = { pages ->
         saved += pages
         answer(pages)
     }
@@ -104,7 +105,7 @@ class ReceiptSaveToGalleryTest {
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         files = ReceiptFiles(context.filesDir, context.cacheDir)
-        repository = ReceiptRepository(database.receiptDao(), files, context.contentResolver, clock)
+        repository = ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock)
     }
 
     @After
@@ -338,14 +339,14 @@ class ReceiptSaveToGalleryTest {
 
         // A new view model on the same saved state (as after process death) shows it again, with the amount.
         val restored = viewModel(id, handle = handle)
-        assertEquals(SaveNoSpace(12_000_000), restored.saveNoSpace)
+        assertEquals(SaveNoSpace(12_000_000), restored.sharing.saveNoSpace)
         show(restored)
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SAVE_NO_SPACE_DIALOG), timeoutMillis = 10_000)
         composeRule.onNodeWithText("Free 12 MB, then try again.").assertIsDisplayed()
         // Tapping To gallery again is ignored while it shows (the dialog covers the screen).
-        composeRule.runOnUiThread { restored.onSaveToGalleryClick() }
+        composeRule.runOnUiThread { restored.sharing.onSaveToGalleryClick() }
         composeRule.waitForIdle()
-        assertNull(restored.saveQuestion)
+        assertNull(restored.sharing.pagesToSave)
     }
 
     @Test
@@ -383,7 +384,7 @@ class ReceiptSaveToGalleryTest {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVING_DIALOG).assertIsDisplayed()
         composeRule.onNodeWithText("Saving to gallery…").assertIsDisplayed()
         assertEquals(setOf("Saving to gallery…"), dialogTexts(ReceiptDetailTestTags.SAVING_DIALOG).toSet())
-        assertTrue(viewModel.isSavingToGallery)
+        assertTrue(viewModel.sharing.isSavingToGallery)
 
         // Back does nothing.
         composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
@@ -393,16 +394,16 @@ class ReceiptSaveToGalleryTest {
 
         // The screen's actions start nothing meanwhile.
         composeRule.runOnUiThread {
-            viewModel.onSaveToGalleryClick()
+            viewModel.sharing.onSaveToGalleryClick()
             viewModel.onMoveToTrashClick()
-            viewModel.onShareClick()
+            viewModel.sharing.onShareClick()
             viewModel.onEditClick()
         }
-        assertNull(viewModel.saveQuestion)
+        assertNull(viewModel.sharing.pagesToSave)
         assertEquals(false, viewModel.isMoveToTrashDialogOpen)
         assertNull(viewModel.editor)
-        assertNull(viewModel.pendingShare)
-        assertEquals(false, viewModel.isShareCheckRunning)
+        assertNull(viewModel.sharing.pendingShare)
+        assertEquals(false, viewModel.sharing.isShareCheckRunning)
 
         done.complete(GallerySaveResult.Saved(1))
         composeRule.mainClock.autoAdvance = true
@@ -464,8 +465,8 @@ class ReceiptSaveToGalleryTest {
         show(null)
         composeRule.runOnUiThread { store.clear() }
         composeRule.waitUntil(10_000) { cancelled.get() }
-        assertEquals(false, viewModel.isSaveRunning)
-        assertEquals(false, viewModel.isSavingToGallery)
+        assertEquals(false, viewModel.sharing.isSaveRunning)
+        assertEquals(false, viewModel.sharing.isSavingToGallery)
     }
 
     /** The question's Save checks the files; if the receipt left the screen meanwhile (moved to the trash), nothing starts. */
@@ -496,11 +497,11 @@ class ReceiptSaveToGalleryTest {
         release.countDown()
         composeRule.waitUntil(10_000) {
             composeRule.waitForIdle()
-            !viewModel.isSaveRunning
+            !viewModel.sharing.isSaveRunning
         }
 
         assertEquals(0, saved.size)
-        assertEquals(false, viewModel.isSavingToGallery)
+        assertEquals(false, viewModel.sharing.isSavingToGallery)
     }
 
     @Test
@@ -524,7 +525,7 @@ class ReceiptSaveToGalleryTest {
         waitForQuestion()
 
         val restored = viewModel(receipt.id, handle = handle)
-        assertEquals(SaveQuestion(count = 2), restored.saveQuestion)
+        assertEquals(2, restored.sharing.pagesToSave)
         show(restored)
         waitForQuestion()
         composeRule.onNodeWithText("Save 2 pages to gallery?").assertIsDisplayed()
@@ -537,9 +538,9 @@ class ReceiptSaveToGalleryTest {
         val inTrash = viewModel(trashed.id, mode = DetailMode.TRASHED)
         show(inTrash)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).assertCountEquals(0)
-        composeRule.runOnUiThread { inTrash.onSaveToGalleryClick() }
+        composeRule.runOnUiThread { inTrash.sharing.onSaveToGalleryClick() }
         composeRule.waitForIdle()
-        assertNull(inTrash.saveQuestion)
+        assertNull(inTrash.sharing.pagesToSave)
 
         val empty = runBlocking {
             database.receiptDao().insertReceiptWithPages(

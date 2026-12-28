@@ -30,7 +30,7 @@ The 400 newer photos are in `new/1/`: point `RECEIPT_PHOTOS` at a folder with th
 
 New photos come only from sources not used before; every source used is listed in `sources/used.md` of the private repository.
 
-`score.py` counts a value as right only when every letter is. `diff.py` lists every photo that got worse.
+`score.py` counts a value as right only when every letter is. `diff.py` lists every photo that got worse: look at each one.
 
 ## Reading the photos again
 

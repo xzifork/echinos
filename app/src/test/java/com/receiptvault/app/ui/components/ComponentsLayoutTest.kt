@@ -194,9 +194,9 @@ class ComponentsLayoutTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 Column {
-                    StatRows(listOf(StatRow("Receipts", "214")))
+                    StatRows(listOf(StatRow(R.string.stat_receipts, "214")))
                     StatRows(
-                        listOf(StatRow("Receipts left out, unreadable", "1,234,567,890")),
+                        listOf(StatRow(R.string.stat_receipts_unreadable, "1,234,567,890")),
                         Modifier.width(160.dp),
                     )
                 }

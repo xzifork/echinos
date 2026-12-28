@@ -28,7 +28,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -97,7 +96,7 @@ private fun NoImageTile(modifier: Modifier) {
             if (showLabel) {
                 Text(
                     text = stringResource(R.string.home_no_image),
-                    style = ReceiptVaultTheme.type.smallLabel.copy(fontWeight = FontWeight.Medium),
+                    style = ReceiptVaultTheme.type.smallLabel,
                     color = colors.fadedInk,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 4.dp),

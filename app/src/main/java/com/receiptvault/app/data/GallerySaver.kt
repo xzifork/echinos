@@ -11,22 +11,18 @@ import android.system.ErrnoException
 import android.system.OsConstants
 import android.util.Log
 import com.receiptvault.app.R
-import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
-/** One page to copy: its stored [file], 1-based [number], the [displayName] and [mimeType] the copy gets. */
-data class GalleryPage(val number: Int, val file: File, val displayName: String, val mimeType: String)
-
 /** How a save to the gallery ended. */
 sealed interface GallerySaveResult {
-    /** Every page is in the gallery. */
     data class Saved(val count: Int) : GallerySaveResult
 
     /**
@@ -86,7 +82,7 @@ class GallerySaver(
     )
 
     /** Saves [pages] (readable pages of one receipt, in page order) to the gallery. Cancellable until it publishes. */
-    suspend fun save(pages: List<GalleryPage>): GallerySaveResult = withContext(ioDispatcher) {
+    suspend fun save(pages: List<SharedPage>): GallerySaveResult = withContext(ioDispatcher) {
         if (pages.isEmpty()) return@withContext GallerySaveResult.Failed
         val collection = imagesCollection() ?: run {
             Log.w(TAG, "No primary volume; nothing saved")
@@ -140,7 +136,7 @@ class GallerySaver(
     }
 
     /** Streams the stored file into [item]; returns the number of bytes, which must be the file's size. */
-    private suspend fun copy(page: GalleryPage, item: Uri): Long = withContext(ioDispatcher) {
+    private suspend fun copy(page: SharedPage, item: Uri): Long {
         val expected = page.file.length()
         var total = 0L
         FileInputStream(page.file).use { input ->
@@ -148,7 +144,7 @@ class GallerySaver(
             output.use { out ->
                 val buffer = ByteArray(BUFFER_SIZE)
                 while (true) {
-                    ensureActive()
+                    currentCoroutineContext().ensureActive()
                     val read = input.read(buffer)
                     if (read < 0) break
                     out.write(buffer, 0, read)
@@ -157,23 +153,23 @@ class GallerySaver(
             }
         }
         if (total != expected) throw IOException("Page ${page.number} changed while it was copied")
-        total
+        return total
     }
 
     /** Reads [item] back in full and returns its size. */
-    private suspend fun sizeOf(item: Uri): Long = withContext(ioDispatcher) {
+    private suspend fun sizeOf(item: Uri): Long {
         val input = resolver.openInputStream(item) ?: throw IOException("Cannot read back $item")
         var total = 0L
         input.use {
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
-                ensureActive()
+                currentCoroutineContext().ensureActive()
                 val read = it.read(buffer)
                 if (read < 0) break
                 total += read
             }
         }
-        total
+        return total
     }
 
     /** `IS_PENDING = 0` for every item; on a failure, this attempt's items are deleted (best effort). */
@@ -223,22 +219,20 @@ class GallerySaver(
          */
         fun itemUriOf(collection: Uri, returned: Uri): Uri? {
             if (returned.scheme != ContentResolver.SCHEME_CONTENT || returned.authority != MediaStore.AUTHORITY) return null
-            val id = try {
-                ContentUris.parseId(returned)
-            } catch (e: RuntimeException) {
-                return null
-            }
-            return if (id > 0) ContentUris.withAppendedId(collection, id) else null
+            val id = positiveIdOf(returned) ?: return null
+            return ContentUris.withAppendedId(collection, id)
         }
 
         /** True when [item] is exactly [collection] plus one positive id: no query, no fragment, nothing else. */
         fun isItemOf(collection: Uri, item: Uri): Boolean {
-            val id = try {
-                ContentUris.parseId(item)
-            } catch (e: RuntimeException) {
-                return false
-            }
-            return id > 0 && item == ContentUris.withAppendedId(collection, id)
+            val id = positiveIdOf(item) ?: return false
+            return item == ContentUris.withAppendedId(collection, id)
+        }
+
+        private fun positiveIdOf(uri: Uri): Long? = try {
+            ContentUris.parseId(uri).takeIf { it > 0 }
+        } catch (e: RuntimeException) {
+            null
         }
 
         /** True when [e] or one of its causes is ENOSPC (no space left on the device). */

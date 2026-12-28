@@ -22,14 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -125,14 +123,7 @@ fun BlockingDialog(
             DialogMessage(message)
         }
         Spacer(Modifier.height(16.dp))
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-            AppButton(
-                text = stringResource(R.string.ok),
-                onClick = onOk,
-                style = AppButtonStyle.AccentText,
-                modifier = Modifier.testTag(okTag),
-            )
-        }
+        SingleButton(stringResource(R.string.ok), onOk, okTag)
     }
 }
 
@@ -173,16 +164,15 @@ fun ProgressDialog(
             Spacer(Modifier.width(16.dp))
             DialogTitle(title)
         }
-        if (cancelLabel != null) {
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                AppButton(
-                    text = cancelLabel,
-                    onClick = onCancel,
-                    style = AppButtonStyle.AccentText,
-                    modifier = Modifier.testTag(cancelTag),
-                )
-            }
-        }
+        if (cancelLabel != null) SingleButton(cancelLabel, onCancel, cancelTag)
+    }
+}
+
+/** A dialog's only button, at its end. */
+@Composable
+private fun SingleButton(text: String, onClick: () -> Unit, tag: String) {
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+        AppButton(text = text, onClick = onClick, style = AppButtonStyle.AccentText, modifier = Modifier.testTag(tag))
     }
 }
 
@@ -191,7 +181,6 @@ object DialogTestTags {
     const val DISMISS = "dialog_dismiss"
     const val OK = "dialog_ok"
 
-    /** The box holding a confirmation's receipt thumbnail. */
     const val THUMBNAIL = "dialog_thumbnail"
 }
 
@@ -244,49 +233,12 @@ fun AppDialog(
     }
 }
 
-/** A dialog's or sheet's title, 19/25 700 in ink. */
 @Composable
 fun DialogTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = ReceiptVaultTheme.type.dialogTitle, color = ReceiptVaultTheme.colors.ink, modifier = modifier)
 }
 
-/** A dialog's or sheet's line of text, body in faded ink. */
 @Composable
 fun DialogMessage(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = ReceiptVaultTheme.type.body, color = ReceiptVaultTheme.colors.fadedInk, modifier = modifier)
-}
-
-/**
- * Two dialog buttons: side by side at the end (dismiss left, confirm right) when both labels fit on one line, else
- * stacked full-width with confirm on top and dismiss at the bottom.
- */
-@Composable
-fun DialogButtons(dismiss: @Composable () -> Unit, confirm: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Layout(contents = listOf(dismiss, confirm), modifier = modifier.fillMaxWidth()) { (dismissList, confirmList), constraints ->
-        val dismissMeasurable = dismissList.single()
-        val confirmMeasurable = confirmList.single()
-        val width = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
-        val dismissWidth = dismissMeasurable.maxIntrinsicWidth(Constraints.Infinity)
-        val confirmWidth = confirmMeasurable.maxIntrinsicWidth(Constraints.Infinity)
-        if (dismissWidth + gap + confirmWidth <= width) {
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(dismissWidth))
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(confirmWidth))
-            val height = maxOf(dismissPlaceable.height, confirmPlaceable.height)
-            layout(width, height) {
-                confirmPlaceable.placeRelative(width - confirmWidth, (height - confirmPlaceable.height) / 2)
-                dismissPlaceable.placeRelative(
-                    width - confirmWidth - gap - dismissWidth,
-                    (height - dismissPlaceable.height) / 2,
-                )
-            }
-        } else {
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(width))
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(width))
-            layout(width, confirmPlaceable.height + gap + dismissPlaceable.height) {
-                confirmPlaceable.placeRelative(0, 0)
-                dismissPlaceable.placeRelative(0, confirmPlaceable.height + gap)
-            }
-        }
-    }
 }

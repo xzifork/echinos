@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -28,6 +27,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -35,13 +37,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.findReceiptByUuid
-import com.receiptvault.app.testutil.jpegBytes
-import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.saveScan
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.AppContent
 import com.receiptvault.app.ui.HomeKey
@@ -55,7 +57,6 @@ import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.error.DatabaseErrorTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.ImportLauncher
 import com.receiptvault.app.ui.home.ScanLauncher
 import com.receiptvault.app.ui.openTrash
 import com.receiptvault.app.ui.openTrashedReceipt
@@ -86,7 +87,7 @@ import org.robolectric.annotation.Config
 /**
  * Process death: [StateRestorationTester] saves all saveable state, throws the composition away (which also clears
  * the receipt screen's view model) and composes again from the saved state. The restored composition first sees
- * the database still OPENING, as after a real process restart.
+ * the database still Opening, as after a real process restart.
  *
  * Runs with a plain Application; the test builds its own container on its own database.
  */
@@ -109,7 +110,7 @@ class NavigationRestorationTest {
     @Volatile
     private var restoreGate: CountDownLatch? = null
 
-    /** Compositions after a restore see OPENING until this is cleared, as while the database opens. */
+    /** Compositions after a restore see Opening until this is cleared, as while the database opens. */
     private var holdRestoredCompositionsOpening by mutableStateOf(true)
     private lateinit var backStack: NavBackStack<NavKey>
 
@@ -118,7 +119,7 @@ class NavigationRestorationTest {
         context.deleteDatabase(databaseName)
         container = AppContainer(context, databaseName)
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
     }
 
     @After
@@ -143,16 +144,14 @@ class NavigationRestorationTest {
         ReceiptRepository(
             dao = dao,
             files = container.receiptFiles,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(container.receiptFiles, context.contentResolver),
             clock = Clock.systemUTC(),
             isDatabaseFailed = container::isDatabaseFailed,
         )
     }
 
     private fun saveReceipt(pages: Int): Long = runBlocking {
-        val uris = (0 until pages).map { scannerOutputFile(context, "restore_$it.jpg", jpegBytes()) }
-        val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        container.database.findReceiptByUuid(uuid)!!.id
+        container.database.findReceiptByUuid(container.saveScan(pages))!!.id
     }
 
     private lateinit var homeViewModel: HomeViewModel
@@ -171,7 +170,7 @@ class NavigationRestorationTest {
                 val generation = remember { ++compositions }
                 val containerStatus by container.databaseStatus.collectAsState()
                 val status = if (generation > 1 && holdRestoredCompositionsOpening) {
-                    DatabaseStatus.OPENING
+                    DatabaseStatus.Opening
                 } else {
                     containerStatus
                 }
@@ -181,29 +180,38 @@ class NavigationRestorationTest {
                     databaseStatus = status,
                     homeViewModel = homeViewModel,
                     scanLauncher = ScanLauncher {},
-                    importLauncher = ImportLauncher {},
+                    showPhotoPicker = {},
                     detailViewModelFactory = { id, mode ->
-                        ReceiptDetailViewModel.factory(
-                            receiptId = id,
-                            mode = mode,
-                            repository = repository,
-                            receiptFiles = container.receiptFiles,
-                            clock = container.clock,
-                            writeScope = container.appScope,
-                            onLoadFailed = container::markDatabaseFailed,
-                            saveToGallery = container.gallerySaver::save,
-                        )
+                        viewModelFactory {
+                            initializer {
+                                ReceiptDetailViewModel(
+                                    receiptId = id,
+                                    mode = mode,
+                                    repository = repository,
+                                    receiptFiles = container.receiptFiles,
+                                    clock = container.clock,
+                                    savedStateHandle = createSavedStateHandle(),
+                                    writeScope = container.appScope,
+                                    onLoadFailed = container::markDatabaseFailed,
+                                    saveToGallery = container.gallerySaver::save,
+                                )
+                            }
+                        }
                     },
                     trashViewModelFactory = {
-                        TrashViewModel.factory(
-                            repository = repository,
-                            receiptFiles = container.receiptFiles,
-                            clock = container.clock,
-                            writeScope = container.appScope,
-                            onLoadFailed = container::markDatabaseFailed,
-                        )
+                        viewModelFactory {
+                            initializer {
+                                TrashViewModel(
+                                    repository = repository,
+                                    receiptFiles = container.receiptFiles,
+                                    clock = container.clock,
+                                    savedStateHandle = createSavedStateHandle(),
+                                    writeScope = container.appScope,
+                                    onLoadFailed = container::markDatabaseFailed,
+                                )
+                            }
+                        }
                     },
-                    backupFailure = null,
                     onCloseApp = {},
                     backStack = backStack,
                 )
@@ -228,7 +236,7 @@ class NavigationRestorationTest {
 
     /** Opens the trash and the receipt [id] in it, through the back stack the screens use. */
     private fun openTheTrashedReceipt(id: Long) {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         composeRule.runOnUiThread {
             backStack.openTrash()
             backStack.openTrashedReceipt(id)
@@ -242,7 +250,7 @@ class NavigationRestorationTest {
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SCREEN), timeoutMillis = 10_000)
     }
 
-    /** While OPENING, no screen exists at all. */
+    /** While Opening, no screen exists at all. */
     private fun assertNoScreen() {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SCREEN).assertCountEquals(0)
@@ -382,7 +390,7 @@ class NavigationRestorationTest {
         holdRestoredCompositionsOpening = false
 
         composeRule.waitUntilExactlyOneExists(hasTestTag(DatabaseErrorTestTags.SCREEN), timeoutMillis = 10_000)
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertEquals(listOf(HomeKey, ReceiptDetailKey(id)), backStack.toList())
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)
     }
@@ -507,7 +515,7 @@ class NavigationRestorationTest {
         val uuid = runBlocking { container.receiptRepository.observeTrash().first() }.single().uuid
         restoreGate = CountDownLatch(1)
         setContent(StateRestorationTester(composeRule))
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         composeRule.runOnUiThread { backStack.openTrash() }
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.RESTORE), timeoutMillis = 10_000)
 

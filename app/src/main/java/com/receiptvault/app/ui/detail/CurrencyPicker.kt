@@ -2,10 +2,8 @@ package com.receiptvault.app.ui.detail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,18 +12,15 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -39,14 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.selected
@@ -62,6 +55,8 @@ import com.receiptvault.app.ui.CurrencyChoice
 import com.receiptvault.app.ui.allCurrencies
 import com.receiptvault.app.ui.components.AppBar
 import com.receiptvault.app.ui.components.AppIconButton
+import com.receiptvault.app.ui.components.Hairline
+import com.receiptvault.app.ui.components.InputField
 import com.receiptvault.app.ui.components.LocalScreenInert
 import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.currencyChoice
@@ -96,12 +91,12 @@ internal fun CurrencyMenu(
         val current = editor.currency
         if (editor.printedSign != null) {
             OnTheReceiptRow(editor.printedSign, current, onPicked)
-            RowDivider()
+            Hairline(Modifier.padding(vertical = 6.dp))
         }
         val used = listOfNotNull(editor.originalCurrency, current).filterIsInstance<ShownCurrency.Code>().map { it.code }
         val codes = remember(used) { (used + COMMON_CURRENCIES).distinct().map(::currencyChoice) }
         codes.forEach { CurrencyRow(it, current, onPicked) }
-        RowDivider()
+        Hairline(Modifier.padding(vertical = 6.dp))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -150,7 +145,20 @@ internal fun CurrencyListScreen(editor: ReceiptEditor, onPicked: (ShownCurrency)
                 AppIconButton(R.drawable.ic_back, stringResource(R.string.detail_back), onDismiss)
             },
         )
-        SearchField(search, onChange = { search = it })
+        val hint = stringResource(R.string.currency_search)
+        InputField(
+            text = search,
+            onChange = { search = it },
+            label = hint,
+            fieldTag = ReceiptDetailTestTags.CURRENCY_SEARCH,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            hint = hint,
+            icon = R.drawable.ic_search,
+            modifier = Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
+                .fillMaxWidth(),
+        )
         LazyColumn(
             Modifier
                 .fillMaxSize()
@@ -163,13 +171,13 @@ internal fun CurrencyListScreen(editor: ReceiptEditor, onPicked: (ShownCurrency)
                 if (editor.printedSign != null) {
                     item {
                         OnTheReceiptRow(editor.printedSign, editor.currency, onPicked)
-                        RowDivider()
+                        Hairline(Modifier.padding(vertical = 6.dp))
                     }
                 }
                 all.firstOrNull { it.code == regional }?.let {
                     item {
                         CurrencyRow(it, editor.currency, onPicked)
-                        RowDivider()
+                        Hairline(Modifier.padding(vertical = 6.dp))
                     }
                 }
                 items(all.filter { it.code != regional }, key = { it.code }) { CurrencyRow(it, editor.currency, onPicked) }
@@ -196,48 +204,6 @@ internal fun CurrencyListScreen(editor: ReceiptEditor, onPicked: (ShownCurrency)
 
 private fun CurrencyChoice.matches(query: String): Boolean =
     listOfNotNull(code, name, sign).any { it.contains(query, ignoreCase = true) }
-
-@Composable
-private fun SearchField(text: String, onChange: (String) -> Unit) {
-    val colors = ReceiptVaultTheme.colors
-    val style = ReceiptVaultTheme.type.captureButton.copy(fontWeight = FontWeight.Normal)
-    val hint = stringResource(R.string.currency_search)
-    Row(
-        Modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 10.dp)
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .background(colors.surface, ReceiptVaultShapes.card)
-            .border(1.dp, colors.fadedInk, ReceiptVaultShapes.card)
-            .padding(start = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_search), contentDescription = null, tint = colors.fadedInk, modifier = Modifier.size(22.dp))
-        // The value-based overload, as in the editor.
-        @Suppress("DEPRECATION")
-        BasicTextField(
-            value = text,
-            onValueChange = onChange,
-            singleLine = true,
-            textStyle = style.copy(color = colors.ink),
-            cursorBrush = SolidColor(colors.accent),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) Text(hint, style = style, color = colors.fadedInk, modifier = Modifier.clearAndSetSemantics {})
-                    field()
-                }
-            },
-            modifier = Modifier
-                .weight(1f)
-                .semantics { contentDescription = hint }
-                .testTag(ReceiptDetailTestTags.CURRENCY_SEARCH),
-        )
-        if (text.isNotEmpty()) AppIconButton(R.drawable.ic_clear, stringResource(R.string.edit_clear), onClick = { onChange("") })
-    }
-}
 
 @Composable
 private fun OnTheReceiptRow(sign: String, current: ShownCurrency?, onPicked: (ShownCurrency) -> Unit) {
@@ -282,15 +248,4 @@ private fun PickerRow(code: String?, name: String, sign: String?, isSelected: Bo
         }
         Text(sign.orEmpty(), style = style, color = colors.ink, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 26.dp))
     }
-}
-
-@Composable
-private fun RowDivider() {
-    Box(
-        Modifier
-            .padding(vertical = 6.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(ReceiptVaultTheme.colors.hairline),
-    )
 }

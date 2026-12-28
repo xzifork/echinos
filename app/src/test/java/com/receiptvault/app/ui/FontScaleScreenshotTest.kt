@@ -4,41 +4,37 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.data.DatabaseBackupFailure
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
+import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.backup.BackupDialogState
 import com.receiptvault.app.ui.backup.BackupSamples
 import com.receiptvault.app.ui.backup.BackupSurface
 import com.receiptvault.app.ui.detail.DetailSamples
 import com.receiptvault.app.ui.detail.DetailStatus
-import com.receiptvault.app.ui.detail.EditorActions
 import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.EditorUi
 import com.receiptvault.app.ui.detail.ReceiptDetail
 import com.receiptvault.app.ui.detail.ReceiptDetailScreen
-import com.receiptvault.app.ui.detail.SaveQuestion
+import com.receiptvault.app.ui.detail.SharingUi
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeScreenScreenshotTest
-import com.receiptvault.app.ui.home.ReceiptRow
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.home.receiptListItems
 import com.receiptvault.app.ui.home.showHomeMessage
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -100,37 +96,22 @@ class FontScaleScreenshotTest {
 
     private fun capture(name: String) = captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
 
-    /** Captures every window, so dialogs and sheets are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
-
-    @OptIn(ExperimentalCoilApi::class)
     private fun setScreen(content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap().asImage()
+        val receiptImage = fakeReceiptBitmap()
         // The ring of "Reading…" turns forever, and only while the clock is paused.
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     private fun home(receipts: List<ReceiptRow>, importChoiceCount: Int? = null, menuOpen: Boolean = false) =
         setScreen {
             HomeScreen(
-                items = receiptListItems(receipts, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
-                importChoiceCount = importChoiceCount,
+                state = HomeUiState(
+                    listItems = receiptListItems(receipts, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                    importChoiceCount = importChoiceCount,
+                ),
+                actions = homeActions(),
                 initialMenuOpen = menuOpen,
             )
         }
@@ -170,17 +151,14 @@ class FontScaleScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(
-                    ScreenshotSamples.homeRows,
-                    ScreenshotSamples.lastAdded,
-                    ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE),
+                state = HomeUiState(
+                    listItems = receiptListItems(
+                        ScreenshotSamples.homeRows,
+                        ScreenshotSamples.lastAdded,
+                        ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE),
+                    ),
                 ),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             LaunchedEffect(Unit) { snackbarHostState.showHomeMessage(HomeMessage.SaveFailed, resources) }
@@ -256,7 +234,7 @@ class FontScaleScreenshotTest {
         expanded: Boolean = false,
         showMoveToTrashDialog: Boolean = false,
         editor: EditorUi? = null,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         isSavingToGallery: Boolean = false,
     ) = setScreen {
         ReceiptDetailScreen(
@@ -264,15 +242,9 @@ class FontScaleScreenshotTest {
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
-            onBack = {},
-            onMoveToTrashClick = {},
-            onMoveToTrashConfirm = {},
-            onMoveToTrashDismiss = {},
-            onEditClick = {},
-            editorActions = EditorActions(),
             infoExpanded = expanded,
-            saveQuestion = saveQuestion,
-            isSavingToGallery = isSavingToGallery,
+            sharing = SharingUi(pagesToSave = pagesToSave, isSavingToGallery = isSavingToGallery),
+            actions = detailActions(),
         )
     }
 
@@ -399,7 +371,7 @@ class FontScaleScreenshotTest {
     @Test
     @Config(qualifiers = NARROW_PHONE)
     fun font200_narrow_save_question_dialog() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("font200_narrow_save_question_dialog")
     }
 
@@ -437,9 +409,9 @@ class FontScaleScreenshotTest {
     /** The import's stages and amount wrap, never cut; Cancel stays at the bottom. */
     @Test
     @Config(qualifiers = NARROW_PHONE)
-    fun font200_narrow_restore_progress() {
-        backupSurface(BackupSamples.restoreProgress)
-        capture("font200_narrow_restore_progress")
+    fun font200_narrow_import_progress() {
+        backupSurface(BackupSamples.importProgress)
+        capture("font200_narrow_import_progress")
     }
 
     @Test
@@ -456,9 +428,9 @@ class FontScaleScreenshotTest {
     }
 
     @Test
-    fun font200_restore_done() {
-        backupSurface(BackupSamples.restoreDone)
-        capture("font200_restore_done")
+    fun font200_import_done() {
+        backupSurface(BackupSamples.importDone)
+        capture("font200_import_done")
     }
 
     /** Every state of export and import at 200 %, so their corresponding states can be compared side by side. */
@@ -487,59 +459,59 @@ class FontScaleScreenshotTest {
     }
 
     @Test
-    fun font200_restore_reading() {
-        backupSurface(BackupSamples.restoreReading)
-        captureScreen("font200_restore_reading")
+    fun font200_import_reading() {
+        backupSurface(BackupSamples.importReading)
+        captureScreen("font200_import_reading")
     }
 
     @Test
-    fun font200_restore_preview() {
-        backupSurface(BackupSamples.restorePreview)
-        capture("font200_restore_preview")
+    fun font200_import_preview() {
+        backupSurface(BackupSamples.importPreview)
+        capture("font200_import_preview")
     }
 
     @Test
-    fun font200_restore_preview_nothing() {
-        backupSurface(BackupSamples.restorePreviewNothing)
-        capture("font200_restore_preview_nothing")
+    fun font200_import_preview_nothing() {
+        backupSurface(BackupSamples.importPreviewNothing)
+        capture("font200_import_preview_nothing")
     }
 
     @Test
-    fun font200_restore_checking() {
-        backupSurface(BackupSamples.restoreChecking)
-        capture("font200_restore_checking")
+    fun font200_import_checking() {
+        backupSurface(BackupSamples.importChecking)
+        capture("font200_import_checking")
     }
 
     @Test
-    fun font200_restore_progress() {
-        backupSurface(BackupSamples.restoreProgress)
-        capture("font200_restore_progress")
+    fun font200_import_progress() {
+        backupSurface(BackupSamples.importProgress)
+        capture("font200_import_progress")
     }
 
     @Test
-    fun font200_restore_cancelled() {
-        backupSurface(BackupSamples.restoreCancelled)
-        capture("font200_restore_cancelled")
+    fun font200_import_cancelled() {
+        backupSurface(BackupSamples.importCancelled)
+        capture("font200_import_cancelled")
     }
 
     @Test
-    fun font200_restore_error_newer() {
+    fun font200_import_error_newer() {
         backupSurface(BackupSamples.errorNewer)
-        capture("font200_restore_error_newer")
+        capture("font200_import_error_newer")
     }
 
     @Test
-    fun font200_restore_error_no_space() {
+    fun font200_import_error_no_space() {
         backupSurface(BackupSamples.errorNoSpace)
-        capture("font200_restore_error_no_space")
+        capture("font200_import_error_no_space")
     }
 
     /** On a narrow phone at 200 % the preview's Cancel and Import still fit side by side, neither cut. */
     @Test
     @Config(qualifiers = NARROW_PHONE)
-    fun font200_narrow_restore_preview() {
-        backupSurface(BackupSamples.restorePreview)
-        capture("font200_narrow_restore_preview")
+    fun font200_narrow_import_preview() {
+        backupSurface(BackupSamples.importPreview)
+        capture("font200_narrow_import_preview")
     }
 
     /** The content scrolls and "Close app" stays at the bottom. */

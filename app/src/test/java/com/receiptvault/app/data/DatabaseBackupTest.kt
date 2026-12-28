@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DatabaseFileState
 import com.receiptvault.app.testutil.assertDatabaseUnchanged
+import com.receiptvault.app.testutil.corruptTheHeader
 import com.receiptvault.app.testutil.databaseFileState
 import com.receiptvault.app.testutil.installV1Fixture
 import com.receiptvault.app.testutil.installV1FixtureWithWalOnlyReceipt
@@ -15,7 +16,6 @@ import com.receiptvault.app.testutil.readOnlyUserVersion
 import com.receiptvault.app.testutil.withRawDatabase
 import java.io.File
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import org.junit.Assert.assertArrayEquals
@@ -31,7 +31,7 @@ import org.robolectric.annotation.Config
 /**
  * The safety copy before a database upgrade, on its own: when a copy is required, what it holds, how it is verified,
  * numbered, kept and pruned, and that every failure leaves the live database byte-identical without a complete copy.
- * The open path (the copy before Room's migration, whoever opens first, and BACKUP_FAILED) is covered by
+ * The open path (the copy before Room's migration, whoever opens first, and BackupFailed) is covered by
  * [DatabaseBackupStartTest].
  *
  * Each check here stands for one app start: a new [DatabaseBackup] on the same files, with nothing open.
@@ -74,11 +74,6 @@ class DatabaseBackupTest {
             "INSERT INTO receipts (uuid, captured_at, captured_utc_offset_min, added_at, source) " +
                 "VALUES ('$uuid', 1795767000000, 0, 1795767000000, 'scan')",
         )
-    }
-
-    private fun corruptTheHeader() = RandomAccessFile(databaseFile, "rw").use { raf ->
-        raf.seek(0)
-        raf.write(ByteArray(100) { 0xA5.toByte() })
     }
 
     private fun assertFails(reason: DatabaseBackupFailure.Reason, backup: DatabaseBackup): DatabaseBackupFailure {
@@ -164,7 +159,7 @@ class DatabaseBackupTest {
     @Test
     fun corruptFile_isCopiedByItsBytesOnly_asUnknown_andKeptByteIdentical() {
         installV1Fixture(context, name)
-        corruptTheHeader()
+        corruptTheHeader(databaseFile)
         val before = databaseFileState(databaseFile)
 
         assertTrue(backup().runPreOpenCheck())
@@ -209,7 +204,7 @@ class DatabaseBackupTest {
         installV1Fixture(context, name)
         assertTrue(backup().runPreOpenCheck())
         val earlier = File(copyDir("0001-v1-to-v2"), name).readBytes()
-        corruptTheHeader()
+        corruptTheHeader(databaseFile)
 
         repeat(3) { assertTrue(backup().runPreOpenCheck()) }
 

@@ -1,5 +1,6 @@
 package com.receiptvault.app.testutil
 
+import com.receiptvault.app.data.PageText
 import com.receiptvault.app.data.PageToRead
 import com.receiptvault.app.data.ReceiptDao
 import com.receiptvault.app.data.ReceiptEdit
@@ -14,6 +15,8 @@ import kotlinx.coroutines.flow.Flow
 open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
     override fun observeReceiptList(): Flow<List<ReceiptListItem>> = real.observeReceiptList()
 
+    override fun observePageTexts(): Flow<List<PageText>> = real.observePageTexts()
+
     override fun observeTrash(): Flow<List<ReceiptListItem>> = real.observeTrash()
 
     override suspend fun findTrashedUpTo(cutoff: Long): List<TrashedRef> = real.findTrashedUpTo(cutoff)
@@ -22,6 +25,8 @@ open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
         real.insertReceiptWithPages(receipt, pageFileNames)
 
     override suspend fun countByUuid(uuid: String): Int = real.countByUuid(uuid)
+
+    override suspend fun receiptUuids(): List<String> = real.receiptUuids()
 
     override suspend fun allReceiptsWithPages(): List<ReceiptWithPages> = real.allReceiptsWithPages()
 
@@ -70,11 +75,9 @@ open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
         merchant: String?,
         date: String?,
         total: String?,
-        setSign: Boolean,
         sign: String?,
         setCurrency: Boolean,
         currency: String?,
-        setNote: Boolean,
         note: String?,
         updatedAt: Long,
     ): Int = error("unused")

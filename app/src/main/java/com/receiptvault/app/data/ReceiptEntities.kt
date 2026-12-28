@@ -156,7 +156,6 @@ object OcrStatus {
 object ReceiptSource {
     const val SCAN = "scan"
 
-    /** Gallery import. */
     const val IMPORT = "import"
 
     val ALL = setOf(SCAN, IMPORT)

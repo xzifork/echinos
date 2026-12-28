@@ -6,9 +6,11 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.walHasContent
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -27,7 +29,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * Once the database status is FAILED (open failure or corruption), no save reaches the database, and files already
+ * Once the database status is Failed (open failure or corruption), no save reaches the database, and files already
  * moved into receipts/ are kept ("leak rather than lose").
  */
 @RunWith(AndroidJUnit4::class)
@@ -38,7 +40,7 @@ class ReceiptRepositoryDatabaseFailedTest {
     private val databaseFile: File get() = context.getDatabasePath(databaseName)
     private val files = ReceiptFiles(context.filesDir, context.cacheDir)
 
-    /** Stands in for AppContainer's "status is FAILED" check. */
+    /** Stands in for AppContainer's "status is Failed" check. */
     private val failed = AtomicBoolean(false)
     private val opened = mutableListOf<ReceiptDatabase>()
 
@@ -54,19 +56,18 @@ class ReceiptRepositoryDatabaseFailedTest {
 
     private fun openDatabase(): ReceiptDatabase = ReceiptDatabase.build(context, databaseName).also { opened += it }
 
-    private fun repository(dao: ReceiptDao, afterCommit: (File) -> Unit = {}) = ReceiptRepository(
+    private fun repository(dao: ReceiptDao, files: ReceiptFiles = this.files) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
-        afterCommitForTest = afterCommit,
         isDatabaseFailed = failed::get,
     )
 
     private suspend fun assertSaveRefused(repo: ReceiptRepository, uris: List<Uri>) {
         try {
             repo.createReceipt(uris, ReceiptSource.SCAN)
-            fail("The save must be refused while the database is FAILED")
+            fail("The save must be refused while the database is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }
@@ -78,7 +79,7 @@ class ReceiptRepositoryDatabaseFailedTest {
         val uuid = repository(db.receiptDao())
             .createReceipt(listOf(scannerOutputFile(context, "existing.jpg", jpegBytes())), ReceiptSource.SCAN)
         db.close()
-        assertFalse(walHasContent())
+        assertFalse(walHasContent(databaseFile))
         return uuid
     }
 
@@ -87,13 +88,22 @@ class ReceiptRepositoryDatabaseFailedTest {
         val existingUuid = databaseWithOneReceipt()
         val originalBytes = databaseFile.readBytes()
 
-        // The database opened normally (status READY) and a save started ...
+        // The database opened normally (status Ready) and a save started ...
         val db = openDatabase()
         db.openHelper.writableDatabase
         val scan = scannerOutputFile(context, "late.jpg", jpegBytes())
         var committedDir: File? = null
         // ... then corruption was reported while the files were being copied and moved.
-        val repo = repository(db.receiptDao(), afterCommit = { dir -> committedDir = dir; failed.set(true) })
+        val repo = repository(
+            db.receiptDao(),
+            HookedReceiptFiles(
+                context,
+                afterCommit = { dir ->
+                    committedDir = dir
+                    failed.set(true)
+                },
+            ),
+        )
 
         assertSaveRefused(repo, listOf(scan))
 
@@ -101,7 +111,7 @@ class ReceiptRepositoryDatabaseFailedTest {
         assertEquals(listOf(existingUuid), db.receiptDao().observeReceiptList().first().map { it.uuid })
         db.close()
         assertArrayEquals("The database file must not change", originalBytes, databaseFile.readBytes())
-        assertFalse("No write-ahead log may be left behind", walHasContent())
+        assertFalse("No write-ahead log may be left behind", walHasContent(databaseFile))
         // Leak rather than lose: the files already moved into receipts/ stay where they are, and so does the
         // scanner's output (it is only deleted after a commit).
         assertTrue(committedDir!!.isDirectory)
@@ -131,10 +141,10 @@ class ReceiptRepositoryDatabaseFailedTest {
     @Test
     fun insertFailsBecauseStatusBecameFailed_keepsCommittedFiles_andRunsNoCleanupQuery() = runTest {
         val db = openDatabase()
-        // Corruption reported by the insert itself: the status becomes FAILED and the insert throws.
+        // Corruption reported by the insert itself: the status becomes Failed and the insert throws.
         val dao = CorruptionOnInsertDao(db.receiptDao(), failed)
         var committedDir: File? = null
-        val repo = repository(dao, afterCommit = { committedDir = it })
+        val repo = repository(dao, HookedReceiptFiles(context, afterCommit = { committedDir = it }))
 
         try {
             repo.createReceipt(listOf(scannerOutputFile(context, "a.jpg", jpegBytes())), ReceiptSource.SCAN)
@@ -143,14 +153,12 @@ class ReceiptRepositoryDatabaseFailedTest {
             // Expected.
         }
 
-        assertFalse("No query may reach a FAILED database", dao.countCalled)
+        assertFalse("No query may reach a Failed database", dao.countCalled)
         assertTrue("Files already in receipts/ are kept", committedDir!!.isDirectory)
         assertEquals(1, filesBelow(committedDir).size)
     }
 
-    private fun walHasContent(): Boolean = File(databaseFile.path + "-wal").let { it.exists() && it.length() > 0 }
-
-    /** Delegates to the real DAO; the insert reports corruption (sets FAILED) and throws without writing. */
+    /** Delegates to the real DAO; the insert reports corruption (sets Failed) and throws without writing. */
     private class CorruptionOnInsertDao(
         real: ReceiptDao,
         private val failed: AtomicBoolean,

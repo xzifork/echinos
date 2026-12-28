@@ -9,28 +9,21 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.R
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
@@ -59,24 +52,13 @@ class ComponentsScreenshotTest {
         composeRule.activity.enableEdgeToEdge()
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun setContent(content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap().asImage()
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        val receiptImage = fakeReceiptBitmap()
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.waitForIdle()
     }
 
     private fun capture(name: String) = captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
-
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
 
     @Composable
     private fun Bars() {
@@ -143,14 +125,13 @@ class ComponentsScreenshotTest {
         JobStage("Checking the saved file", StageState.Upcoming),
     )
 
-    private val rows = statRows(
-        listOf(
-            countLine("Receipts", 214, always = true, subRows = listOf(countLine("In the trash", 3))),
-            countLine("Added", 10, always = true),
-            countLine("Already on this phone", 202),
-            countLine("Couldn't add", 1, warning = true),
-            valueLine("File size", "412 MB"),
-        ),
+    private val rows = listOf(
+        StatRow(R.string.stat_receipts, "214"),
+        StatRow(R.string.stat_in_trash, "3", indent = true),
+        StatRow(R.string.stat_added, "10"),
+        StatRow(R.string.stat_present, "202"),
+        StatRow(R.string.stat_failed, "1", warning = true),
+        StatRow(R.string.stat_file_size, "412 MB"),
     )
 
     @Composable

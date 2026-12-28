@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -36,7 +37,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Notes: trimmed, blank stored as NULL, refused while the database is FAILED, and never blocked by a save.
+ * Notes: trimmed, blank stored as NULL, refused while the database is Failed, and never blocked by a save.
  *
  * Runs with a plain Application, so the app's own start-up cannot race the delete marker one test creates.
  */
@@ -56,7 +57,13 @@ class ReceiptNoteTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
-        files = ReceiptFiles(context.filesDir, context.cacheDir)
+        files = HookedReceiptFiles(
+            context,
+            afterCommit = {
+                saveReachedGate?.countDown()
+                saveGate?.await(10, TimeUnit.SECONDS)
+            },
+        )
     }
 
     @After
@@ -69,13 +76,9 @@ class ReceiptNoteTest {
         ReceiptRepository(
             dao = database.receiptDao(),
             files = files,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(files, context.contentResolver),
             clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
             isDatabaseFailed = failed::get,
-            afterCommitForTest = {
-                saveReachedGate?.countDown()
-                saveGate?.await(10, TimeUnit.SECONDS)
-            },
         )
     }
 
@@ -153,7 +156,7 @@ class ReceiptNoteTest {
 
         try {
             repository.updateNote(id, "must not be written")
-            fail("The note write must be refused while the database is FAILED")
+            fail("The note write must be refused while the database is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }

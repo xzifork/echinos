@@ -1,8 +1,13 @@
 package com.receiptvault.app.testutil
 
+import com.receiptvault.app.data.PageText
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
-import com.receiptvault.app.ui.home.ReceiptRow
+import com.receiptvault.app.ui.home.ReceiptText
+import com.receiptvault.app.ui.home.Search
+import com.receiptvault.app.ui.home.SearchIndex
+import com.receiptvault.app.ui.home.SearchResults
 import com.receiptvault.app.ui.trash.TrashRow
 import java.io.File
 import java.time.Instant
@@ -49,6 +54,7 @@ object ScreenshotSamples {
         status = status,
         isRead = status != ReadStatus.READING && status != ReadStatus.WAITING,
         note = note,
+        amount = values.total?.removePrefix("$"),
         isNew = isNew,
     ).also { requireDateBefore(it.addedAtMillis, values) }
 
@@ -70,6 +76,37 @@ object ScreenshotSamples {
         row(2, "2026-10-12T18:00:00Z", status = ReadStatus.UNREADABLE),
         row(1, "2026-10-09T18:00:00Z", values("BIGMART", "$171.02", "2026-10-09", isTotalUnsure = true)),
     )
+
+    /** The list of the search's drawings: receipts of three months, one not readable, and one found by its text only. */
+    val searchRows = listOf(
+        row(42, "2026-11-28T18:00:00Z", values("FRESH MARKET", "$23.92", "2026-11-28")),
+        row(41, "2026-11-28T17:00:00Z", values("CITY HARDWARE", "$42.85", "2026-11-28"), note = "Hallway paint, keep for warranty", pages = 2),
+        row(40, "2026-11-24T18:00:00Z", values("Harbour Bakery", "$7.20", "2026-11-24")),
+        row(39, "2026-11-21T18:00:00Z", values(null, "$6.00", "2026-11-21", isTotalUnsure = true), note = "Airport parking"),
+        row(38, "2026-11-17T18:00:00Z", values("NIGHT MARKET", "$12.00", null)),
+        row(37, "2026-11-04T18:00:00Z", values("HARBOUR INN", "$18.50", "2026-11-04", isDateUnsure = true)),
+        row(36, "2026-10-24T18:00:00Z", values("CITY HARDWARE", "$27.90", "2026-10-24"), note = "Desk lamp, 2 years warranty"),
+        row(35, "2026-10-18T18:00:00Z", values("HOME & GARDEN", "$44.10", "2026-10-18")),
+        row(34, "2026-10-12T18:00:00Z", status = ReadStatus.UNREADABLE),
+        row(33, "2026-10-11T18:00:00Z", values("PIER CAFE", null, "2026-10-11")),
+        row(SEARCH_IN_TEXT, "2026-10-09T18:00:00Z", values("BIGMART", "$171.02", "2026-10-09", isTotalUnsure = true)),
+        row(31, "2026-10-03T18:00:00Z", values("FRESH MARKET", "$51.36", "2026-10-03")),
+        row(30, "2026-09-12T18:00:00Z", values("QUICK CLEAN", "$14.00", "2026-09-12"), note = "Winter coat, shop by the flower market"),
+    )
+
+    /** 120 more that are not read yet. */
+    val searchUnreadRows = searchRows + List(120) { row(500L + it, "2026-11-01T18:00:00Z", status = ReadStatus.NEEDS_PLAY_SERVICES).copy(isRead = false, hasUnreadPages = true) }
+
+    private const val SEARCH_IN_TEXT = 32L
+
+    /** What [search] finds in [rows]. */
+    fun searchResults(search: Search, rows: List<ReceiptRow> = searchRows, zone: ZoneId = ZoneId.of("America/Los_Angeles")): SearchResults {
+        val pages = rows.flatMap { row ->
+            val text = if (row.id == SEARCH_IN_TEXT) "WHOLE MILK 1GAL\t3.49\nFARMERS MARKET EGGS 12CT\nTOTAL\t171.02" else row.values.merchant
+            List(row.pageCount) { PageText(row.id, text) }
+        }
+        return SearchIndex(rows, ReceiptText.byReceipt(pages, null), zone, currentYear = 2026).search(search)
+    }
 
     /** Every mark a row can carry: "?" on the total, on the date and on both, and each value missing. */
     val markedRows = listOf(
@@ -106,19 +143,21 @@ object ScreenshotSamples {
         note: String? = null,
         pages: Int = 1,
     ) = TrashRow(
-        id = id,
-        addedAtMillis = millis(added),
-        values = values,
-        status = status,
-        isRead = status != ReadStatus.READING,
-        pageCount = pages,
-        thumbnail = if (pages == 0) null else File("receipt-t$id.jpg"),
-        note = note,
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = millis(added),
+            values = values,
+            status = status,
+            isRead = status != ReadStatus.READING,
+            pageCount = pages,
+            thumbnail = if (pages == 0) null else File("receipt-t$id.jpg"),
+            note = note,
+            uuid = "uuid-t$id",
+        ),
         deletedAtMillis = millis("2026-11-27T09:00:00Z") - (27 - daysLeft) * 86_400_000L,
         daysLeft = daysLeft,
-        uuid = "uuid-t$id",
     ).also {
-        requireDateBefore(it.addedAtMillis, values)
+        requireDateBefore(it.receipt.addedAtMillis, values)
         requireDateBefore(it.deletedAtMillis, values)
     }
 

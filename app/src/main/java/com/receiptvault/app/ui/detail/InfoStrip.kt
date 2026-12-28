@@ -14,14 +14,12 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -34,8 +32,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -59,9 +55,12 @@ import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
+import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
 import com.receiptvault.app.ui.components.AppButtonStyle
+import com.receiptvault.app.ui.components.GrabHandle
+import com.receiptvault.app.ui.components.Hairline
 import com.receiptvault.app.ui.components.MerchantText
 import com.receiptvault.app.ui.components.ReadStatusLine
 import com.receiptvault.app.ui.components.TotalText
@@ -70,9 +69,10 @@ import com.receiptvault.app.ui.components.markedValue
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.components.spokenValue
 import com.receiptvault.app.ui.components.text
+import com.receiptvault.app.ui.components.topHairline
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
-import com.receiptvault.app.ui.home.asOneLine
+import com.receiptvault.app.ui.localDigits
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 
@@ -94,32 +94,22 @@ internal fun InfoStrip(
     receipt: ReceiptDetail,
     trash: TrashedReceiptInfo?,
     expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     isWriting: Boolean,
-    onEditClick: (EditorTab?) -> Unit,
-    onRestoreClick: () -> Unit,
+    actions: ReceiptDetailActions,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
-    onShareClick: () -> Unit = {},
-    onSaveToGalleryClick: () -> Unit = {},
-    onReadAgainClick: () -> Unit = {},
-    onUpdatePlayServicesClick: () -> Unit = {},
-    onOpenDownloadPageClick: () -> Unit = {},
 ) {
     val colors = ReceiptVaultTheme.colors
     val type = ReceiptVaultTheme.type
     val currentExpanded by rememberUpdatedState(expanded)
-    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+    val currentOnExpandedChange by rememberUpdatedState(actions.onInfoExpandedChange)
     val toggleLabel = stringResource(if (expanded) R.string.detail_show_less else R.string.detail_show_details)
     Column(
         modifier
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(colors.surface)
-            .drawBehind {
-                val line = 1.dp.toPx()
-                drawLine(colors.hairline, Offset(0f, line / 2), Offset(size.width, line / 2), strokeWidth = line)
-            }
+            .topHairline(colors.hairline)
             // A tap anywhere outside a button toggles; a button's own tap is consumed before it gets here. Not a
             // `clickable`, so the panel's texts stay separate nodes instead of being merged.
             .pointerInput(Unit) { detectTapGestures(onTap = { currentOnExpandedChange(!currentExpanded) }) }
@@ -138,7 +128,7 @@ internal fun InfoStrip(
             )
             .padding(horizontal = 16.dp),
     ) {
-        GrabHandle()
+        Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) { GrabHandle(width = 32.dp) }
         val textScroll = rememberScrollState()
         Column(
             Modifier
@@ -148,7 +138,7 @@ internal fun InfoStrip(
                 .verticalScroll(textScroll),
         ) {
             receipt.status?.let { status ->
-                StatusBlock(status, trash != null, onReadAgainClick, onUpdatePlayServicesClick, onOpenDownloadPageClick)
+                StatusBlock(status, trash != null, actions)
             }
             val values = receipt.values
             val showsValues = !values.isEmpty || receipt.status == null
@@ -167,7 +157,7 @@ internal fun InfoStrip(
                     receipt.note == null -> EditorTab.NOTE
                     else -> null
                 },
-                onLinkClick = onEditClick,
+                onLinkClick = actions.onEditClick,
                 isAboveNote = receipt.note != null,
             )
             if (receipt.note != null) {
@@ -183,13 +173,7 @@ internal fun InfoStrip(
                 )
             }
             if (expanded) {
-                Box(
-                    Modifier
-                        .padding(top = if (receipt.note != null) 10.dp else 0.dp, bottom = 6.dp)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.hairline),
-                )
+                Hairline(Modifier.padding(top = if (receipt.note != null) 10.dp else 0.dp, bottom = 6.dp))
                 receipt.timeLines.forEach { TimeLineRow(it) }
             }
             if (trash != null) TrashBanner(trash)
@@ -197,7 +181,7 @@ internal fun InfoStrip(
         if (trash != null) {
             AppButton(
                 text = stringResource(R.string.trash_restore),
-                onClick = onRestoreClick,
+                onClick = actions.trash.onRestoreClick,
                 style = AppButtonStyle.Accent,
                 icon = R.drawable.ic_restore,
                 enabled = !isWriting,
@@ -209,7 +193,7 @@ internal fun InfoStrip(
         } else if (!receipt.hasImage) {
             // Without its image, nothing to share or save: "Edit" alone.
             EditButton(
-                onClick = { onEditClick(null) },
+                onClick = { actions.onEditClick(null) },
                 modifier = Modifier
                     .padding(vertical = 4.dp)
                     // The text button's own padding is pulled back, so its icon lines up with the text above.
@@ -217,11 +201,11 @@ internal fun InfoStrip(
             )
         } else {
             StripButtons(
-                edit = { EditButton(onClick = { onEditClick(null) }) },
+                edit = { EditButton(onClick = { actions.onEditClick(null) }) },
                 saveToGallery = {
                     AppButton(
                         text = stringResource(R.string.detail_save_to_gallery),
-                        onClick = onSaveToGalleryClick,
+                        onClick = actions.sharing.onSaveToGalleryClick,
                         style = AppButtonStyle.InkText,
                         size = AppButtonSize.Small,
                         icon = R.drawable.ic_download,
@@ -232,7 +216,7 @@ internal fun InfoStrip(
                 share = {
                     AppButton(
                         text = stringResource(R.string.detail_share),
-                        onClick = onShareClick,
+                        onClick = actions.sharing.onShareClick,
                         // Secondary to "Edit": ink, not the accent.
                         style = AppButtonStyle.InkText,
                         size = AppButtonSize.Small,
@@ -334,20 +318,14 @@ private fun DateLine(text: String, isUnsure: Boolean, link: EditorTab?, onLinkCl
 
 /** Why a value is missing or marked, one line on what helps, and the button for it (none in the trash). */
 @Composable
-private fun StatusBlock(
-    status: DetailStatus,
-    isInTrash: Boolean,
-    onReadAgainClick: () -> Unit,
-    onUpdatePlayServicesClick: () -> Unit,
-    onOpenDownloadPageClick: () -> Unit,
-) {
+private fun StatusBlock(status: DetailStatus, isInTrash: Boolean, actions: ReceiptDetailActions) {
     val type = ReceiptVaultTheme.type
     val isWaiting = status.status == ReadStatus.WAITING
     val isOutdated = isWaiting && status.reading == ReadingState.PLAY_SERVICES_OUTDATED
     val button: (@Composable () -> Unit)? = when {
         isInTrash -> null
-        status.canReadAgain -> { -> StatusButton(R.string.reading_again, onReadAgainClick) }
-        isOutdated -> { -> StatusButton(R.string.reading_update, onUpdatePlayServicesClick) }
+        status.canReadAgain -> { -> StatusButton(R.string.reading_again, actions.onReadAgainClick) }
+        isOutdated -> { -> StatusButton(R.string.reading_update, actions.onUpdatePlayServicesClick) }
         else -> null
     }
     FlowRow(
@@ -370,7 +348,7 @@ private fun StatusBlock(
                 pluralStringResource(
                     R.plurals.reading_failed_pages,
                     status.failedPages.size,
-                    status.failedPages.joinToString(", ") { "%d".format(it) },
+                    status.failedPages.joinToString(", ") { localDigits(it) },
                 )
             },
         )
@@ -392,7 +370,11 @@ private fun StatusBlock(
         )
     }
     if (status.status == ReadStatus.NEEDS_PLAY_SERVICES && !isInTrash) {
-        StatusButton(R.string.reading_open_download_page, onOpenDownloadPageClick, Modifier.padding(top = 8.dp, bottom = 6.dp))
+        StatusButton(
+            text = R.string.reading_open_download_page,
+            onClick = actions.onOpenDownloadPageClick,
+            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+        )
     }
 }
 
@@ -473,18 +455,6 @@ private fun StripButtons(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GrabHandle() {
-    Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(width = 32.dp, height = 4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ReceiptVaultTheme.colors.hairline),
-        )
     }
 }
 

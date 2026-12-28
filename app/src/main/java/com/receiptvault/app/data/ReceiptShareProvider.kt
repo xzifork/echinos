@@ -68,7 +68,7 @@ class ReceiptShareProvider : FileProvider() {
 
     override fun getType(uri: Uri): String? {
         val page = pageOf(uri) ?: return null
-        return mimeTypeOf(page.fileName.substringAfterLast('.'))
+        return ImageFormat.ofFileName(page.fileName)?.mimeType
     }
 
     /** Deletes nothing: [FileProvider.delete] would delete the file. */
@@ -125,22 +125,13 @@ class ReceiptShareProvider : FileProvider() {
         private const val READ_MODE = "r"
 
         /** The pattern of a shared page's name: `receipt-2026-11-03-1910.jpg`, `…-page-1-of-3.jpg`. */
-        private val DISPLAY_NAME = Regex("""receipt-\d{4}-\d{2}-\d{2}-\d{4}(-page-\d{1,6}-of-\d{1,6})?\.(jpg|png|webp|heic)""")
+        private val DISPLAY_NAME = Regex(
+            """receipt-\d{4}-\d{2}-\d{2}-\d{4}(-page-\d{1,6}-of-\d{1,6})?\.""" +
+                ReceiptFiles.KNOWN_EXTENSIONS.joinToString("|", prefix = "(", postfix = ")"),
+        )
 
         /** This app's share authority, `<packageName>.share` (the manifest's `${applicationId}.share`). */
         fun authority(context: Context): String = "${context.packageName}.share"
-
-        /**
-         * The MIME type of a page with [extension], set explicitly (not from the phone's MimeTypeMap); null for an
-         * extension that is not a page format.
-         */
-        fun mimeTypeOf(extension: String): String? = when (extension) {
-            ReceiptFiles.EXTENSION_JPG -> "image/jpeg"
-            ReceiptFiles.EXTENSION_PNG -> "image/png"
-            ReceiptFiles.EXTENSION_WEBP -> "image/webp"
-            ReceiptFiles.EXTENSION_HEIC -> "image/heic"
-            else -> null
-        }
 
         /** True when [displayName] has the shared name's form and the same extension as the stored [fileName]. */
         fun isValidDisplayName(displayName: String, fileName: String): Boolean =

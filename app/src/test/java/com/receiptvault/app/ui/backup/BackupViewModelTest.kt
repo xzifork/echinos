@@ -5,9 +5,10 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ArchiveJobs
-import com.receiptvault.app.data.archive.RestoreRefusal
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportRefusal
+import com.receiptvault.app.data.archive.ImportSummary
 import com.receiptvault.app.testutil.ArchiveTestVault
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.jpegBytes
@@ -26,11 +27,11 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
-import org.junit.Before
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -69,7 +70,7 @@ class BackupViewModelTest {
 
     private fun viewModel(
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
-        jobs: ArchiveJobs = ArchiveJobs(scope, vault.exporter(), vault.restorer()),
+        jobs: ArchiveJobs = ArchiveJobs(scope, vault.exporter(), vault.importer()),
     ): BackupViewModel {
         vault.usableSpace = { free }
         return BackupViewModel(
@@ -98,7 +99,7 @@ class BackupViewModelTest {
         assertTrue(vm.onExportClick())
         // A second tap while the save screen opens is ignored, and so is "Import".
         assertFalse(vm.onExportClick())
-        assertFalse(vm.onRestoreClick())
+        assertFalse(vm.onImportClick())
         vm.onExportDocumentCreated(vault.docs.uri("backup.zip"))
 
         val saved = vm.await<BackupDialogState.ExportSaved>()
@@ -115,8 +116,8 @@ class BackupViewModelTest {
         assertTrue(vm.onExportClick())
         vm.onExportDocumentCreated(null)
         assertNull(vm.dialog.value)
-        assertTrue(vm.onRestoreClick())
-        vm.onRestoreDocumentPicked(null)
+        assertTrue(vm.onImportClick())
+        vm.onImportDocumentPicked(null)
         assertNull(vm.dialog.value)
         assertEquals(0, vault.docs.outputOpens + vault.docs.inputOpens)
         // Both work again.
@@ -141,14 +142,7 @@ class BackupViewModelTest {
     fun exportCancel_showsExportCancelled_untilOk() {
         vault.scan(jpegBytes())
         val release = java.util.concurrent.CountDownLatch(1)
-        vault.docs.wrapOutput = { out ->
-            object : java.io.FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    release.await(20, java.util.concurrent.TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
+        vault.docs.holdWrites(release)
         val vm = viewModel()
         assertTrue(vm.onExportClick())
         vm.onExportDocumentCreated(vault.document("backup.zip", ByteArray(0)))
@@ -163,7 +157,7 @@ class BackupViewModelTest {
     }
 
     @Test
-    fun restoreDocument_showsThePreview_andImportStartsTheImport() {
+    fun importDocument_showsThePreview_andImportStartsTheImport() {
         val kept = vault.scan(jpegBytes(width = 20))
         val gone = vault.scan(jpegBytes(width = 21))
         vault.export()
@@ -172,15 +166,15 @@ class BackupViewModelTest {
         vault.deletePermanently(gone)
         val vm = viewModel()
 
-        assertTrue(vm.onRestoreClick())
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
+        assertTrue(vm.onImportClick())
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
 
         // The export time 2026-12-02T13:03Z in the phone's zone (Paris).
-        assertEquals(BackupDialogState.RestoreQuestion("2026-12-02T14:03", toAdd = 1, present = 1), vm.await<BackupDialogState.RestoreQuestion>())
+        assertEquals(BackupDialogState.ImportQuestion("2026-12-02T14:03", toAdd = 1, present = 1), vm.await<BackupDialogState.ImportQuestion>())
         assertEquals(listOf(kept), vault.listUuids())
-        vm.onConfirmRestore()
-        val done = vm.await<BackupDialogState.RestoreDone>()
-        assertEquals(RestoreSummary(added = 1, present = 1), done.summary)
+        vm.onConfirmImport()
+        val done = vm.await<BackupDialogState.ImportDone>()
+        assertEquals(ImportSummary(added = 1, present = 1), done.summary)
         assertEquals(listOf(kept, gone).sorted(), vault.listUuids().sorted())
         // Add-only: the receipt already on the phone keeps the note it has now.
         assertEquals("Changed after the export", vault.row(kept).note)
@@ -192,8 +186,8 @@ class BackupViewModelTest {
         vault.export()
         vault.wipe()
         val vm = viewModel()
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
-        assertEquals(1, vm.await<BackupDialogState.RestoreQuestion>().toAdd)
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
+        assertEquals(1, vm.await<BackupDialogState.ImportQuestion>().toAdd)
 
         vm.onCancel()
 
@@ -202,7 +196,7 @@ class BackupViewModelTest {
         assertTrue(vault.snapshot().isEmpty())
         assertTrue(vault.stagingIsEmpty())
         // Import again works from the start.
-        assertTrue(vm.onRestoreClick())
+        assertTrue(vm.onImportClick())
     }
 
     @Test
@@ -210,10 +204,10 @@ class BackupViewModelTest {
         val vm = viewModel()
         val rows = vault.snapshot()
 
-        vm.onRestoreDocumentPicked(vault.document("notes.zip", "not a zip".toByteArray()))
+        vm.onImportDocumentPicked(vault.document("notes.zip", "not a zip".toByteArray()))
 
-        val error = vm.await<BackupDialogState.RestoreError>()
-        assertEquals(RestoreRefusal.NOT_BACKUP, error.reason)
+        val error = vm.await<BackupDialogState.ImportError>()
+        assertEquals(ImportRefusal.NOT_BACKUP, error.reason)
         assertNull(error.amountToFree)
         assertEquals(rows, vault.snapshot())
         assertTrue(vault.stagingIsEmpty())
@@ -229,10 +223,10 @@ class BackupViewModelTest {
         free = 1_000
         val vm = viewModel()
 
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
 
-        val error = vm.await<BackupDialogState.RestoreError>()
-        assertEquals(RestoreRefusal.NO_SPACE, error.reason)
+        val error = vm.await<BackupDialogState.ImportError>()
+        assertEquals(ImportRefusal.NO_SPACE, error.reason)
         assertEquals("${100_000_000L + jpegBytes().size - 1_000} B", error.amountToFree)
     }
 
@@ -242,24 +236,23 @@ class BackupViewModelTest {
         vault.export()
         vault.wipe()
         val vm = viewModel()
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
-        vm.await<BackupDialogState.RestoreQuestion>()
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
+        vm.await<BackupDialogState.ImportQuestion>()
         val release = java.util.concurrent.CountDownLatch(1)
         vault.docs.wrapInput = { input ->
             release.await(20, java.util.concurrent.TimeUnit.SECONDS)
             input
         }
-        vm.onConfirmRestore()
+        vm.onConfirmImport()
         val running = vm.await<BackupDialogState.Progress>()
-        assertTrue(running.restore)
-        assertEquals(BackupPhase.CHECKING, running.phase)
+        assertEquals(ArchivePhase.CHECKING, running.phase)
         assertNull(running.fraction)
 
         vm.onCancel()
         assertTrue(vm.await<BackupDialogState.Progress>().cancelling)
         release.countDown()
 
-        assertEquals(RestoreSummary(cancelled = true), vm.await<BackupDialogState.RestoreDone>().summary)
+        assertEquals(ImportSummary(cancelled = true), vm.await<BackupDialogState.ImportDone>().summary)
         assertTrue(vault.snapshot().isEmpty())
         assertTrue(vault.stagingIsEmpty())
         vm.onOk()
@@ -276,7 +269,7 @@ class BackupViewModelTest {
             input
         }
         val vm = viewModel()
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
         assertEquals(BackupDialogState.ReadingFile, vm.dialog.value)
 
         vm.onCancel()
@@ -297,13 +290,13 @@ class BackupViewModelTest {
         clock.advance(Duration.ofDays(31))
         val vm = viewModel()
 
-        vm.onRestoreDocumentPicked(vault.docs.uri("backup.zip"))
+        vm.onImportDocumentPicked(vault.docs.uri("backup.zip"))
 
         // "Nothing to import": 1 already on this phone, the expired one not counted.
-        val preview = vm.await<BackupDialogState.RestoreQuestion>()
+        val preview = vm.await<BackupDialogState.ImportQuestion>()
         assertEquals(0, preview.toAdd)
         assertEquals(1, preview.present)
-        vm.onConfirmRestore()
+        vm.onConfirmImport()
         vm.onOk()
         assertNull(runBlocking { withTimeout(5_000) { vm.dialog.first { it == null } } })
         assertEquals(listOf(present), vault.listUuids())
@@ -313,21 +306,21 @@ class BackupViewModelTest {
     @Test
     fun noSaveOrOpenScreen_becomesABlockingProblem_okClearsIt_andThePanelWorksAgain() {
         val vm = viewModel()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
         assertTrue(vm.onExportClick())
         vm.onExportPickerUnavailable()
-        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, vm.blockingProblem.value)
+        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, vm.blockingProblem)
         // No job, no surface: only the dialog.
         assertNull(vm.dialog.value)
         vm.onBlockingProblemAcknowledged()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
-        assertTrue(vm.onRestoreClick())
-        vm.onRestorePickerUnavailable()
-        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, vm.blockingProblem.value)
+        assertTrue(vm.onImportClick())
+        vm.onImportPickerUnavailable()
+        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, vm.blockingProblem)
         vm.onBlockingProblemAcknowledged()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
         assertTrue(vm.onExportClick())
         assertEquals(0, vault.docs.outputOpens + vault.docs.inputOpens)
@@ -336,19 +329,19 @@ class BackupViewModelTest {
     @Test
     fun aBlockingProblem_survivesRecreation_fromSavedState() {
         val handle = SavedStateHandle()
-        val jobs = ArchiveJobs(scope, vault.exporter(), vault.restorer())
+        val jobs = ArchiveJobs(scope, vault.exporter(), vault.importer())
         val first = viewModel(handle, jobs)
         assertTrue(first.onExportClick())
         first.onExportPickerUnavailable()
 
         // A new view model on the same saved state (rotation, or a process restored from the background).
         val second = viewModel(handle, jobs)
-        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, second.blockingProblem.value)
+        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, second.blockingProblem)
         second.onBlockingProblemAcknowledged()
-        assertNull(viewModel(handle, jobs).blockingProblem.value)
+        assertNull(viewModel(handle, jobs).blockingProblem)
 
-        second.onRestorePickerUnavailable()
-        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, viewModel(handle, jobs).blockingProblem.value)
+        second.onImportPickerUnavailable()
+        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, viewModel(handle, jobs).blockingProblem)
         assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE.name, handle.get<String>(BackupViewModel.KEY_BLOCKING_PROBLEM))
     }
 }

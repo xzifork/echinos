@@ -116,7 +116,7 @@ class DatabaseBackup(
 
     private fun makeCopy(label: String, sourceInfo: DatabaseInfo?) {
         if (!backupsRoot.isDirectory) {
-            if (!backupsRoot.mkdirs() && !backupsRoot.isDirectory) throw IOException("Could not create $backupsRoot")
+            Files.createDirectories(backupsRoot.toPath())
             backupsRoot.parentFile?.let { syncDirectory(it) }
         }
         val entries = listEntries()

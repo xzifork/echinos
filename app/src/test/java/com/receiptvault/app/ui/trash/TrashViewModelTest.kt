@@ -17,10 +17,12 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
+import com.receiptvault.app.testutil.awaitTrue
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -89,7 +91,7 @@ class TrashViewModelTest {
     private fun repository(dao: ReceiptDao = database.receiptDao()) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
     )
 
@@ -117,14 +119,6 @@ class TrashViewModelTest {
 
     private fun TrashViewModel.awaitMessage(): TrashMessage = runBlocking { withTimeout(10_000) { messages.first() } }
 
-    private fun awaitTrue(message: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out waiting: $message" }
-            Thread.sleep(10)
-        }
-    }
-
     @Test
     fun rows_areMostRecentlyTrashedFirst_withTheDaysLeftFromTheClock() {
         val oldest = trashed(pages = 3)
@@ -138,9 +132,9 @@ class TrashViewModelTest {
 
         assertEquals(listOf(newest, middle, oldest), rows.map { it.id })
         assertEquals(listOf(30, 11, 1), rows.map { it.daysLeft })
-        assertEquals(listOf(1, 1, 3), rows.map { it.pageCount })
-        assertEquals("Lunch", rows[1].note)
-        assertTrue(rows.all { it.thumbnail?.isFile == true })
+        assertEquals(listOf(1, 1, 3), rows.map { it.receipt.pageCount })
+        assertEquals("Lunch", rows[1].receipt.note)
+        assertTrue(rows.all { it.receipt.thumbnail?.isFile == true })
         assertEquals(0, loadFailures.get())
     }
 
@@ -163,10 +157,12 @@ class TrashViewModelTest {
     fun restore_restored_saysReceiptRestored_theRowLeaves_andReportsTheUuid() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        assertEquals(uuid, vm.awaitRows { it.isNotEmpty() }.single().uuid)
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
+        assertEquals(uuid, shown.receipt.uuid)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         assertEquals(TrashMessage.Restored, vm.awaitMessage())
         assertEquals(listOf(uuid), reported)
@@ -179,10 +175,11 @@ class TrashViewModelTest {
     fun restore_whoseReportThrows_stillSaysReceiptRestored() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { restoredUuid ->
+        vm.onRestore(shown) { restoredUuid ->
             reported += restoredUuid
             throw IllegalStateException("forced")
         }
@@ -203,7 +200,7 @@ class TrashViewModelTest {
         runBlocking { repository().deletePermanently(listOf(TrashedRef(id, shown.deletedAtMillis))) }
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         awaitTrue("the restore finished") { vm.restoringIds.isEmpty() }
         assertNull(runBlocking { withTimeoutOrNull(300) { vm.messages.first() } })
@@ -223,12 +220,13 @@ class TrashViewModelTest {
             }
         }
         val vm = viewModel(repository(dao))
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
         assertEquals(setOf(id), vm.restoringIds)
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
         gate.countDown()
 
         assertEquals(TrashMessage.RestoreFailed, vm.awaitMessage())
@@ -346,11 +344,12 @@ class TrashViewModelTest {
     fun aReceiptAlreadyRestoredElsewhere_isReportedToo() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         runBlocking { repository().restoreFromTrash(id) }
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         assertEquals(TrashMessage.Restored, vm.awaitMessage())
         assertEquals(listOf(uuid), reported)
@@ -378,11 +377,12 @@ class TrashViewModelTest {
                     initializer { TrashViewModel(repository, files, clock, SavedStateHandle(), writeScope, onLoadFailed = {}) }
                 },
             )[TrashViewModel::class.java]
-            vm.awaitRows { it.isNotEmpty() }
+            val shown = vm.awaitRows { it.isNotEmpty() }.single()
+            assertEquals(id, shown.id)
             val reported = CopyOnWriteArrayList<Pair<String, String>>()
             val done = CountDownLatch(1)
             runBlocking(Dispatchers.Main) {
-                vm.onRestore(id) {
+                vm.onRestore(shown) {
                     reported += it to Thread.currentThread().name
                     done.countDown()
                 }

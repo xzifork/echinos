@@ -52,10 +52,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 - When the user chooses to save an export over an earlier backup file and the export fails after it started writing, the earlier backup is lost (Android's save screen asks before replacing it). Fully safe would mean writing a new file and replacing the old one only after success, which Android's file picker cannot do reliably.
 
-## Jumping to an older month (not decided)
-
-- The list can only be scrolled; with hundreds of receipts, reaching last year takes many flings, more so at a large font size.
-
 ## Desktop access (not decided)
 
 Ways to view receipts on a computer:
@@ -96,8 +92,9 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ## Let AI assistants work with the receipts (not decided)
 
 - The owner's idea: ask an assistant app (such as the Claude app) in natural language to export receipts for analysis. Revisit after V1 (⑦).
-- Two ways: (a) Android AppFunctions: the app declares functions that an on-device assistant can call. As of 2026 it is an experimental preview, so not usable under the stable-releases-only rule; Gemini is the shown caller, and no source was found on whether the Claude Android app can call AppFunctions. (b) After ⑥ extracts merchant, date and total, export a CSV or JSON summary and share it through the share sheet to any AI app.
-- Either way the data goes to an outside AI app, which may send it to its cloud, so the owner decides the scope then.
+- Three ways: (a) Android AppFunctions: the app declares functions that an on-device assistant can call. As of 2026 it is an experimental preview, so not usable under the stable-releases-only rule; Gemini is the shown caller, and no source was found on whether the Claude Android app can call AppFunctions. (b) After ⑥ extracts merchant, date and total, export a CSV or JSON summary and share it through the share sheet to any AI app.
+- (c) The owner's idea: the app offers an API and shows a random token; an AI agent, a script or another program that is given the token calls the API locally (a cloud AI through commands its agent runs on the owner's device). An API over HTTP needs the `INTERNET` permission even for calls on the same phone, which would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+- With an AI app, whichever way, the data goes to an outside AI app, which may send it to its cloud, so the owner decides the scope then.
 
 ## Automatic updates (not decided)
 
@@ -121,3 +118,7 @@ Option 3 needs network access, which would require lifting the no-network rule (
 - When the model is unsure, the page can be read again in another way; a value still in doubt, the shop name included, is shown with "?" and not left out.
 - The training photos should be spread over the kinds of receipts about as ordinary people get them in person; the present test photos hold too many hotel bills.
 - Notes on how to train it: `lab/MODEL.md`.
+
+## McDonald's in the shop names (to do with the next change to the extraction rules)
+
+- In `MerchantRule.kt`, the list `CHAINS`: McDonald's also gets the text "McDonald's"; now it is only a name. `ReceiptRules.VERSION` then rises by one.

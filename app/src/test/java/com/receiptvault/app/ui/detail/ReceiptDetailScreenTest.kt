@@ -50,6 +50,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.topCenter
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -67,9 +68,12 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.testutil.applyInsets
+import com.receiptvault.app.testutil.detailActions
+import com.receiptvault.app.testutil.editorActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
@@ -142,13 +146,15 @@ class ReceiptDetailScreenTest {
     /** Records every callback, so tests can check which were (not) called. */
     private val calls = mutableListOf<String>()
 
-    private val recordingActions = EditorActions(
+    private val recordingActions = editorActions(
         onTabClick = { calls += "tab:$it" },
         onTextChange = { calls += "text:$it" },
         onSuggestionClick = { calls += "suggestion:$it" },
         onKey = { calls += "key" },
         onSave = { calls += "save" },
         onCancel = { calls += "cancel" },
+        onDiscardConfirm = { calls += "discard" },
+        onDiscardKeepEditing = { calls += "keepEditing" },
         onCurrencyPicked = { calls += "currency:$it" },
         onCurrencyListOpen = { calls += "currencyList" },
         onCurrencyListDismiss = { calls += "currencyListDismiss" },
@@ -188,7 +194,7 @@ class ReceiptDetailScreenTest {
         expanded: Boolean = false,
         showShareUnavailable: Boolean = false,
         isSavingToGallery: Boolean = false,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
     ) {
         composeRule.setContent {
@@ -198,35 +204,37 @@ class ReceiptDetailScreenTest {
                     isWriting = isWriting,
                     showMoveToTrashDialog = showMoveToTrashDialog,
                     editor = editor,
-                    onBack = { calls += "back" },
-                    onMoveToTrashClick = { calls += "moveToTrash" },
-                    onMoveToTrashConfirm = { calls += "moveToTrashConfirm" },
-                    onMoveToTrashDismiss = { calls += "moveToTrashDismiss" },
-                    onEditClick = { calls += "edit:$it" },
-                    editorActions = recordingActions,
-                    onReadAgainClick = { calls += "readAgain" },
-                    onUpdatePlayServicesClick = { calls += "update" },
-                    onOpenDownloadPageClick = { calls += "downloadPage" },
-                    onDiscardKeepEditing = { calls += "keepEditing" },
-                    onDiscardConfirm = { calls += "discard" },
                     infoExpanded = expanded,
-                    onInfoExpandedChange = { calls += "expanded:$it" },
                     trash = trash,
                     showDeletePermanentlyDialog = showDeletePermanentlyDialog,
-                    onRestoreClick = { calls += "restore" },
-                    onDeletePermanentlyClick = { calls += "deletePermanently" },
-                    onDeletePermanentlyConfirm = { calls += "deletePermanentlyConfirm" },
-                    onDeletePermanentlyDismiss = { calls += "deletePermanentlyDismiss" },
-                    onShareClick = { calls += "share" },
-                    showShareUnavailable = showShareUnavailable,
-                    onShareUnavailableOk = { calls += "shareUnavailableOk" },
-                    onSaveToGalleryClick = { calls += "saveToGallery" },
-                    isSavingToGallery = isSavingToGallery,
-                    saveQuestion = saveQuestion,
-                    onSaveConfirm = { calls += "saveConfirm" },
-                    onSaveDismiss = { calls += "saveDismiss" },
-                    saveNoSpace = saveNoSpace,
-                    onSaveNoSpaceOk = { calls += "saveNoSpaceOk" },
+                    sharing = SharingUi(
+                        showShareUnavailable = showShareUnavailable,
+                        isSavingToGallery = isSavingToGallery,
+                        pagesToSave = pagesToSave,
+                        saveNoSpace = saveNoSpace,
+                    ),
+                    actions = detailActions(
+                        onBack = { calls += "back" },
+                        onMoveToTrashClick = { calls += "moveToTrash" },
+                        onMoveToTrashConfirm = { calls += "moveToTrashConfirm" },
+                        onMoveToTrashDismiss = { calls += "moveToTrashDismiss" },
+                        onEditClick = { calls += "edit:$it" },
+                        editor = recordingActions,
+                        onReadAgainClick = { calls += "readAgain" },
+                        onUpdatePlayServicesClick = { calls += "update" },
+                        onOpenDownloadPageClick = { calls += "downloadPage" },
+                        onInfoExpandedChange = { calls += "expanded:$it" },
+                        onRestoreClick = { calls += "restore" },
+                        onDeletePermanentlyClick = { calls += "deletePermanently" },
+                        onDeletePermanentlyConfirm = { calls += "deletePermanentlyConfirm" },
+                        onDeletePermanentlyDismiss = { calls += "deletePermanentlyDismiss" },
+                        onShareClick = { calls += "share" },
+                        onShareUnavailableOk = { calls += "shareUnavailableOk" },
+                        onSaveToGalleryClick = { calls += "saveToGallery" },
+                        onSaveConfirm = { calls += "saveConfirm" },
+                        onSaveDismiss = { calls += "saveDismiss" },
+                        onSaveNoSpaceOk = { calls += "saveNoSpaceOk" },
+                    ),
                 )
             }
         }
@@ -265,9 +273,8 @@ class ReceiptDetailScreenTest {
                 ReceiptVaultTheme {
                     ReceiptDetailScreen(
                         receipt = receipt(pages = 1, files = listOf(File("page.jpg"))),
-                        isWriting = false, showMoveToTrashDialog = false, editor = null, onBack = {},
-                        onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                        onEditClick = {}, editorActions = EditorActions(),
+                        isWriting = false,
+                        actions = detailActions(),
                     )
                 }
             }
@@ -361,9 +368,9 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt, isWriting = false, showMoveToTrashDialog = false, editor = null,
-                    onBack = {}, onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = { calls += "edit:$it" }, editorActions = EditorActions(),
+                    receipt = receipt,
+                    isWriting = false,
+                    actions = detailActions(onEditClick = { calls += "edit:$it" }),
                 )
             }
         }
@@ -427,12 +434,13 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt, isWriting = false, showMoveToTrashDialog = false, editor = null,
-                    onBack = {}, onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = {}, editorActions = EditorActions(),
-                    onReadAgainClick = { calls += "readAgain" },
-                    onUpdatePlayServicesClick = { calls += "update" },
-                    onOpenDownloadPageClick = { calls += "downloadPage" },
+                    receipt = receipt,
+                    isWriting = false,
+                    actions = detailActions(
+                        onReadAgainClick = { calls += "readAgain" },
+                        onUpdatePlayServicesClick = { calls += "update" },
+                        onOpenDownloadPageClick = { calls += "downloadPage" },
+                    ),
                 )
             }
         }
@@ -470,9 +478,10 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt(values = ShownValues(), status = status), isWriting = false, showMoveToTrashDialog = false,
-                    editor = null, onBack = {}, onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = {}, editorActions = EditorActions(), trash = TrashedReceiptInfo(movedAtMillis = 0, daysLeft = 3),
+                    receipt = receipt(values = ShownValues(), status = status),
+                    isWriting = false,
+                    trash = TrashedReceiptInfo(movedAtMillis = 0, daysLeft = 3),
+                    actions = detailActions(),
                 )
             }
         }
@@ -516,9 +525,10 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt, isWriting = false, showMoveToTrashDialog = false, editor = null,
-                    onBack = {}, onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = {}, editorActions = EditorActions(), infoExpanded = true,
+                    receipt = receipt,
+                    isWriting = false,
+                    infoExpanded = true,
+                    actions = detailActions(),
                 )
             }
         }
@@ -535,11 +545,9 @@ class ReceiptDetailScreenTest {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
                     receipt = receipt(pages = 1, note = "Lunch", source = ReceiptSource.IMPORT, capturedAtMillis = photoTakenAt, addedAtMillis = importedAt),
-                    isWriting = false, showMoveToTrashDialog = false, editor = null, onBack = {},
-                    onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = { calls += "edit" }, editorActions = EditorActions(),
+                    isWriting = false,
                     infoExpanded = expanded,
-                    onInfoExpandedChange = { expanded = it },
+                    actions = detailActions(onEditClick = { calls += "edit" }, onInfoExpandedChange = { expanded = it }),
                 )
             }
         }
@@ -577,13 +585,11 @@ class ReceiptDetailScreenTest {
                     receipt = receipt(pages = 3),
                     isWriting = false,
                     showMoveToTrashDialog = showDialog,
-                    editor = null,
-                    onBack = {},
-                    onMoveToTrashClick = { calls += "moveToTrash"; showDialog = true },
-                    onMoveToTrashConfirm = { calls += "moveToTrashConfirm"; showDialog = false },
-                    onMoveToTrashDismiss = { calls += "moveToTrashDismiss"; showDialog = false },
-                    onEditClick = {},
-                    editorActions = EditorActions(),
+                    actions = detailActions(
+                        onMoveToTrashClick = { calls += "moveToTrash"; showDialog = true },
+                        onMoveToTrashConfirm = { calls += "moveToTrashConfirm"; showDialog = false },
+                        onMoveToTrashDismiss = { calls += "moveToTrashDismiss"; showDialog = false },
+                    ),
                 )
             }
         }
@@ -761,7 +767,7 @@ class ReceiptDetailScreenTest {
 
     @Test
     fun saveQuestion_textsButtonsAndThumbnail_cancelAndSaveCallBack() {
-        setScreen(receipt(pages = 3), saveQuestion = SaveQuestion(3))
+        setScreen(receipt(pages = 3), pagesToSave = 3)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_QUESTION_DIALOG).assertIsDisplayed()
         composeRule.onNodeWithText("Save 3 pages to gallery?").assertIsDisplayed()
         // The title is the whole question: no other line.
@@ -778,7 +784,7 @@ class ReceiptDetailScreenTest {
     /** The question counts the pages that can be read, without naming the missing ones. */
     @Test
     fun saveQuestion_withMissingPages_countsTheReadablePages_only() {
-        setScreen(receipt(pages = 4, files = listOf(null, File("p2.jpg"), null, File("p4.jpg"))), saveQuestion = SaveQuestion(2))
+        setScreen(receipt(pages = 4, files = listOf(null, File("p2.jpg"), null, File("p4.jpg"))), pagesToSave = 2)
         composeRule.onNodeWithText("Save 2 pages to gallery?").assertIsDisplayed()
         composeRule.onAllNodesWithText("missing", substring = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("of 4", substring = true).assertCountEquals(0)
@@ -786,13 +792,13 @@ class ReceiptDetailScreenTest {
 
     @Test
     fun saveQuestion_forASinglePage_saysPage() {
-        setScreen(receipt(pages = 1), saveQuestion = SaveQuestion(1))
+        setScreen(receipt(pages = 1), pagesToSave = 1)
         composeRule.onNodeWithText("Save 1 page to gallery?").assertIsDisplayed()
     }
 
     @Test
     fun aTapOutsideTheSaveQuestion_cancelsIt() {
-        setScreen(receipt(pages = 2), saveQuestion = SaveQuestion(2))
+        setScreen(receipt(pages = 2), pagesToSave = 2)
         tapOutsideTheDialog()
         assertEquals(listOf("saveDismiss"), calls)
     }
@@ -833,7 +839,7 @@ class ReceiptDetailScreenTest {
             trash = TrashedReceiptInfo(1_795_800_000_000L, daysLeft = 12),
             showShareUnavailable = true,
             isSavingToGallery = true,
-            saveQuestion = SaveQuestion(3),
+            pagesToSave = 3,
             saveNoSpace = SaveNoSpace(12_000_000L),
         )
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).assertCountEquals(0)
@@ -884,9 +890,10 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt(), isWriting = false, showMoveToTrashDialog = false, editor = null,
-                    onBack = {}, onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = {}, editorActions = EditorActions(), trash = trash,
+                    receipt = receipt(),
+                    isWriting = false,
+                    trash = trash,
+                    actions = detailActions(),
                 )
             }
         }
@@ -971,24 +978,28 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt(), isWriting = false, showMoveToTrashDialog = false, editor = ui, onBack = { calls += "back" },
-                    onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {}, onEditClick = {},
-                    editorActions = EditorActions(
-                        onTabClick = { tab -> change { it.copy(tab = tab) } },
-                        onTextChange = { text -> change { it.typed(text) } },
-                        onSuggestionClick = { value -> change { it.suggestionTapped(value) } },
-                        onKey = { calls += "key" },
-                        onSave = {
-                            calls += "save"
-                            ui = saved(ui)
-                        },
-                        onCancel = { calls += "cancel" },
-                        onCurrencyPicked = { currency ->
-                            change { it.copy(currency = currency) }
-                            ui = ui.copy(showCurrencyList = false)
-                        },
-                        onCurrencyListOpen = { ui = ui.copy(showCurrencyList = true) },
-                        onCurrencyListDismiss = { ui = ui.copy(showCurrencyList = false) },
+                    receipt = receipt(),
+                    isWriting = false,
+                    editor = ui,
+                    actions = detailActions(
+                        onBack = { calls += "back" },
+                        editor = editorActions(
+                            onTabClick = { tab -> change { it.copy(tab = tab) } },
+                            onTextChange = { text -> change { it.typed(text) } },
+                            onSuggestionClick = { value -> change { it.suggestionTapped(value) } },
+                            onKey = { calls += "key" },
+                            onSave = {
+                                calls += "save"
+                                ui = saved(ui)
+                            },
+                            onCancel = { calls += "cancel" },
+                            onCurrencyPicked = { currency ->
+                                change { it.copy(currency = currency) }
+                                ui = ui.copy(showCurrencyList = false)
+                            },
+                            onCurrencyListOpen = { ui = ui.copy(showCurrencyList = true) },
+                            onCurrencyListDismiss = { ui = ui.copy(showCurrencyList = false) },
+                        ),
                     ),
                 )
             }
@@ -1000,6 +1011,20 @@ class ReceiptDetailScreenTest {
     private fun tab(tab: EditorTab) = composeRule.onNodeWithTag(ReceiptDetailTestTags.editorTab(tab))
 
     private val field get() = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT_FIELD)
+
+    @Test
+    fun aLetterTypedAndDeletedAtOnce_doesNotComeBack() {
+        val ui = setEditor(editorUi())
+        val before = ui().editor.value(ui().editor.tab).text
+        val setText = field.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        // Both before the next composition.
+        composeRule.runOnUiThread {
+            setText(AnnotatedString(before + "s"))
+            setText(AnnotatedString(before))
+        }
+        composeRule.waitForIdle()
+        assertEquals(before, ui().editor.value(ui().editor.tab).text)
+    }
 
     @Test
     fun theEditor_keepsTheReceiptInView_insteadOfTheBarAndThePanel() {
@@ -1215,10 +1240,10 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w780dp-h360dp-land")
-    fun anInvalidAmount_isInView_aboveTheKeyboardOfAPhoneOnItsSide() = assertTheErrorIsInView(
-        height = 360,
-        keyboard = 190,
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
+    fun anInvalidAmount_isInView_aboveTheKeyboardOfANarrowPhone_atFontScale200() = assertTheErrorIsInView(
+        height = 640,
+        keyboard = 300,
         start = editorUi { it.typed("171.0.2") },
     ) { it.copy(editor = it.editor.copy(isAmountInvalid = true)) }
 
@@ -1311,8 +1336,8 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land")
-    fun theReceipt_staysInViewAboveTheEditor_inLandscape() = assertTheReceiptStaysInView()
+    @Config(qualifiers = "en-rUS-w1280dp-h800dp-land")
+    fun theReceipt_staysInViewAboveTheEditor_onATabletOnItsSide() = assertTheReceiptStaysInView()
 
     @Test
     @Config(qualifiers = "en-rUS-w360dp-h640dp")
@@ -1342,9 +1367,10 @@ class ReceiptDetailScreenTest {
             ) {
                 ReceiptVaultTheme {
                     ReceiptDetailScreen(
-                        receipt = receipt(pages = 2), isWriting = false, showMoveToTrashDialog = false, editor = ui, onBack = {},
-                        onMoveToTrashClick = {}, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {}, onEditClick = {},
-                        editorActions = EditorActions(),
+                        receipt = receipt(pages = 2),
+                        isWriting = false,
+                        editor = ui,
+                        actions = detailActions(),
                     )
                 }
             }
@@ -1406,9 +1432,15 @@ class ReceiptDetailScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 ReceiptDetailScreen(
-                    receipt = receipt(), isWriting = false, showMoveToTrashDialog = false, editor = editor, onBack = { calls += "back" },
-                    onMoveToTrashClick = { calls += "moveToTrash" }, onMoveToTrashConfirm = {}, onMoveToTrashDismiss = {},
-                    onEditClick = { calls += "edit" }, editorActions = recordingActions,
+                    receipt = receipt(),
+                    isWriting = false,
+                    editor = editor,
+                    actions = detailActions(
+                        onBack = { calls += "back" },
+                        onMoveToTrashClick = { calls += "moveToTrash" },
+                        onEditClick = { calls += "edit" },
+                        editor = recordingActions,
+                    ),
                 )
             }
         }
@@ -1469,7 +1501,7 @@ class ReceiptDetailScreenTest {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         try {
             val files = ReceiptFiles(context.filesDir, context.cacheDir)
-            val repository = ReceiptRepository(database.receiptDao(), files, context.contentResolver, Clock.systemUTC())
+            val repository = ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
             val (id, uuid) = runBlocking {
                 val uuid = repository.createReceipt(
                     listOf(scannerOutputFile(context, "f2.jpg", jpegBytes())),

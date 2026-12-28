@@ -85,15 +85,16 @@ class OneTaskAtATime(private val timeoutMs: Long) {
     suspend fun awaitIdle() {
         busy.withLock {}
     }
+}
 
-    private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
-        addOnCompleteListener(Runnable::run) { task ->
-            val error = task.exception
-            when {
-                error != null -> continuation.resumeWithException(error)
-                task.isCanceled -> continuation.resumeWithException(IllegalStateException("The task was cancelled"))
-                else -> continuation.resume(task.result)
-            }
+/** Waits for this Play services task; a caller that is cancelled stops waiting, the task itself runs on. */
+internal suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { continuation ->
+    addOnCompleteListener(Runnable::run) { task ->
+        val error = task.exception
+        when {
+            error != null -> continuation.resumeWithException(error)
+            task.isCanceled -> continuation.resumeWithException(IllegalStateException("The task was cancelled"))
+            else -> continuation.resume(task.result)
         }
     }
 }

@@ -118,12 +118,7 @@ fun SafetyScreen(
 private fun SafetyLineRow(line: SafetyLine) {
     val colors = ReceiptVaultTheme.colors
     Column(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(colors.hairline),
-        )
+        Hairline()
         Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.Top) {
             Icon(
                 painter = painterResource(line.icon),

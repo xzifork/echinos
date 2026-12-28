@@ -1,6 +1,5 @@
 package com.receiptvault.app.data.archive
 
-import com.receiptvault.app.data.ImageFormat
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.StoredValues
@@ -19,13 +18,13 @@ import com.receiptvault.app.data.StoredValues
  * receipts.json                  every receipt and its pages
  * receipts/<uuid>/<n>.<ext>      page n (1-based) of a receipt, the stored file byte for byte (STORED)
  * ```
- * Entries are written in exactly this order, so restore can read the archive as a stream.
+ * Entries are written in exactly this order, so import can read the archive as a stream.
  */
 object ArchiveFormat {
     /** `format` in manifest.json: tells a backup from any other ZIP. */
     const val FORMAT_ID = "receipt-vault-archive"
 
-    /** The only version the writer writes; restore accepts 1 through this one. */
+    /** The only version the writer writes; import accepts 1 through this one. */
     const val CURRENT_VERSION = 2
 
     const val README_ENTRY = "README.txt"
@@ -39,13 +38,13 @@ object ArchiveFormat {
     /** manifest.json is read whole into memory; larger means damaged. */
     const val MANIFEST_MAX_BYTES: Long = 64L * 1024
 
-    /** receipts.json above this (about 60,000 receipts) is refused by restore, so the export refuses to write it. */
+    /** receipts.json above this (about 60,000 receipts) is refused by import, so the export refuses to write it. */
     const val RECEIPTS_JSON_MAX_BYTES: Long = 64L * 1024 * 1024
 
-    /** All entries a restore reads through without using them (README, directories, unknown) together. */
+    /** All entries an import reads through without using them (README, directories, unknown) together. */
     const val SKIPPED_MAX_BYTES: Long = 16L * 1024 * 1024
 
-    /** Free storage a restore always leaves on top of what it writes. */
+    /** Free storage an import always leaves on top of what it writes. */
     const val FREE_SPACE_HEADROOM_BYTES: Long = 100L * 1000 * 1000
 
     // manifest.json keys.
@@ -97,56 +96,17 @@ object ArchiveFormat {
 
     val PAGE_KEYS: List<String> = listOf(KEY_PAGE_ID, KEY_PAGE_FILE, KEY_PAGE_BYTES, KEY_PAGE_SHA256)
 
-    /**
-     * How every column of the current schema (`ReceiptDatabase.VERSION`) is treated by the archive.
-     * ArchiveColumnCoverageTest fails when a schema column is missing here, so a later step cannot add a column without
-     * deciding how backups treat it.
-     */
-    val COLUMN_MAPPING: Map<String, String> = mapOf(
-        "receipts.id" to "not exported (local row id); sets the order of \"receipts\"; a new id on restore",
-        "receipts.uuid" to "\"uuid\"",
-        "receipts.captured_at" to "the instant of \"captured_at\"",
-        "receipts.captured_utc_offset_min" to "the offset of \"captured_at\"",
-        "receipts.added_at" to "\"added_at\" (UTC)",
-        "receipts.source" to "\"source\"",
-        "receipts.note" to "\"note\" (restored through ReceiptRepository.normalizeNote)",
-        "receipts.updated_at" to "\"updated_at\" (UTC)",
-        "receipts.deleted_at" to "\"deleted_at\" (UTC) or null; an expired one is not restored",
-        "receipts.extracted_merchant" to "not exported (found again from the image); NULL on import",
-        "receipts.extracted_date" to "not exported (found again from the image); NULL on import",
-        "receipts.extracted_total" to "not exported (found again from the image); NULL on import",
-        "receipts.extracted_sign" to "not exported (found again from the image); NULL on import",
-        "receipts.extracted_date_unsure" to "not exported; 0 on import",
-        "receipts.extracted_total_unsure" to "not exported; 0 on import",
-        "receipts.extraction_version" to "not exported; 0 on import, so the rules run on the receipt",
-        "receipts.manual_merchant" to "\"manual_merchant\" (not in version 1: NULL)",
-        "receipts.manual_date" to "\"manual_date\" (not in version 1: NULL)",
-        "receipts.manual_total" to "\"manual_total\" (not in version 1: NULL)",
-        "receipts.manual_sign" to "\"manual_sign\" (not in version 1: NULL)",
-        "receipts.manual_currency" to "\"manual_currency\" (not in version 1: NULL)",
-        "receipts.assumed_currency" to "\"assumed_currency\" (not in version 1: NULL)",
-        "receipt_pages.id" to "not exported (local row id)",
-        "receipt_pages.receipt_id" to "implied by nesting in \"pages\"",
-        "receipt_pages.page_index" to "the position in \"pages\"; the entry is <position + 1>.<ext>",
-        "receipt_pages.file_name" to "\"id\" plus the extension of \"file\"",
-        "receipt_pages.ocr_status" to "not exported (read again from the image); an imported page starts 'pending'",
-        "receipt_pages.ocr_text" to "not exported (read again from the image); NULL on import",
-        "receipt_pages.ocr_attempts" to "not exported; 0 on import",
-        "receipt_pages.ocr_version" to "not exported (which reading made the text); 0 on import",
-        "receipt_pages.ocr_confidences" to "not exported (belongs to the text); NULL on import",
-    )
-
     /** `receipts/<uuid>/<position + 1>.<extension>`: the entry of a receipt's page at 0-based [position]. */
     fun pageEntryName(receiptUuid: String, position: Int, extension: String): String =
         "$IMAGES_PREFIX$receiptUuid/${position + 1}.$extension"
-
-    /** The image format a page file with [extension] must have (a `.jpg` must be JPEG), or null if unknown. */
-    fun formatOfExtension(extension: String): ImageFormat? = ImageFormat.entries.firstOrNull { it.extension == extension }
 
     /** True for 64 lowercase hex digits. */
     fun isSha256Hex(value: String): Boolean =
         value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
 }
+
+/** The archive's two JSON files. */
+class ArchiveIndex(val manifest: ArchiveManifest, val receipts: List<ArchiveReceipt>)
 
 /** manifest.json. */
 data class ArchiveManifest(

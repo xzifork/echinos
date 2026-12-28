@@ -4,26 +4,21 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeScreenScreenshotTest
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.home.receiptListItems
-import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
@@ -66,29 +61,20 @@ class BackupSurfaceScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun overList(overlay: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap().asImage()
+        val receiptImage = fakeReceiptBitmap()
         // An indeterminate segment moves: the clock is paused and advanced, so every image is the same.
         composeRule.mainClock.autoAdvance = false
         composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme {
-                    Box {
-                        HomeScreen(
-                            items = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                            isSaving = false,
-                            showScanHint = false,
-                            onScanClick = {},
-                            onImportClick = {},
-                            onScanHintConfirm = {},
-                            onScanHintDismiss = {},
-                        )
-                        overlay()
-                    }
+            ThemeWithFakeImages(receiptImage) {
+                Box {
+                    HomeScreen(
+                        state = HomeUiState(
+                            listItems = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                        ),
+                        actions = homeActions(),
+                    )
+                    overlay()
                 }
             }
         }
@@ -102,10 +88,9 @@ class BackupSurfaceScreenshotTest {
     }
 
     /** The blocking-problem dialogs are their own windows: every window is captured. */
-    @OptIn(ExperimentalRoborazziApi::class)
     private fun captureDialog(name: String, problem: BackupBlockingProblem) {
         overList { BackupBlockingDialog(problem, onOk = {}) }
-        captureNotBlank(name) { captureScreenRoboImage(it) }
+        captureScreen(name)
     }
 
     @Test fun backup_export_reading_light() = capture("backup_export_reading_light", BackupSamples.exportReading)
@@ -154,48 +139,48 @@ class BackupSurfaceScreenshotTest {
     fun backup_open_picker_unavailable_dark() =
         captureDialog("backup_open_picker_unavailable_dark", BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE)
 
-    @Test fun backup_restore_starting_light() = capture("backup_restore_starting_light", BackupSamples.restoreStarting)
+    @Test fun backup_import_starting_light() = capture("backup_import_starting_light", BackupSamples.importStarting)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_starting_dark() = capture("backup_restore_starting_dark", BackupSamples.restoreStarting)
+    fun backup_import_starting_dark() = capture("backup_import_starting_dark", BackupSamples.importStarting)
 
-    @Test fun backup_restore_checking_light() = capture("backup_restore_checking_light", BackupSamples.restoreChecking)
-
-    @Test @Config(qualifiers = "+night")
-    fun backup_restore_checking_dark() = capture("backup_restore_checking_dark", BackupSamples.restoreChecking)
-
-    @Test fun backup_restore_progress_light() = capture("backup_restore_progress_light", BackupSamples.restoreProgress)
+    @Test fun backup_import_checking_light() = capture("backup_import_checking_light", BackupSamples.importChecking)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_progress_dark() = capture("backup_restore_progress_dark", BackupSamples.restoreProgress)
+    fun backup_import_checking_dark() = capture("backup_import_checking_dark", BackupSamples.importChecking)
 
-    @Test fun backup_restore_done_light() = capture("backup_restore_done_light", BackupSamples.restoreDone)
-
-    @Test @Config(qualifiers = "+night")
-    fun backup_restore_done_dark() = capture("backup_restore_done_dark", BackupSamples.restoreDone)
-
-    @Test fun backup_restore_done_nothing_light() =
-        capture("backup_restore_done_nothing_light", BackupSamples.restoreDoneNothing)
+    @Test fun backup_import_progress_light() = capture("backup_import_progress_light", BackupSamples.importProgress)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_done_nothing_dark() = capture("backup_restore_done_nothing_dark", BackupSamples.restoreDoneNothing)
+    fun backup_import_progress_dark() = capture("backup_import_progress_dark", BackupSamples.importProgress)
 
-    @Test fun backup_restore_error_newer_light() = capture("backup_restore_error_newer_light", BackupSamples.errorNewer)
-
-    @Test @Config(qualifiers = "+night")
-    fun backup_restore_error_newer_dark() = capture("backup_restore_error_newer_dark", BackupSamples.errorNewer)
-
-    @Test fun backup_restore_error_no_space_light() = capture("backup_restore_error_no_space_light", BackupSamples.errorNoSpace)
+    @Test fun backup_import_done_light() = capture("backup_import_done_light", BackupSamples.importDone)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_error_no_space_dark() = capture("backup_restore_error_no_space_dark", BackupSamples.errorNoSpace)
+    fun backup_import_done_dark() = capture("backup_import_done_dark", BackupSamples.importDone)
 
-    @Test fun backup_restore_error_recognition_stuck_light() =
-        capture("backup_restore_error_recognition_stuck_light", BackupSamples.errorRecognitionStuck)
+    @Test fun backup_import_done_nothing_light() =
+        capture("backup_import_done_nothing_light", BackupSamples.importDoneNothing)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_error_recognition_stuck_dark() =
-        capture("backup_restore_error_recognition_stuck_dark", BackupSamples.errorRecognitionStuck)
+    fun backup_import_done_nothing_dark() = capture("backup_import_done_nothing_dark", BackupSamples.importDoneNothing)
+
+    @Test fun backup_import_error_newer_light() = capture("backup_import_error_newer_light", BackupSamples.errorNewer)
+
+    @Test @Config(qualifiers = "+night")
+    fun backup_import_error_newer_dark() = capture("backup_import_error_newer_dark", BackupSamples.errorNewer)
+
+    @Test fun backup_import_error_no_space_light() = capture("backup_import_error_no_space_light", BackupSamples.errorNoSpace)
+
+    @Test @Config(qualifiers = "+night")
+    fun backup_import_error_no_space_dark() = capture("backup_import_error_no_space_dark", BackupSamples.errorNoSpace)
+
+    @Test fun backup_import_error_recognition_stuck_light() =
+        capture("backup_import_error_recognition_stuck_light", BackupSamples.errorRecognitionStuck)
+
+    @Test @Config(qualifiers = "+night")
+    fun backup_import_error_recognition_stuck_dark() =
+        capture("backup_import_error_recognition_stuck_dark", BackupSamples.errorRecognitionStuck)
 
     @Test fun backup_export_cancelled_light() = capture("backup_export_cancelled_light", BackupSamples.exportCancelled)
 
@@ -203,29 +188,28 @@ class BackupSurfaceScreenshotTest {
     fun backup_export_cancelled_dark() = capture("backup_export_cancelled_dark", BackupSamples.exportCancelled)
 
     /** "Reading the file…" is a dialog: every window is captured. */
-    @OptIn(ExperimentalRoborazziApi::class)
     private fun captureReading(name: String) {
-        overList { BackupSurface(state = BackupSamples.restoreReading, onCancel = {}, onDone = {}) }
-        captureNotBlank(name) { captureScreenRoboImage(it) }
+        overList { BackupSurface(state = BackupSamples.importReading, onCancel = {}, onDone = {}) }
+        captureScreen(name)
     }
 
-    @Test fun backup_restore_reading_light() = captureReading("backup_restore_reading_light")
+    @Test fun backup_import_reading_light() = captureReading("backup_import_reading_light")
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_reading_dark() = captureReading("backup_restore_reading_dark")
+    fun backup_import_reading_dark() = captureReading("backup_import_reading_dark")
 
-    @Test fun backup_restore_preview_light() = capture("backup_restore_preview_light", BackupSamples.restorePreview)
-
-    @Test @Config(qualifiers = "+night")
-    fun backup_restore_preview_dark() = capture("backup_restore_preview_dark", BackupSamples.restorePreview)
-
-    @Test fun backup_restore_preview_nothing_light() = capture("backup_restore_preview_nothing_light", BackupSamples.restorePreviewNothing)
+    @Test fun backup_import_preview_light() = capture("backup_import_preview_light", BackupSamples.importPreview)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_preview_nothing_dark() = capture("backup_restore_preview_nothing_dark", BackupSamples.restorePreviewNothing)
+    fun backup_import_preview_dark() = capture("backup_import_preview_dark", BackupSamples.importPreview)
 
-    @Test fun backup_restore_cancelled_light() = capture("backup_restore_cancelled_light", BackupSamples.restoreCancelled)
+    @Test fun backup_import_preview_nothing_light() = capture("backup_import_preview_nothing_light", BackupSamples.importPreviewNothing)
 
     @Test @Config(qualifiers = "+night")
-    fun backup_restore_cancelled_dark() = capture("backup_restore_cancelled_dark", BackupSamples.restoreCancelled)
+    fun backup_import_preview_nothing_dark() = capture("backup_import_preview_nothing_dark", BackupSamples.importPreviewNothing)
+
+    @Test fun backup_import_cancelled_light() = capture("backup_import_cancelled_light", BackupSamples.importCancelled)
+
+    @Test @Config(qualifiers = "+night")
+    fun backup_import_cancelled_dark() = capture("backup_import_cancelled_dark", BackupSamples.importCancelled)
 }

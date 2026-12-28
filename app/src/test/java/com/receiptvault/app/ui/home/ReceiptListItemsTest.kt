@@ -1,6 +1,7 @@
 package com.receiptvault.app.ui.home
 
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
 import java.time.Instant
 import java.time.LocalDate
@@ -41,6 +42,7 @@ class ReceiptListItemsTest {
                     DayStub.SameDay -> "="
                     is DayStub.NoDate -> if (stub.isRead) "-" else "..."
                 } + item.addedOn?.let { "+${it.dayOfMonth}" }.orEmpty()
+                else -> error("Only in a search: $item")
             }
         }
 

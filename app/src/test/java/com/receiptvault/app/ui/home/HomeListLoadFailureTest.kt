@@ -12,11 +12,13 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.walHasContent
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -46,7 +48,7 @@ import org.junit.runner.RunWith
 
 /**
  * The home list query failing after the database opened (an error that is not corruption) sets the database status to
- * FAILED in AppContainer, the same single source of truth every write path checks. From then on a scan result is not
+ * Failed in AppContainer, the same single source of truth every write path checks. From then on a scan result is not
  * saved and the database file stays byte-for-byte unchanged.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -78,11 +80,11 @@ class HomeListLoadFailureTest {
         val existingUuid = writeDatabaseWithOneReceipt()
         val originalBytes = databaseFile.readBytes()
 
-        // Real start-up: the container opens the file and the status becomes READY.
+        // Real start-up: the container opens the file and the status becomes Ready.
         container = AppContainer(context, databaseName)
         container.openDatabase()
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it != DatabaseStatus.OPENING } } }
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it != DatabaseStatus.Opening } } }
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
 
         // The home screen, wired exactly as HomeViewModel.factory and AppContainer wire it, except that the list
         // query fails (writes would still work).
@@ -90,7 +92,7 @@ class HomeListLoadFailureTest {
         val repository = ReceiptRepository(
             dao = FailingListDao(container.database.receiptDao()),
             files = files,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(files, context.contentResolver),
             clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
             isDatabaseFailed = container::isDatabaseFailed,
         )
@@ -107,7 +109,7 @@ class HomeListLoadFailureTest {
         assertNull(state.receipts)
 
         // The failure reached the single source of truth, so every write path is blocked.
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertTrue(container.isDatabaseFailed())
         assertTrue(container.receiptRepository.isDatabaseFailed())
 
@@ -123,7 +125,7 @@ class HomeListLoadFailureTest {
         // The container's own repository refuses a save as well.
         try {
             runBlocking { container.receiptRepository.createReceipt(listOf(scan), ReceiptSource.SCAN) }
-            fail("The save must be refused while the database is FAILED")
+            fail("The save must be refused while the database is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }
@@ -138,7 +140,7 @@ class HomeListLoadFailureTest {
         }
         container.database.close()
         assertArrayEquals("The database file must not change", originalBytes, databaseFile.readBytes())
-        assertFalse("No write-ahead log may be left behind", walHasContent())
+        assertFalse("No write-ahead log may be left behind", walHasContent(databaseFile))
     }
 
     /** A real, closed database file holding one receipt, fully checkpointed (no write-ahead log content). */
@@ -148,16 +150,14 @@ class HomeListLoadFailureTest {
             ReceiptRepository(
                 dao = db.receiptDao(),
                 files = ReceiptFiles(context.filesDir, context.cacheDir),
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(ReceiptFiles(context.filesDir, context.cacheDir), context.contentResolver),
                 clock = Clock.fixed(Instant.parse("2026-11-20T09:00:00Z"), ZoneOffset.UTC),
             ).createReceipt(listOf(scannerOutputFile(context, "existing.jpg", jpegBytes())), ReceiptSource.SCAN)
         }
         db.close()
-        check(!walHasContent()) { "The test database must be fully checkpointed" }
+        check(!walHasContent(databaseFile)) { "The test database must be fully checkpointed" }
         return uuid
     }
-
-    private fun walHasContent(): Boolean = File(databaseFile.path + "-wal").let { it.exists() && it.length() > 0 }
 
     /** Delegates to the real DAO, except that the list query fails with an error that is not corruption. */
     private class FailingListDao(real: ReceiptDao) : DelegatingReceiptDao(real) {

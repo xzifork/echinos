@@ -14,7 +14,7 @@ import java.util.zip.ZipOutputStream
  * - Images are STORED (method 0) with their size and CRC-32 known up front, so the local header holds the real values
  *   and no data descriptor follows (which `ZipInputStream` needs for STORED entries). `ZipOutputStream` itself checks
  *   at the end of each entry that the bytes written match that size and CRC.
- * - Every entry's time is [entryTimeMillis] (the export's start; restore ignores it). No directory entries.
+ * - Every entry's time is [entryTimeMillis] (the export's start; import ignores it). No directory entries.
  *
  * [output] is not buffered here; the caller passes a buffered stream. Closing this writer closes [output].
  */

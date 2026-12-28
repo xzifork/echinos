@@ -6,6 +6,7 @@ import android.util.JsonWriter
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptValues
+import com.receiptvault.app.data.Utf16
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -23,8 +24,8 @@ import java.nio.charset.CodingErrorAction
  * Reading is strict: every key is required, every value has exactly its type (`peek()` before every value, so a quoted
  * number is never accepted as a number), unknown and duplicate keys are refused, only whitespace may follow the
  * value, and UTF-8 is decoded with malformed input reported, never replaced. `skipValue()` is never used on archive
- * input. Any violation throws [ArchiveRefusedException] with [RestoreRefusal.DAMAGED] (or, for the manifest's
- * identity and version, [RestoreRefusal.NOT_BACKUP] and [RestoreRefusal.NEWER]).
+ * input. Any violation throws [ArchiveRefusedException] with [ImportRefusal.DAMAGED] (or, for the manifest's
+ * identity and version, [ImportRefusal.NOT_BACKUP] and [ImportRefusal.NEWER]).
  *
  * I/O errors of the underlying stream are not caught here; [ArchiveReader] classifies them.
  */
@@ -40,9 +41,7 @@ object ArchiveJson {
     // ---- Writing ----
 
     /** Writes [manifest] to [out] (UTF-8, two-space indent) and flushes; [out] is not closed. */
-    fun writeManifest(out: OutputStream, manifest: ArchiveManifest) {
-        val json = jsonWriter(out)
-        json.beginObject()
+    fun writeManifest(out: OutputStream, manifest: ArchiveManifest) = writeDocument(out) { json ->
         json.name(ArchiveFormat.KEY_FORMAT).value(ArchiveFormat.FORMAT_ID)
         json.name(ArchiveFormat.KEY_FORMAT_VERSION).value(manifest.formatVersion.toLong())
         json.name(ArchiveFormat.KEY_EXPORTED_AT)
@@ -53,23 +52,26 @@ object ArchiveJson {
         json.name(ArchiveFormat.KEY_TRASHED_RECEIPT_COUNT).value(manifest.trashedReceiptCount.toLong())
         json.name(ArchiveFormat.KEY_PAGE_COUNT).value(manifest.pageCount.toLong())
         json.name(ArchiveFormat.KEY_IMAGE_BYTES).value(manifest.imageBytes)
-        json.endObject()
-        json.flush()
-        out.write('\n'.code)
-        out.flush()
     }
 
     /**
      * Streams [receipts] to [out] (UTF-8, two-space indent) and flushes; [out] is not closed. Every receipt must be
      * writable ([isWritable]); the exporter leaves out any that is not.
      */
-    fun writeReceipts(out: OutputStream, receipts: Iterable<ArchiveReceipt>) {
-        val json = jsonWriter(out)
-        json.beginObject()
+    fun writeReceipts(out: OutputStream, receipts: Iterable<ArchiveReceipt>) = writeDocument(out) { json ->
         json.name(ArchiveFormat.KEY_RECEIPTS)
         json.beginArray()
         for (receipt in receipts) writeReceipt(json, receipt)
         json.endArray()
+    }
+
+    private fun writeDocument(out: OutputStream, writeFields: (JsonWriter) -> Unit) {
+        val encoder = Charsets.UTF_8.newEncoder()
+            .onMalformedInput(CodingErrorAction.REPORT)
+            .onUnmappableCharacter(CodingErrorAction.REPORT)
+        val json = JsonWriter(OutputStreamWriter(out, encoder)).apply { setIndent(INDENT) }
+        json.beginObject()
+        writeFields(json)
         json.endObject()
         json.flush()
         out.write('\n'.code)
@@ -84,14 +86,16 @@ object ArchiveJson {
             .value(TimeCodec.format(receipt.capturedAtMillis, receipt.capturedOffsetMinutes))
         json.name(ArchiveFormat.KEY_ADDED_AT).value(TimeCodec.formatUtc(receipt.addedAtMillis))
         json.name(ArchiveFormat.KEY_UPDATED_AT).value(TimeCodec.formatUtc(receipt.updatedAtMillis))
-        json.name(ArchiveFormat.KEY_DELETED_AT)
-        if (receipt.deletedAtMillis == null) json.nullValue() else json.value(TimeCodec.formatUtc(receipt.deletedAtMillis))
-        json.name(ArchiveFormat.KEY_NOTE)
-        if (receipt.note == null) json.nullValue() else json.value(receipt.note)
-        for ((key, value) in receipt.values.byKey()) {
-            json.name(key)
-            if (value == null) json.nullValue() else json.value(value)
-        }
+        // JsonWriter writes a null string as null.
+        json.name(ArchiveFormat.KEY_DELETED_AT).value(receipt.deletedAtMillis?.let(TimeCodec::formatUtc))
+        json.name(ArchiveFormat.KEY_NOTE).value(receipt.note)
+        val values = receipt.values
+        json.name(ArchiveFormat.KEY_MANUAL_MERCHANT).value(values.manualMerchant)
+        json.name(ArchiveFormat.KEY_MANUAL_DATE).value(values.manualDate)
+        json.name(ArchiveFormat.KEY_MANUAL_TOTAL).value(values.manualTotal)
+        json.name(ArchiveFormat.KEY_MANUAL_SIGN).value(values.manualSign)
+        json.name(ArchiveFormat.KEY_MANUAL_CURRENCY).value(values.manualCurrency)
+        json.name(ArchiveFormat.KEY_ASSUMED_CURRENCY).value(values.assumedCurrency)
         json.name(ArchiveFormat.KEY_PAGES)
         json.beginArray()
         receipt.pages.forEachIndexed { position, page ->
@@ -106,13 +110,8 @@ object ArchiveJson {
         json.endObject()
     }
 
-    /** The values of a receipt in the order of [ArchiveFormat.VALUE_KEYS]. */
-    private fun ReceiptValues.byKey(): List<Pair<String, String?>> = ArchiveFormat.VALUE_KEYS.zip(
-        listOf(manualMerchant, manualDate, manualTotal, manualSign, manualCurrency, assumedCurrency),
-    )
-
     /**
-     * Whether [receipt] can be written so that restore accepts it: a canonical uuid, a known source, times the format
+     * Whether [receipt] can be written so that import accepts it: a canonical uuid, a known source, times the format
      * can hold, a note that is valid UTF-16 (no lone surrogate, which UTF-8 cannot encode), and pages with canonical,
      * unique ids, known extensions, a size above zero and a SHA-256. Its values are not checked, because an invalid one
      * must never leave out the whole receipt: the exporter takes them from [exportedValues].
@@ -124,83 +123,34 @@ object ArchiveJson {
             TimeCodec.canFormat(receipt.addedAtMillis, 0) &&
             TimeCodec.canFormat(receipt.updatedAtMillis, 0) &&
             (receipt.deletedAtMillis == null || TimeCodec.canFormat(receipt.deletedAtMillis, 0)) &&
-            (receipt.note == null || isWellFormedUtf16(receipt.note)) &&
+            (receipt.note == null || Utf16.isWellFormed(receipt.note)) &&
             receipt.pages.map { it.id }.toSet().size == receipt.pages.size &&
             receipt.pages.all { ReceiptFiles.isCanonicalUuid(it.id) && it.bytes > 0 && ArchiveFormat.isSha256Hex(it.sha256) }
-
-    /** [text] with every unpaired surrogate replaced by U+FFFD (the replacement character); unchanged otherwise. */
-    fun replaceLoneSurrogates(text: String): String {
-        if (isWellFormedUtf16(text)) return text
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
-                out.append(c).append(text[i + 1])
-                i += 2
-                continue
-            }
-            out.append(if (Character.isSurrogate(c)) '\uFFFD' else c)
-            i++
-        }
-        return out.toString()
-    }
-
-    /** True when [text] has no unpaired surrogate. */
-    fun isWellFormedUtf16(text: String): Boolean {
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (Character.isHighSurrogate(c)) {
-                if (i + 1 >= text.length || !Character.isLowSurrogate(text[i + 1])) return false
-                i += 2
-                continue
-            }
-            if (Character.isLowSurrogate(c)) return false
-            i++
-        }
-        return true
-    }
-
-    private fun jsonWriter(out: OutputStream): JsonWriter {
-        val encoder = Charsets.UTF_8.newEncoder()
-            .onMalformedInput(CodingErrorAction.REPORT)
-            .onUnmappableCharacter(CodingErrorAction.REPORT)
-        return JsonWriter(OutputStreamWriter(out, encoder)).apply { setIndent(INDENT) }
-    }
 
     // ---- Reading: manifest.json ----
 
     /**
      * Parses [bytes] (the whole manifest, at most [ArchiveFormat.MANIFEST_MAX_BYTES]). First into name/value pairs,
      * then checks `format` and `format_version`, and only then the other fields, so a newer manifest with new fields is
-     * reported as [RestoreRefusal.NEWER], never as damaged.
+     * reported as [ImportRefusal.NEWER], never as damaged.
      */
     fun readManifest(bytes: ByteArray): ArchiveManifest {
-        val pairs = try {
+        val pairs = parsing("manifest.json") {
             val json = jsonReader(ByteArrayInputStream(bytes))
             val value = readAny(json, 0)
             requireEnd(json)
             value as? JsonValue.Obj ?: throw damaged("manifest.json is not an object")
-        } catch (e: ArchiveRefusedException) {
-            throw e
-        } catch (e: IOException) {
-            throw damaged("manifest.json is not valid JSON", e)
-        } catch (e: IllegalStateException) {
-            throw damaged("manifest.json is not valid JSON", e)
-        } catch (e: NumberFormatException) {
-            throw damaged("manifest.json is not valid JSON", e)
         }
         val format = pairs.single(ArchiveFormat.KEY_FORMAT)
         if (format !is JsonValue.Str || format.value != ArchiveFormat.FORMAT_ID) {
-            throw ArchiveRefusedException(RestoreRefusal.NOT_BACKUP, "manifest.json has no Receipt Vault format id")
+            throw ArchiveRefusedException(ImportRefusal.NOT_BACKUP, "manifest.json has no Receipt Vault format id")
         }
         val versionValue = pairs.single(ArchiveFormat.KEY_FORMAT_VERSION)
             ?: throw damaged("format_version is missing")
         val version = (versionValue as? JsonValue.Num)?.literal?.let(::integerOrNull)
             ?: throw damaged("format_version is not an integer")
         if (version > ArchiveFormat.CURRENT_VERSION) {
-            throw ArchiveRefusedException(RestoreRefusal.NEWER, "format_version $version is newer than ${ArchiveFormat.CURRENT_VERSION}")
+            throw ArchiveRefusedException(ImportRefusal.NEWER, "format_version $version is newer than ${ArchiveFormat.CURRENT_VERSION}")
         }
         if (version < 1) throw damaged("format_version $version is invalid")
         if (pairs.duplicates.isNotEmpty()) throw damaged("Duplicate keys in manifest.json: ${pairs.duplicates}")
@@ -288,7 +238,7 @@ object ArchiveJson {
      * `bytes` > 0 and `sha256` as 64 lowercase hex digits; and every value in its stored form. [version] is the
      * manifest's `format_version`: a receipt has exactly the keys of that version.
      */
-    fun readReceipts(input: InputStream, version: Int): List<ArchiveReceipt> = try {
+    fun readReceipts(input: InputStream, version: Int): List<ArchiveReceipt> = parsing("receipts.json") {
         val json = jsonReader(input)
         json.expect(JsonToken.BEGIN_OBJECT)
         json.beginObject()
@@ -302,18 +252,6 @@ object ArchiveJson {
         json.endObject()
         requireEnd(json)
         receipts ?: throw damaged("receipts.json has no receipts")
-    } catch (e: ArchiveRefusedException) {
-        throw e
-    } catch (e: CharacterCodingException) {
-        throw damaged("receipts.json is not valid UTF-8", e)
-    } catch (e: IOException) {
-        // Malformed JSON, an early end, or a ZIP error inside the entry. The source's own read errors never get here:
-        // ArchiveReader carries them as unchecked exceptions.
-        throw damaged("receipts.json is not valid JSON", e)
-    } catch (e: IllegalStateException) {
-        throw damaged("receipts.json is not valid JSON", e)
-    } catch (e: NumberFormatException) {
-        throw damaged("receipts.json is not valid JSON", e)
     }
 
     private fun readReceiptArray(json: JsonReader, keys: List<String>): List<ArchiveReceipt> {
@@ -331,9 +269,6 @@ object ArchiveJson {
     }
 
     private fun readReceipt(json: JsonReader, keys: List<String>): ArchiveReceipt {
-        json.expect(JsonToken.BEGIN_OBJECT)
-        json.beginObject()
-        val seen = HashSet<String>()
         var uuid: String? = null
         var source: String? = null
         var capturedAt: TimeCodec.ParsedTime? = null
@@ -343,10 +278,7 @@ object ArchiveJson {
         var note: String? = null
         val values = HashMap<String, String?>()
         var rawPages: List<RawPage>? = null
-        while (json.hasNext()) {
-            val name = json.nextName()
-            if (!seen.add(name)) throw damaged("Duplicate key in a receipt: $name")
-            if (name !in keys) throw damaged("Unknown key in a receipt: $name")
+        json.readFields("a receipt", keys) { name ->
             when (name) {
                 ArchiveFormat.KEY_UUID -> uuid = json.string()
                 ArchiveFormat.KEY_SOURCE -> source = json.string()
@@ -359,9 +291,6 @@ object ArchiveJson {
                 else -> values[name] = json.nullOr { json.string() }
             }
         }
-        json.endObject()
-        val missing = keys - seen
-        if (missing.isNotEmpty()) throw damaged("Missing keys in a receipt: $missing")
         val receiptUuid = uuid!!
         if (!ReceiptFiles.isCanonicalUuid(receiptUuid)) throw damaged("Not a canonical receipt uuid: '$receiptUuid'")
         if (source !in ReceiptSource.ALL) throw damaged("Unknown source '$source' of receipt $receiptUuid")
@@ -413,27 +342,18 @@ object ArchiveJson {
         json.beginArray()
         val pages = mutableListOf<RawPage>()
         while (json.hasNext()) {
-            json.expect(JsonToken.BEGIN_OBJECT)
-            json.beginObject()
-            val seen = HashSet<String>()
             var id: String? = null
             var file: String? = null
             var bytes: Long? = null
             var sha256: String? = null
-            while (json.hasNext()) {
-                val name = json.nextName()
-                if (!seen.add(name)) throw damaged("Duplicate key in a page: $name")
+            json.readFields("a page", ArchiveFormat.PAGE_KEYS) { name ->
                 when (name) {
                     ArchiveFormat.KEY_PAGE_ID -> id = json.string()
                     ArchiveFormat.KEY_PAGE_FILE -> file = json.string()
                     ArchiveFormat.KEY_PAGE_BYTES -> bytes = json.integer()
                     ArchiveFormat.KEY_PAGE_SHA256 -> sha256 = json.string()
-                    else -> throw damaged("Unknown key in a page: $name")
                 }
             }
-            json.endObject()
-            val missing = ArchiveFormat.PAGE_KEYS - seen
-            if (missing.isNotEmpty()) throw damaged("Missing keys in a page: $missing")
             pages += RawPage(id!!, file!!, bytes!!, sha256!!)
         }
         json.endArray()
@@ -441,6 +361,40 @@ object ArchiveJson {
     }
 
     // ---- Shared reading helpers ----
+
+    /**
+     * Runs [read] on the entry [name]: malformed JSON or UTF-8, an early end, or a ZIP error inside the entry means the
+     * file is damaged. The source's own read errors never get here: [ArchiveReader] carries them as unchecked exceptions.
+     */
+    private inline fun <T> parsing(name: String, read: () -> T): T = try {
+        read()
+    } catch (e: ArchiveRefusedException) {
+        throw e
+    } catch (e: CharacterCodingException) {
+        throw damaged("$name is not valid UTF-8", e)
+    } catch (e: IOException) {
+        throw damaged("$name is not valid JSON", e)
+    } catch (e: IllegalStateException) {
+        throw damaged("$name is not valid JSON", e)
+    } catch (e: NumberFormatException) {
+        throw damaged("$name is not valid JSON", e)
+    }
+
+    /** Reads the next object, [what] in a report: exactly [keys], each once, in any order; [read] takes each value. */
+    private inline fun JsonReader.readFields(what: String, keys: List<String>, read: (name: String) -> Unit) {
+        expect(JsonToken.BEGIN_OBJECT)
+        beginObject()
+        val seen = HashSet<String>()
+        while (hasNext()) {
+            val name = nextName()
+            if (!seen.add(name)) throw damaged("Duplicate key in $what: $name")
+            if (name !in keys) throw damaged("Unknown key in $what: $name")
+            read(name)
+        }
+        endObject()
+        val missing = keys - seen
+        if (missing.isNotEmpty()) throw damaged("Missing keys in $what: $missing")
+    }
 
     /**
      * A strict reader over [input]: UTF-8 with malformed input reported, and no byte order mark (which
@@ -504,5 +458,5 @@ object ArchiveJson {
         if (INTEGER.matches(literal)) literal.toLongOrNull() else null
 
     private fun damaged(message: String, cause: Throwable? = null) =
-        ArchiveRefusedException(RestoreRefusal.DAMAGED, message, cause)
+        ArchiveRefusedException(ImportRefusal.DAMAGED, message, cause)
 }

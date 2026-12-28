@@ -4,12 +4,13 @@ import android.net.Uri
 import android.util.Log
 import com.receiptvault.app.data.DatabaseFailedException
 import com.receiptvault.app.data.FileTrees
-import com.receiptvault.app.data.ImageFormats
 import com.receiptvault.app.data.PageRecognition
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptRepository.RestoreCommitResult
+import com.receiptvault.app.data.ReceiptRepository.ImportCommitResult
+import com.receiptvault.app.data.ReceiptRepository.ImportedPage
+import com.receiptvault.app.data.StoredValues
 import com.receiptvault.app.data.TrashRetention
 import java.io.FileOutputStream
 import java.io.FilterInputStream
@@ -19,7 +20,6 @@ import java.time.Clock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
 /**
@@ -27,17 +27,11 @@ import kotlinx.coroutines.withContext
  * the import will add (also those that go into the trash), [present] those already on this phone; receipts of the file
  * whose 30 days in the trash are over are in neither.
  */
-data class RestorePreview(
+data class ImportPreview(
     val exportedAt: TimeCodec.ParsedTime,
     val toAdd: Int,
     val present: Int,
 )
-
-/** What an import does right now. */
-enum class RestorePhase { CHECKING, ADDING }
-
-/** Phase A: image bytes read of the file's total; phase B: receipts done of those in the file. */
-data class RestoreProgress(val phase: RestorePhase, val done: Long, val total: Long)
 
 /**
  * What an import did: the receipts it added, those of the file it found already on this phone (left exactly as they
@@ -45,7 +39,7 @@ data class RestoreProgress(val phase: RestorePhase, val done: Long, val total: L
  * counted. A Cancel stops after the current receipt, so the counts are those of the receipts handled until then;
  * importing the same file again adds the rest.
  */
-data class RestoreSummary(
+data class ImportSummary(
     val added: Int = 0,
     /** Of [added], those that went into the trash (they were in the file's trash). */
     val addedToTrash: Int = 0,
@@ -63,18 +57,18 @@ data class RestoreSummary(
  * or files is written or deleted). Import never deletes a receipt.
  *
  * Before anything else an import waits until text recognition reads no page ([awaitRecognitionIdle]); when that takes
- * too long the file is refused with [RestoreRefusal.RECOGNITION_STUCK] and nothing is written.
+ * too long the file is refused with [ImportRefusal.RECOGNITION_STUCK] and nothing is written.
  *
  * Phase A reads README, manifest and receipts.json (every index check), asks the database which receipts are on the
  * phone, and checks the free space for the additions; a file that fails any of these throws [ArchiveRefusedException]
  * before anything is written. It then reads every image, checks it, and stages the receipts it will add in
  * filesDir/staging/ (synced); nothing else is written. Phase B commits them receipt by receipt under the storage lock
- * ([ReceiptRepository.commitRestoredReceipt]). Before the import, [check] runs the same index and space checks for the
+ * ([ReceiptRepository.commitImportedReceipt]). Before the import, [check] runs the same index and space checks for the
  * preview and writes nothing.
  *
  * No path ever comes from the archive; staged files are named by validated uuids and page ids only.
  */
-class ArchiveRestorer(
+class ArchiveImporter(
     private val repository: ReceiptRepository,
     private val files: ReceiptFiles,
     private val documents: ArchiveDocuments,
@@ -104,9 +98,6 @@ class ArchiveRestorer(
         /** An addition whose pages did not all pass: not added. */
         var damaged = false
 
-        /** Pages seen in the archive (first occurrence). */
-        val seenPages = HashSet<Int>()
-
         var stagingCreated = false
     }
 
@@ -117,13 +108,11 @@ class ArchiveRestorer(
      * are on the phone and checks the free space for the additions, exactly as phase A starts; throws
      * [ArchiveRefusedException] for a file the import would refuse. Writes nothing.
      */
-    suspend fun check(uri: Uri, cancel: CancelSignal): RestorePreview = withContext(ioDispatcher) {
-        if (repository.isDatabaseFailed()) throw DatabaseFailedException()
-        val session = ArchiveReader(readerLimits).open(openArchive(uri, cancel))
-        session.use {
+    suspend fun check(uri: Uri, cancel: CancelSignal): ImportPreview = withContext(ioDispatcher) {
+        repository.checkDatabaseUsable()
+        openArchive(uri, cancel).use { session ->
             val items = plan(session.index.receipts)
-            requireSpace(bytesToAdd(items))
-            RestorePreview(
+            ImportPreview(
                 exportedAt = session.index.manifest.exportedAt,
                 toAdd = items.count { it.action == Action.ADD },
                 present = items.count { it.action == Action.PRESENT },
@@ -137,59 +126,45 @@ class ArchiveRestorer(
      * Imports [uri]. A Cancel in phase A adds nothing and throws [JobCancelledException]; in phase B it stops after the
      * current receipt, and the summary counts what was done.
      */
-    suspend fun restore(uri: Uri, cancel: CancelSignal, onProgress: (RestoreProgress) -> Unit): RestoreSummary =
+    suspend fun import(uri: Uri, cancel: CancelSignal, onProgress: (ArchiveProgress) -> Unit): ImportSummary =
         withContext(ioDispatcher) {
-            if (repository.isDatabaseFailed()) throw DatabaseFailedException()
+            repository.checkDatabaseUsable()
             if (!cancel.waitAtMost(recognitionWaitMs, awaitRecognitionIdle)) {
-                throw ArchiveRefusedException(RestoreRefusal.RECOGNITION_STUCK, "Text recognition did not finish its page")
+                throw ArchiveRefusedException(ImportRefusal.RECOGNITION_STUCK, "Text recognition did not finish its page")
             }
-            val throttle = ProgressThrottle()
-            val report: (RestoreProgress, Boolean) -> Unit = { p, force -> if (throttle.shouldReport(force)) onProgress(p) }
-            val run = Run()
+            val progress = ProgressReports(onProgress)
+            var items: List<Item> = emptyList()
             try {
-                phaseA(uri, run, cancel, report)
-            } catch (e: Throwable) {
-                withContext(NonCancellable) { deleteStaging(run.items) }
-                throw e
-            }
-            try {
+                openArchive(uri, cancel).use { session ->
+                    items = plan(session.index.receipts)
+                    phaseA(session, items, cancel, progress)
+                }
                 beforePhaseBForTest()
-                phaseB(run.items, cancel, report)
+                phaseB(items, cancel, progress)
             } finally {
-                withContext(NonCancellable) { deleteStaging(run.items) }
+                items.forEach(::clearStaging)
             }
         }
 
-    /** The receipts of one import, known to the cleanup from the moment they are planned. */
-    private class Run {
-        var items: List<Item> = emptyList()
-    }
-
-    /** Phase A: reads and checks everything, stages the additions. Writes only into staging/. */
-    private suspend fun phaseA(
-        uri: Uri,
-        run: Run,
+    /** Phase A, once the index is read and planned: checks every image, stages the additions. Writes only into staging/. */
+    private fun phaseA(
+        session: ArchiveReader.Session,
+        items: List<Item>,
         cancel: CancelSignal,
-        report: (RestoreProgress, Boolean) -> Unit,
+        progress: ProgressReports,
     ) {
-        val session = ArchiveReader(readerLimits).open(openArchive(uri, cancel))
-        session.use {
-            val index = session.index
-            val items = plan(index.receipts)
-            run.items = items
-            requireSpace(bytesToAdd(items))
-            val total = index.manifest.imageBytes
-            report(RestoreProgress(RestorePhase.CHECKING, 0, total), true)
-            readImages(session, items, cancel) { report(RestoreProgress(RestorePhase.CHECKING, session.imageBytesRead, total), false) }
-            // An addition that misses a page in the archive is damaged.
-            for (item in items) {
-                if (item.action != Action.ADD) continue
-                val missing = item.archive.pages.indices.filter { it !in item.seenPages }
-                if (missing.isNotEmpty()) markDamaged(item, "pages ${missing.map { it + 1 }} are missing in the backup")
-            }
+        val total = session.index.manifest.imageBytes
+        progress.start(ArchivePhase.CHECKING, total)
+        readImages(session, items, cancel) {
+            progress.update(ArchivePhase.CHECKING, session.imageBytesRead, total)
+        }
+        // An addition that misses a page in the archive is damaged.
+        for ((receiptIndex, pages) in session.missingEntries().groupBy { it.receiptIndex }) {
+            val item = items[receiptIndex]
+            if (item.action == Action.ADD) markDamaged(item, "pages ${pages.map { it.pageIndex + 1 }} are missing in the backup")
         }
         // Staged pages are durable before anything is committed.
-        for (item in run.items) {
+        for (item in items) {
             if (item.stagingCreated && !item.damaged) FileTrees.syncDirectory(files.stagingDir(item.uuid))
         }
     }
@@ -214,12 +189,10 @@ class ArchiveRestorer(
                         if (adding) markDamaged(item, "page ${position + 1} appears twice")
                     }
                     adding && !item.damaged -> {
-                        item.seenPages += position
-                        if (!stage(item, entry.page, entry)) markDamaged(item, "page ${position + 1} is damaged in the backup")
+                        if (!stage(item, entry)) markDamaged(item, "page ${position + 1} is damaged in the backup")
                     }
                     else -> {
                         // Already on the phone, expired or already damaged: read through, bounded, and never written.
-                        item.seenPages += position
                         entry.read(null)
                     }
                 }
@@ -238,11 +211,11 @@ class ArchiveRestorer(
     }
 
     /**
-     * Writes one page from [entry] into staging/<uuid>/<id>.part (synced), checks its size and SHA-256 (by the reader)
-     * and that its format is the one its extension names, then renames it to `<id>.<ext>`. Returns false (and deletes
-     * the part) when the backup's copy fails any check.
+     * Writes one page from [entry] into staging/<uuid>/<id>.part (synced), checks its size and SHA-256 (by the reader),
+     * then renames it to `<id>.<ext>`. Returns false (and deletes the part) when the backup's copy fails any check.
      */
-    private fun stage(item: Item, page: ArchivePage, entry: ArchiveReader.Session.ImageEntry): Boolean {
+    private fun stage(item: Item, entry: ArchiveReader.Session.ImageEntry): Boolean {
+        val page = entry.page
         if (!item.stagingCreated) {
             // A stale staging/<uuid>/ (only from an earlier import in this process whose cleanup failed) never holds
             // committed data.
@@ -272,13 +245,8 @@ class ArchiveRestorer(
             if (result == PageReadResult.SINK_FAILED) throw IOException("Could not write the staged page")
             return false
         }
-        // The bytes are the original (size and SHA-256); the format must match its extension (a .jpg must be JPEG).
-        // The phone-dependent header check is not applied: the original is added even if this phone cannot read it.
-        if (ImageFormats.detect(ImageFormats.readHeader(part)) != ArchiveFormat.formatOfExtension(page.extension)) {
-            Log.w(TAG, "Page ${page.fileName} of ${item.uuid} is not the format its extension names")
-            part.delete()
-            return false
-        }
+        // The bytes are those that were exported (size and SHA-256). Whether they are a readable image is not checked: a
+        // page that was already damaged on the phone is in the backup as it was, and refusing it would lose the receipt.
         files.renameStagedPart(item.uuid, page.id, page.extension)
         return true
     }
@@ -287,9 +255,7 @@ class ArchiveRestorer(
         if (item.damaged) return
         item.damaged = true
         Log.w(TAG, "Receipt ${item.uuid} will not be added: $why")
-        if (item.stagingCreated && !files.deleteStagingDir(item.uuid)) {
-            Log.w(TAG, "Could not delete the staging of ${item.uuid}; it is wiped at the next start")
-        }
+        clearStaging(item)
     }
 
     /**
@@ -299,15 +265,15 @@ class ArchiveRestorer(
     private suspend fun phaseB(
         items: List<Item>,
         cancel: CancelSignal,
-        report: (RestoreProgress, Boolean) -> Unit,
-    ): RestoreSummary {
+        progress: ProgressReports,
+    ): ImportSummary {
         var added = 0
         var addedToTrash = 0
         var present = 0
         var failed = 0
         var cancelled = false
         val total = items.size.toLong()
-        report(RestoreProgress(RestorePhase.ADDING, 0, total), true)
+        progress.start(ArchivePhase.ADDING, total)
         for ((index, item) in items.withIndex()) {
             if (cancel.isCancelled) {
                 Log.i(TAG, "Import cancelled after $index of ${items.size} receipts")
@@ -315,7 +281,7 @@ class ArchiveRestorer(
                 break
             }
             if (repository.isDatabaseFailed()) {
-                Log.w(TAG, "Database FAILED; the import stops")
+                Log.w(TAG, "Database Failed; the import stops")
                 break
             }
             when {
@@ -325,7 +291,7 @@ class ArchiveRestorer(
                 else -> {
                     aroundCommitForTest(item.uuid, true)
                     val result = try {
-                        repository.commitRestoredReceipt(restoredOf(item))
+                        repository.commitImportedReceipt(entityOf(item.archive), importedPagesOf(item.archive))
                     } catch (e: DatabaseFailedException) {
                         break
                     } catch (e: CancellationException) {
@@ -338,64 +304,22 @@ class ArchiveRestorer(
                     }
                     aroundCommitForTest(item.uuid, false)
                     when (result) {
-                        RestoreCommitResult.Added -> {
+                        ImportCommitResult.Added -> {
                             added++
                             if (item.archive.deletedAtMillis != null) addedToTrash++
                         }
-                        RestoreCommitResult.AlreadyPresent -> present++
-                        RestoreCommitResult.Expired -> Unit
-                        is RestoreCommitResult.NotRestored, null -> failed++
+                        ImportCommitResult.AlreadyPresent -> present++
+                        ImportCommitResult.Expired -> Unit
+                        is ImportCommitResult.NotAdded, null -> failed++
                     }
                     if (repository.isDatabaseFailed()) break
                 }
             }
-            report(RestoreProgress(RestorePhase.ADDING, index + 1L, total), false)
+            progress.update(ArchivePhase.ADDING, index + 1L, total)
         }
-        val summary = RestoreSummary(added, addedToTrash, present, failed, cancelled)
+        val summary = ImportSummary(added, addedToTrash, present, failed, cancelled)
         Log.i(TAG, "Import: $summary")
         return summary
-    }
-
-    private fun restoredOf(item: Item): ReceiptRepository.RestoredReceipt {
-        val archive = item.archive
-        return ReceiptRepository.RestoredReceipt(
-            entity = entityOf(archive),
-            pageFileNames = archive.pages.map { it.fileName },
-            pageSizes = archive.pages.associate { it.fileName to it.bytes },
-            pageSha256 = archive.pages.associate { it.fileName to it.sha256 },
-        )
-    }
-
-    // ---- Shared ----
-
-    /** Decides per receipt: on the phone (left as it is), expired (not added), or to add. */
-    private suspend fun plan(receipts: List<ArchiveReceipt>): List<Item> {
-        val phone = repository.allReceiptsWithPages().mapTo(HashSet()) { it.receipt.uuid }
-        val now = clock.instant().toEpochMilli()
-        return receipts.map { archive ->
-            val action = when {
-                archive.uuid in phone -> Action.PRESENT
-                archive.deletedAtMillis != null && TrashRetention.isExpired(archive.deletedAtMillis, now) -> Action.EXPIRED
-                else -> Action.ADD
-            }
-            Item(archive, action)
-        }
-    }
-
-    private fun bytesToAdd(items: List<Item>): Long =
-        items.filter { it.action == Action.ADD }.sumOf { item -> item.archive.pages.sumOf { it.bytes } }
-
-    /** Throws [RestoreRefusal.NO_SPACE] unless filesDir has [needed] bytes plus the headroom free. */
-    private fun requireSpace(needed: Long) {
-        val free = usableSpace()
-        val required = needed + ArchiveFormat.FREE_SPACE_HEADROOM_BYTES
-        if (free < required) {
-            throw ArchiveRefusedException(
-                RestoreRefusal.NO_SPACE,
-                "Needs $required bytes, $free free",
-                bytesToFree = required - free,
-            )
-        }
     }
 
     private fun entityOf(archive: ArchiveReceipt) = ReceiptEntity(
@@ -404,33 +328,70 @@ class ArchiveRestorer(
         capturedUtcOffsetMin = archive.capturedOffsetMinutes,
         addedAt = archive.addedAtMillis,
         source = archive.source,
-        note = archive.note?.let(ReceiptRepository::normalizeNote),
+        note = archive.note?.let(StoredValues::note),
         updatedAt = archive.updatedAtMillis,
         deletedAt = archive.deletedAtMillis,
         values = archive.values,
     )
 
-    private fun openArchive(uri: Uri, cancel: CancelSignal): InputStream {
+    private fun importedPagesOf(archive: ArchiveReceipt) = archive.pages.map { ImportedPage(it.fileName, it.bytes, it.sha256) }
+
+    // ---- Shared ----
+
+    /**
+     * Decides per receipt: on the phone (left as it is), expired (not added), or to add. Throws
+     * [ImportRefusal.NO_SPACE] when the additions do not fit.
+     */
+    private suspend fun plan(receipts: List<ArchiveReceipt>): List<Item> {
+        val phone = repository.receiptUuids().toHashSet()
+        val now = clock.instant().toEpochMilli()
+        val items = receipts.map { archive ->
+            val action = when {
+                archive.uuid in phone -> Action.PRESENT
+                archive.deletedAtMillis != null && TrashRetention.isExpired(archive.deletedAtMillis, now) -> Action.EXPIRED
+                else -> Action.ADD
+            }
+            Item(archive, action)
+        }
+        requireSpace(items.filter { it.action == Action.ADD }.sumOf { item -> item.archive.pages.sumOf { it.bytes } })
+        return items
+    }
+
+    /** Throws [ImportRefusal.NO_SPACE] unless filesDir has [needed] bytes plus the headroom free. */
+    private fun requireSpace(needed: Long) {
+        val free = usableSpace()
+        val required = needed + ArchiveFormat.FREE_SPACE_HEADROOM_BYTES
+        if (free < required) {
+            throw ArchiveRefusedException(
+                ImportRefusal.NO_SPACE,
+                "Needs $required bytes, $free free",
+                bytesToFree = required - free,
+            )
+        }
+    }
+
+    /** Opens the backup and reads its index; throws [ArchiveRefusedException] when the whole file must be refused. */
+    private fun openArchive(uri: Uri, cancel: CancelSignal): ArchiveReader.Session {
         val input = try {
             documents.openInput(uri)
         } catch (e: IOException) {
-            throw ArchiveRefusedException(RestoreRefusal.UNREADABLE, "The file could not be opened", e)
+            throw ArchiveRefusedException(ImportRefusal.UNREADABLE, "The file could not be opened", e)
         } catch (e: SecurityException) {
-            throw ArchiveRefusedException(RestoreRefusal.UNREADABLE, "No permission to open the file", e)
+            throw ArchiveRefusedException(ImportRefusal.UNREADABLE, "No permission to open the file", e)
         } catch (e: IllegalArgumentException) {
-            throw ArchiveRefusedException(RestoreRefusal.UNREADABLE, "The file could not be opened", e)
+            throw ArchiveRefusedException(ImportRefusal.UNREADABLE, "The file could not be opened", e)
         }
-        return CancellableInputStream(input, cancel)
+        return ArchiveReader(readerLimits).open(CancellableInputStream(input, cancel))
     }
-
-    private fun deleteStaging(items: List<Item>) = items.forEach(::clearStaging)
 
     /** Deletes [item]'s staging/<uuid>/ if it made one; a failure is only logged (staging is wiped at the next start). */
     private fun clearStaging(item: Item) {
-        if (item.stagingCreated && !files.deleteStagingDir(item.uuid)) {
+        if (!item.stagingCreated) return
+        if (files.deleteStagingDir(item.uuid)) {
+            item.stagingCreated = false
+        } else {
             Log.w(TAG, "Could not delete the staging of ${item.uuid}; it is wiped at the next start")
         }
-        item.stagingCreated = false
     }
 
     /** Checks [cancel] on every read, so Cancel also works while a provider downloads or the index is parsed. */
@@ -447,6 +408,6 @@ class ArchiveRestorer(
     }
 
     private companion object {
-        const val TAG = "ArchiveRestorer"
+        const val TAG = "ArchiveImporter"
     }
 }

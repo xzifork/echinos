@@ -31,7 +31,6 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.receiptvault.app.data.DatabaseBackupFailure
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.ui.backup.BackupRoute
 import com.receiptvault.app.ui.backup.BackupUi
@@ -43,7 +42,6 @@ import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeRoute
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.ImportLauncher
 import com.receiptvault.app.ui.home.ScanLauncher
 import com.receiptvault.app.ui.trash.TrashRoute
 import com.receiptvault.app.ui.trash.TrashViewModel
@@ -100,10 +98,10 @@ fun MutableList<NavKey>.close(key: NavKey): Boolean {
 
 /**
  * The activity's whole content: the database status decides between nothing (opening), the screens, and the
- * database-error screen (after a failed safety copy with [backupFailure]; its button and Back then call [onCloseApp]).
+ * database-error screen (after a failed safety copy, its button and Back then call [onCloseApp]).
  *
  * - The back stack is created first, outside the status check, so after process death it is restored on the very
- *   first frame whatever the status is. The screens (and so every database query) exist only while READY.
+ *   first frame whatever the status is. The screens (and so every database query) exist only while Ready.
  * - [homeViewModel] is the activity-scoped instance, passed into the list entry explicitly: viewModel() inside an
  *   entry would create a second, entry-scoped instance that never sees a scan or picker result delivered to the
  *   activity. It also shows "Moved to trash" when a receipt screen closes because Room reports its receipt in the
@@ -130,10 +128,9 @@ fun AppContent(
     databaseStatus: DatabaseStatus,
     homeViewModel: HomeViewModel,
     scanLauncher: ScanLauncher,
-    importLauncher: ImportLauncher,
+    showPhotoPicker: () -> Unit,
     detailViewModelFactory: (receiptId: Long, mode: DetailMode) -> ViewModelProvider.Factory,
     trashViewModelFactory: () -> ViewModelProvider.Factory,
-    backupFailure: DatabaseBackupFailure?,
     onCloseApp: () -> Unit,
     backStack: NavBackStack<NavKey> = rememberNavBackStack(HomeKey),
     backup: BackupUi? = null,
@@ -144,12 +141,12 @@ fun AppContent(
     var infoStripExpanded by rememberSaveable { mutableStateOf(false) }
     when (databaseStatus) {
         // Opening takes a moment on first start; show the plain background meanwhile.
-        DatabaseStatus.OPENING -> Box(
+        DatabaseStatus.Opening -> Box(
             Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background),
         )
-        DatabaseStatus.READY -> {
+        DatabaseStatus.Ready -> {
             // Null exactly while the backup jobs are Idle; otherwise the job surface covers the screens below.
             val backupSurface = backup?.viewModel?.dialog?.collectAsStateWithLifecycle()?.value
             Box(Modifier.fillMaxSize()) {
@@ -170,7 +167,7 @@ fun AppContent(
                             HomeRoute(
                                 viewModel = homeViewModel,
                                 scanLauncher = scanLauncher,
-                                importLauncher = importLauncher,
+                                showPhotoPicker = showPhotoPicker,
                                 onReceiptClick = { id -> backStack.openReceipt(id) },
                                 onTrashClick = { backStack.openTrash() },
                                 backup = backup,
@@ -220,21 +217,17 @@ fun AppContent(
                         }
                     }),
                 )
-                // Over every screen while a backup job is not idle; only while READY, so a database that fails during a
-                // restore shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
+                // Over every screen while a backup job is not idle; only while Ready, so a database that fails during an
+                // import shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
                 backup?.let { BackupRoute(it.viewModel) }
             }
         }
-        DatabaseStatus.FAILED -> DatabaseErrorScreen()
-        DatabaseStatus.BACKUP_FAILED -> {
+        DatabaseStatus.Failed -> DatabaseErrorScreen()
+        is DatabaseStatus.BackupFailed -> {
             // Back closes the app too: leaving the process alive would keep its failure pinned, and reopening from
             // the launcher would show this screen again without trying again.
             BackHandler(onBack = onCloseApp)
-            DatabaseErrorScreen(
-                // Always set before the status changes; the fallback only keeps the screen total.
-                failure = backupFailure ?: DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_OTHER),
-                onClose = onCloseApp,
-            )
+            DatabaseErrorScreen(failure = databaseStatus.failure, onClose = onCloseApp)
         }
     }
 }

@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.net.Uri
 import java.io.File
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 
 /** Real JPEG bytes (Robolectric native graphics), so decode checks behave as on a phone. */
 fun jpegBytes(width: Int = 40, height: Int = 60, color: Int = Color.WHITE): ByteArray =
@@ -20,3 +22,12 @@ fun scannerOutputFile(context: Context, name: String, bytes: ByteArray): Uri {
 /** All regular files below [root], as paths relative to it, sorted. */
 fun filesBelow(root: File): List<String> =
     root.walkTopDown().filter { it.isFile }.map { it.relativeTo(root).path }.sorted().toList()
+
+/** The content of all regular files below [dir], by their path relative to it. */
+fun bytesBelow(dir: File): Map<String, ByteArray> = filesBelow(dir).associateWith { File(dir, it).readBytes() }
+
+/** The files below [dir] are exactly those of [expected] ([bytesBelow]), with the same content. */
+fun assertSameBytes(expected: Map<String, ByteArray>, dir: File) {
+    assertEquals(expected.keys, filesBelow(dir).toSet())
+    expected.forEach { (name, bytes) -> assertArrayEquals(name, bytes, File(dir, name).readBytes()) }
+}

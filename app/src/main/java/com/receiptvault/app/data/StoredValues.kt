@@ -1,13 +1,12 @@
 package com.receiptvault.app.data
 
-import com.receiptvault.app.data.archive.ArchiveJson
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 
 /**
- * The stored forms of a receipt's shop name, date, total and currency. Found, typed and imported values all go through
- * these checks, so whatever is stored can always be shown, exported and imported again.
+ * The stored forms of a receipt's shop name, date, total, currency and note. Found, typed and imported values all go
+ * through these checks, so whatever is stored can always be shown, exported and imported again.
  */
 object StoredValues {
 
@@ -48,7 +47,7 @@ object StoredValues {
 
     /** Whether [text] is a currency sign as printed: 1 to 8 characters, without digits, spaces or control characters. */
     fun isSign(text: String): Boolean =
-        text.length in 1..MAX_SIGN_LENGTH && ArchiveJson.isWellFormedUtf16(text) &&
+        text.length in 1..MAX_SIGN_LENGTH && Utf16.isWellFormed(text) &&
             text.none { it.isDigit() || it.isWhitespace() || it.isISOControl() }
 
     /** Whether [text] has the form of a currency code (`USD`); the phone need not know it. */
@@ -56,7 +55,10 @@ object StoredValues {
 
     /** [text] as a shop name is stored: one trimmed line of valid text; empty when nothing is left. */
     fun merchant(text: String): String =
-        ArchiveJson.replaceLoneSurrogates(text).map { if (isLineBreak(it)) ' ' else it }.joinToString("").trim()
+        Utf16.replaceLoneSurrogates(text).map { if (isLineBreak(it)) ' ' else it }.joinToString("").trim()
+
+    /** [text] as a note is stored: trimmed, and null when blank. */
+    fun note(text: String): String? = text.trim().ifEmpty { null }
 
     private fun isLineBreak(char: Char): Boolean = char.isISOControl() || char == '\u2028' || char == '\u2029'
 

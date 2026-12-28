@@ -19,11 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -33,9 +31,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptvault.app.R
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestoreRefusal
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportRefusal
+import com.receiptvault.app.data.archive.ImportSummary
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonStyle
 import com.receiptvault.app.ui.components.BlockingDialog
@@ -53,15 +52,12 @@ import com.receiptvault.app.ui.components.StageState
 import com.receiptvault.app.ui.components.StatRow
 import com.receiptvault.app.ui.components.StatRows
 import com.receiptvault.app.ui.components.SurfaceButtons
-import com.receiptvault.app.ui.components.statRows
 import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 object BackupTestTags {
-    /** The job surface. */
     const val SURFACE = "backup_surface"
 
-    /** The segmented progress bar. */
     const val PROGRESS = JobSurfaceTestTags.PROGRESS
 
     /** The current stage: its label and its amount ("Saving the file", "120 MB of 1.2 GB"). */
@@ -83,22 +79,21 @@ object BackupTestTags {
 
 /**
  * [BackupViewModel]'s job surface while a job, the import's preview or a result is showing, and the dialogs when the
- * save or open screen cannot be shown. Drawn by AppContent above the back stack while the database is READY, so it
+ * save or open screen cannot be shown. Drawn by AppContent above the back stack while the database is Ready, so it
  * covers every screen; its BackHandler is composed after NavDisplay's, so Back never reaches the screen beneath.
  */
 @Composable
 fun BackupRoute(viewModel: BackupViewModel) {
     val state by viewModel.dialog.collectAsStateWithLifecycle()
-    val problem by viewModel.blockingProblem.collectAsStateWithLifecycle()
     state?.let {
         BackupSurface(
             state = it,
             onCancel = viewModel::onCancel,
             onDone = viewModel::onOk,
-            onImport = viewModel::onConfirmRestore,
+            onImport = viewModel::onConfirmImport,
         )
     }
-    problem?.let { BackupBlockingDialog(it, onOk = viewModel::onBlockingProblemAcknowledged) }
+    viewModel.blockingProblem?.let { BackupBlockingDialog(it, onOk = viewModel::onBlockingProblemAcknowledged) }
 }
 
 /** "No app can save files" / "No app can open files" with OK. */
@@ -112,8 +107,8 @@ fun BackupBlockingDialog(problem: BackupBlockingProblem, onOk: () -> Unit) {
             modifier = Modifier.testTag(BackupTestTags.SAVE_PICKER_UNAVAILABLE),
         )
         BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE -> BlockingDialog(
-            title = stringResource(R.string.restore_picker_unavailable_title),
-            message = stringResource(R.string.restore_picker_unavailable_message),
+            title = stringResource(R.string.backup_import_picker_unavailable_title),
+            message = stringResource(R.string.backup_import_picker_unavailable_message),
             onOk = onOk,
             modifier = Modifier.testTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE),
         )
@@ -129,7 +124,7 @@ fun BackupBlockingDialog(problem: BackupBlockingProblem, onOk: () -> Unit) {
  * - Running ([BackupDialogState.Progress]): numbered stages with the segmented bar, the current amount, "Keep the app
  *   open. Leaving may stop it." and a full-width Cancel ("Cancelling…", disabled, after a tap). Only then is the
  *   screen kept on.
- * - The import's preview ([BackupDialogState.RestoreQuestion]): the export date and the counts, Cancel and Import
+ * - The import's preview ([BackupDialogState.ImportQuestion]): the export date and the counts, Cancel and Import
  *   ("Nothing to import" with OK when nothing would be added); Back = Cancel. Its buttons ignore taps for a moment
  *   after it appears ([tapGuard]), so a late tap on the reading stage's Cancel never presses Import.
  * - Results: rows of labels and numbers (only the non-zero ones), at most two short lines, a problem code, and Done or OK.
@@ -146,7 +141,7 @@ fun BackupSurface(
     if (state is BackupDialogState.ReadingFile) {
         // Not importing yet: a progress dialog over the screen, not the job surface.
         ProgressDialog(
-            title = stringResource(R.string.restore_reading),
+            title = stringResource(R.string.backup_import_reading),
             cancelLabel = stringResource(R.string.backup_cancel),
             onCancel = onCancel,
             cancelTag = BackupTestTags.CANCEL,
@@ -159,7 +154,7 @@ fun BackupSurface(
     val currentOnCancel by rememberUpdatedState(onCancel)
     // Takes Back while the surface shows, so it never reaches the screen beneath; on the preview it is Cancel.
     BackHandler {
-        if (currentState is BackupDialogState.RestoreQuestion) currentOnCancel()
+        if (currentState is BackupDialogState.ImportQuestion) currentOnCancel()
     }
     Box(
         modifier
@@ -187,12 +182,12 @@ fun BackupSurface(
             when (target) {
                 BackupDialogState.ReadingFile -> Unit
                 is BackupDialogState.Progress -> ProgressContent(target, onCancel)
-                is BackupDialogState.RestoreQuestion -> QuestionContent(target, onImport, onCancel, onDone)
+                is BackupDialogState.ImportQuestion -> QuestionContent(target, onImport, onCancel, onDone)
                 is BackupDialogState.ExportSaved -> ExportSavedContent(target, onDone)
                 is BackupDialogState.ExportNotSaved -> ExportNotSavedContent(target, onDone)
                 BackupDialogState.ExportCancelled -> CancelledContent(R.string.export_cancelled_title, onDone) {}
-                is BackupDialogState.RestoreDone -> RestoreDoneContent(target.summary, onDone)
-                is BackupDialogState.RestoreError -> RestoreErrorContent(target, onDone)
+                is BackupDialogState.ImportDone -> ImportDoneContent(target.summary, onDone)
+                is BackupDialogState.ImportError -> ImportErrorContent(target, onDone)
             }
         }
     }
@@ -209,7 +204,6 @@ private fun Modifier.consumeAllPointerInput(): Modifier = pointerInput(Unit) {
     }
 }
 
-/** Keeps the screen on while composed: `View.keepScreenOn`, the Compose form of FLAG_KEEP_SCREEN_ON. */
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
@@ -219,36 +213,35 @@ private fun KeepScreenOn() {
     }
 }
 
-/**
- * The stages of a job and where [phase] stands among them: an export has three (reading, saving, checking), an import
- * two (checking, adding).
- */
-internal fun backupStageStates(restore: Boolean, phase: BackupPhase): List<Pair<BackupPhase, StageState>> {
-    val phases = if (restore) {
-        listOf(BackupPhase.CHECKING, BackupPhase.ADDING)
-    } else {
-        listOf(BackupPhase.READING_RECEIPTS, BackupPhase.WRITING, BackupPhase.VERIFYING)
-    }
-    val current = phases.indexOf(phase)
-    return phases.mapIndexed { index, stage ->
+/** The stages of the job that [phase] belongs to, and where it stands among them. */
+internal fun backupStageStates(phase: ArchivePhase): List<Pair<ArchivePhase, StageState>> =
+    ArchivePhase.entries.filter { it.isImport == phase.isImport }.map { stage ->
         stage to when {
-            index < current -> StageState.Done
-            index == current -> StageState.Current
+            stage < phase -> StageState.Done
+            stage == phase -> StageState.Current
             else -> StageState.Upcoming
         }
     }
-}
+
+private val ArchivePhase.text: Int
+    @StringRes get() = when (this) {
+        ArchivePhase.READING -> R.string.backup_phase_reading_receipts
+        ArchivePhase.WRITING -> R.string.backup_phase_writing
+        ArchivePhase.VERIFYING -> R.string.backup_phase_verifying
+        ArchivePhase.CHECKING -> R.string.backup_phase_checking
+        ArchivePhase.ADDING -> R.string.backup_phase_adding
+    }
 
 @Composable
 private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> Unit) {
     val amount = when {
-        state.phase == BackupPhase.ADDING ->
+        state.phase == ArchivePhase.ADDING ->
             pluralStringResource(R.plurals.backup_progress_receipts, state.total, state.done, state.total)
         state.sizeDone != null && state.sizeTotal != null ->
             stringResource(R.string.backup_progress_size, state.sizeDone, state.sizeTotal)
         else -> null
     }
-    val stages = backupStageStates(state.restore, state.phase).map { (phase, stageState) ->
+    val stages = backupStageStates(state.phase).map { (phase, stageState) ->
         val current = stageState == StageState.Current
         JobStage(
             label = stringResource(phase.text),
@@ -257,9 +250,10 @@ private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> U
             progress = if (current) state.fraction else null,
         )
     }
+    val isImport = state.phase.isImport
     JobSurface(
-        title = stringResource(if (state.restore) R.string.restore_title else R.string.export_title),
-        icon = if (state.restore) R.drawable.ic_down else R.drawable.ic_up,
+        title = stringResource(if (isImport) R.string.backup_import_title else R.string.export_title),
+        icon = if (isImport) R.drawable.ic_down else R.drawable.ic_up,
         footer = { NoticeCard(R.drawable.ic_phone, stringResource(R.string.backup_keep_open)) },
         bottomBar = {
             AppButton(
@@ -278,20 +272,16 @@ private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> U
     }
 }
 
-/**
- * The import's preview: "Import this file?" with the export date and what the import adds, Cancel and Import; or
- * "Nothing to import" with the date, the receipts already here and OK.
- */
 @Composable
 private fun QuestionContent(
-    state: BackupDialogState.RestoreQuestion,
+    state: BackupDialogState.ImportQuestion,
     onImport: () -> Unit,
     onCancel: () -> Unit,
     onOk: () -> Unit,
 ) {
     val nothing = state.toAdd == 0
     JobSurface(
-        title = stringResource(if (nothing) R.string.restore_preview_nothing_title else R.string.restore_preview_title),
+        title = stringResource(if (nothing) R.string.backup_import_preview_nothing_title else R.string.backup_import_preview_title),
         icon = if (nothing) R.drawable.ic_info else R.drawable.ic_down,
         modifier = Modifier.tapGuard(),
         bottomBar = {
@@ -309,7 +299,7 @@ private fun QuestionContent(
                     },
                     confirm = {
                         AppButton(
-                            text = stringResource(R.string.restore_preview_import),
+                            text = stringResource(R.string.backup_import_preview_import),
                             onClick = onImport,
                             modifier = Modifier.testTag(BackupTestTags.IMPORT),
                         )
@@ -319,17 +309,17 @@ private fun QuestionContent(
             }
         },
     ) {
-        JobLine(R.drawable.ic_file, stringResource(R.string.restore_preview_exported, state.exportDate))
+        JobLine(R.drawable.ic_file, stringResource(R.string.backup_import_preview_exported, state.exportDate))
         val counts = when {
             !nothing -> listOfNotNull(
-                pluralStringResource(R.plurals.restore_preview_adds, state.toAdd, state.toAdd),
+                pluralStringResource(R.plurals.backup_import_preview_adds, state.toAdd, state.toAdd),
                 if (state.present > 0) {
-                    pluralStringResource(R.plurals.restore_preview_present, state.present, state.present)
+                    pluralStringResource(R.plurals.backup_import_preview_present, state.present, state.present)
                 } else {
                     null
                 },
             ).joinToString(" ")
-            state.present > 0 -> pluralStringResource(R.plurals.restore_preview_all_present, state.present, state.present)
+            state.present > 0 -> pluralStringResource(R.plurals.backup_import_preview_all_present, state.present, state.present)
             else -> null
         }
         counts?.let { JobLine(R.drawable.ic_phone, it) }
@@ -338,14 +328,13 @@ private fun QuestionContent(
 
 @Composable
 private fun ExportSavedContent(state: BackupDialogState.ExportSaved, onDone: () -> Unit) {
-    val texts = rememberStatTexts()
     ResultSurface(
         title = stringResource(R.string.export_done_title),
         icon = R.drawable.ic_check_circle,
         button = stringResource(R.string.backup_done),
         onButton = onDone,
     ) {
-        ResultRows(statRows(exportSavedLines(state, texts)))
+        ResultRows(exportSavedRows(state))
         JobLine(R.drawable.ic_lock, stringResource(R.string.export_not_encrypted))
     }
 }
@@ -392,37 +381,31 @@ private fun CancelledContent(@StringRes title: Int, onOk: () -> Unit, content: @
     )
 }
 
-/**
- * The import's result: "Import finished" with "Added" (and those of them in the trash), "Already on this phone" and
- * "Couldn't add" (then "Import another copy of the file to add them.") and Done; after a Cancel "Import cancelled"
- * with "Added" only, "Import the file again to add the rest." and OK.
- */
 @Composable
-private fun RestoreDoneContent(summary: RestoreSummary, onDone: () -> Unit) {
-    val texts = rememberStatTexts()
+private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
     if (summary.cancelled) {
-        CancelledContent(R.string.restore_cancelled_title, onDone) {
-            ResultRows(statRows(restoreDoneLines(summary, texts)))
-            JobLine(R.drawable.ic_restore, stringResource(R.string.restore_cancelled_message))
+        CancelledContent(R.string.backup_import_cancelled_title, onDone) {
+            ResultRows(importDoneRows(summary))
+            JobLine(R.drawable.ic_restore, stringResource(R.string.backup_import_cancelled_message))
         }
         return
     }
     ResultSurface(
-        title = stringResource(R.string.restore_done_title),
+        title = stringResource(R.string.backup_import_done_title),
         icon = R.drawable.ic_check_circle,
         button = stringResource(R.string.backup_done),
         onButton = onDone,
     ) {
-        ResultRows(statRows(restoreDoneLines(summary, texts)))
-        if (summary.failed > 0) JobLine(R.drawable.ic_restore, stringResource(R.string.restore_done_failed_hint))
+        ResultRows(importDoneRows(summary))
+        if (summary.failed > 0) JobLine(R.drawable.ic_restore, stringResource(R.string.backup_import_done_failed_hint))
     }
 }
 
 @Composable
-private fun RestoreErrorContent(state: BackupDialogState.RestoreError, onOk: () -> Unit) {
+private fun ImportErrorContent(state: BackupDialogState.ImportError, onOk: () -> Unit) {
     ResultSurface(
         title = stringResource(
-            if (state.reason == RestoreRefusal.NO_SPACE) R.string.no_space_title else R.string.restore_error_title,
+            if (state.reason == ImportRefusal.NO_SPACE) R.string.no_space_title else R.string.backup_import_error_title,
         ),
         icon = R.drawable.ic_alert,
         tone = JobTone.Problem,
@@ -430,22 +413,21 @@ private fun RestoreErrorContent(state: BackupDialogState.RestoreError, onOk: () 
         onButton = onOk,
     ) {
         val (icon, text) = when (state.reason) {
-            RestoreRefusal.NOT_BACKUP -> R.drawable.ic_file to stringResource(R.string.restore_error_not_backup)
-            RestoreRefusal.NEWER -> R.drawable.ic_info to stringResource(R.string.restore_error_newer)
-            RestoreRefusal.DAMAGED -> R.drawable.ic_broken_image to stringResource(R.string.restore_error_damaged)
-            RestoreRefusal.UNREADABLE -> R.drawable.ic_file to stringResource(R.string.restore_error_unreadable)
-            RestoreRefusal.NO_SPACE ->
-                R.drawable.ic_storage to stringResource(R.string.restore_error_no_space, state.amountToFree.orEmpty())
-            RestoreRefusal.OTHER -> R.drawable.ic_info to stringResource(R.string.restore_error_other)
-            RestoreRefusal.RECOGNITION_STUCK ->
-                R.drawable.ic_restore to stringResource(R.string.restore_error_recognition_stuck)
+            ImportRefusal.NOT_BACKUP -> R.drawable.ic_file to stringResource(R.string.backup_import_error_not_backup)
+            ImportRefusal.NEWER -> R.drawable.ic_info to stringResource(R.string.backup_import_error_newer)
+            ImportRefusal.DAMAGED -> R.drawable.ic_broken_image to stringResource(R.string.backup_import_error_damaged)
+            ImportRefusal.UNREADABLE -> R.drawable.ic_file to stringResource(R.string.backup_import_error_unreadable)
+            ImportRefusal.NO_SPACE ->
+                R.drawable.ic_storage to stringResource(R.string.backup_import_error_no_space, state.amountToFree.orEmpty())
+            ImportRefusal.OTHER -> R.drawable.ic_info to stringResource(R.string.backup_import_error_other)
+            ImportRefusal.RECOGNITION_STUCK ->
+                R.drawable.ic_restore to stringResource(R.string.backup_import_error_recognition_stuck)
         }
         JobLine(icon, text)
         ProblemCode(state.reason.code)
     }
 }
 
-/** A result: its content, then one full-width button (Done or OK; neutral after a Cancel). */
 @Composable
 private fun ResultSurface(
     title: String,
@@ -477,14 +459,12 @@ private fun RowScope.FullWidthButton(text: String, onClick: () -> Unit, style: A
     )
 }
 
-/** The rows card with the space under it before the lines. */
 @Composable
 private fun ResultRows(rows: List<StatRow>) {
     StatRows(rows, Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))
 }
 
-/** "Problem code export-write", the code in ink 500. */
 @Composable
 private fun ProblemCode(code: String) {
     ProblemCodeChip(
@@ -492,11 +472,4 @@ private fun ProblemCode(code: String) {
         code = code,
         modifier = Modifier.testTag(BackupTestTags.PROBLEM_CODE),
     )
-}
-
-/** The labels from strings.xml for the pure stat mappings. */
-@Composable
-private fun rememberStatTexts(): StatTexts {
-    val resources = LocalResources.current
-    return remember(resources) { StatTexts { label -> resources.getString(label.text) } }
 }

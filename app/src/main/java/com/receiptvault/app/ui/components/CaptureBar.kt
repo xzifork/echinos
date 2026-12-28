@@ -105,7 +105,6 @@ fun CaptureBar(
                 },
             )
         }
-        // The 1 dp line on top; while saving, the moving line covers it.
         if (isSaving) {
             IndeterminateLine(
                 color = colors.accent,
@@ -116,13 +115,7 @@ fun CaptureBar(
                     .align(Alignment.TopStart),
             )
         } else {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colors.hairline)
-                    .align(Alignment.TopStart),
-            )
+            Hairline(Modifier.align(Alignment.TopStart))
         }
     }
 }

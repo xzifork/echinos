@@ -5,7 +5,6 @@ import android.icu.util.Currency
 import android.text.format.DateUtils
 import androidx.compose.runtime.Immutable
 import com.receiptvault.app.data.ReadingState
-import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.StoredValues
@@ -65,9 +64,9 @@ enum class ReadStatus {
  * @param reading what unread pages wait for.
  */
 fun readStatus(values: ReceiptValues, pendingCount: Int, hasFailedPages: Boolean, reading: ReadingState): ReadStatus? {
-    val dealtWith = (values.manualMerchant ?: values.extractedMerchant) != null &&
-        (values.manualTotal ?: values.extractedTotal) != null && !values.isTotalUnsure &&
-        (values.manualDate ?: values.extractedDate) != null && !values.isDateUnsure
+    val dealtWith = !values.isMerchantMissing &&
+        !values.isTotalMissing && !values.isTotalUnsure &&
+        !values.isDateMissing && !values.isDateUnsure
     return when {
         dealtWith -> null
         pendingCount > 0 -> when (reading) {
@@ -81,10 +80,6 @@ fun readStatus(values: ReceiptValues, pendingCount: Int, hasFailedPages: Boolean
         else -> null
     }
 }
-
-/** What a row of the list or the trash shows instead of its values: only while they are all empty ([shown]). */
-fun ReceiptListItem.rowStatus(shown: ShownValues, reading: ReadingState): ReadStatus? =
-    if (shown.isEmpty) readStatus(values, pendingCount, hasFailedPages = false, reading) else null
 
 private val ReceiptValues.isAnythingFound: Boolean
     get() = extractedMerchant != null || extractedTotal != null || extractedDate != null
@@ -102,6 +97,10 @@ fun shownAmount(amount: String, currency: ShownCurrency?): String {
     return (if (amount.startsWith("-")) MINUS else "") + sign + space + grouped
 }
 
+/** The note's lines joined with single spaces, for a short preview. */
+internal fun String.asOneLine(): String =
+    lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
+
 /** [amount] (stored form) as the editor's field shows it: without a currency or thousands separators. */
 fun editableAmount(amount: String): String = amount.replace("-", MINUS)
 
@@ -118,7 +117,7 @@ fun shownSign(currency: ShownCurrency): String = when (currency) {
 }
 
 /** English names, as the app's text is English, with the signs of the phone's region ("$" is its own dollar). */
-private fun currencyLocale(): Locale = Locale("en", Locale.getDefault(Locale.Category.FORMAT).country)
+private fun currencyLocale(): Locale = Locale.forLanguageTag("en-${Locale.getDefault(Locale.Category.FORMAT).country}")
 
 /** A currency the user can pick; [sign] is what will stand before the amount, or null when that is the [code]. */
 @Immutable
@@ -142,6 +141,9 @@ fun allCurrencies(today: Date = Date()): List<CurrencyChoice> = Currency.getAvai
     .sorted()
     .map(::currencyChoice)
 
+/** [number] in the phone's own digits. */
+fun localDigits(number: Int): String = "%d".format(number)
+
 /** [date] in the phone's own format for [flags] ([DateUtils]). */
 fun formatDay(context: Context, date: LocalDate, flags: Int): String {
     val noon = date.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC).toEpochMilli()
@@ -157,6 +159,13 @@ fun fullDay(context: Context, date: LocalDate): String = formatDay(context, date
 
 /** "Sat, Nov 28", in the phone's own format. */
 fun shortDay(context: Context, date: LocalDate): String = formatDay(context, date, SHORT_DAY or DateUtils.FORMAT_NO_YEAR)
+
+/** "Oct 2026", the month [date] is in, in the phone's own format. */
+fun shortMonth(context: Context, date: LocalDate): String = formatDay(
+    context,
+    date,
+    DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_YEAR,
+)
 
 private const val SHORT_DAY = DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or
     DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH

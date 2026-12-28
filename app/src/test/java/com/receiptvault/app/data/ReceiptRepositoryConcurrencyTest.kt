@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
@@ -74,16 +75,14 @@ class ReceiptRepositoryConcurrencyTest {
     private fun latch() = CountDownLatch(1).also { latches += it }
 
     private fun repository(
-        beforeStorageLock: (File) -> Unit = {},
-        afterCommit: (File) -> Unit = {},
+        files: ReceiptFiles = this.files,
+        headerCheck: (File) -> Boolean = { ReceiptStager.hasImageBounds(it) },
     ) = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver, headerCheck),
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
         isDatabaseFailed = failed::get,
-        beforeStorageLockForTest = beforeStorageLock,
-        afterCommitForTest = afterCommit,
     )
 
     /**
@@ -165,7 +164,7 @@ class ReceiptRepositoryConcurrencyTest {
 
         try {
             runBlocking { withTimeout(10_000) { repository().createReceipt(listOf(uri), ReceiptSource.IMPORT) } }
-            fail("The save must be refused once the status is FAILED")
+            fail("The save must be refused once the status is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }
@@ -179,29 +178,33 @@ class ReceiptRepositoryConcurrencyTest {
     @Test
     fun aSaveCancelledWhileWaitingForTheStorageLock_cleansItsStaging_andCommitsNothing() {
         // One repository (one storage lock). Save A holds the lock: its commit blocks right after its move into
-        // receipts/. Save B prepares fully and stops right before waiting for the lock until the test has cancelled
+        // receipts/. Save B stops at the header check of its only page, once that is staged, until the test has cancelled
         // it, so the cancellation is observed exactly at the wait for the lock (its next and only suspension point,
         // while A still holds the lock).
         val holdingLock = latch()
         val releaseLock = latch()
-        val reachedLock = latch()
+        val staged = latch()
         val cancelled = latch()
-        val seamCalls = AtomicInteger()
+        val headerChecks = AtomicInteger()
         val commits = AtomicInteger()
         var waiterStagingDir: File? = null
         val repo = repository(
-            beforeStorageLock = { dir ->
-                if (seamCalls.incrementAndGet() == 2) {
-                    waiterStagingDir = dir
-                    reachedLock.countDown()
+            files = HookedReceiptFiles(
+                context,
+                afterCommit = {
+                    if (commits.incrementAndGet() == 1) {
+                        holdingLock.countDown()
+                        check(releaseLock.await(20, TimeUnit.SECONDS))
+                    }
+                },
+            ),
+            headerCheck = { page ->
+                if (headerChecks.incrementAndGet() == 2) {
+                    waiterStagingDir = page.parentFile
+                    staged.countDown()
                     check(cancelled.await(20, TimeUnit.SECONDS)) { "The test never cancelled the second save" }
                 }
-            },
-            afterCommit = {
-                if (commits.incrementAndGet() == 1) {
-                    holdingLock.countDown()
-                    check(releaseLock.await(20, TimeUnit.SECONDS))
-                }
+                ReceiptStager.hasImageBounds(page)
             },
         )
         val holder = scope.async {
@@ -212,7 +215,7 @@ class ReceiptRepositoryConcurrencyTest {
         val waiter = scope.async {
             repo.createReceipt(listOf(registerContentUri(context, "waiter", jpegBytes())), ReceiptSource.IMPORT)
         }
-        await(reachedLock, "the second save is prepared and about to wait for the lock")
+        await(staged, "the second save has staged its page")
         val waiterStaging = checkNotNull(waiterStagingDir)
         assertEquals("B's page is staged", 1, filesBelow(waiterStaging).size)
 

@@ -14,6 +14,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ExportResult
@@ -45,7 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * When the app starts text recognition runs: once the database is READY, after every save (scan or Photos), and when an
+ * When the app starts text recognition runs: once the database is Ready, after every save (scan or Photos), and when an
  * export or import ends; never before the database is open or after it failed. A run that cannot be started never fails
  * a save (docs/CONSTRAINTS.md, rule 18). An export opens its document only once the page being read is finished.
  */
@@ -142,13 +143,13 @@ class RecognitionStartTest {
             val trashed = container.database.findReceiptByUuid(scanned)!!
             assertEquals(1, repository.deletePermanently(listOf(TrashedRef(trashed.id, trashed.deletedAt!!))).deleted)
         }
-        assertTrue(container.archiveJobs.checkRestore(docs.uri("backup.zip")))
-        runBlocking { withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.RestoreReady } } }
-        assertTrue(container.archiveJobs.confirmRestore())
+        assertTrue(container.archiveJobs.checkImport(docs.uri("backup.zip")))
+        runBlocking { withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.ImportReady } } }
+        assertTrue(container.archiveJobs.confirmImport())
         val finished = runBlocking {
-            withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.RestoreFinished } }
+            withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.ImportFinished } }
         }
-        assertEquals(1, (finished as ArchiveJobState.RestoreFinished).summary.added)
+        assertEquals(1, (finished as ArchiveJobState.ImportFinished).summary.added)
         assertEquals(4, requests.get())
         container.archiveJobs.acknowledge()
         awaitRequests(5)
@@ -226,7 +227,7 @@ class RecognitionStartTest {
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
         runBlocking { container.pageRecognition.readPendingPages() }
 
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertEquals(0, requests.get())
         assertEquals(0, recognized.get())
     }
@@ -242,7 +243,7 @@ class RecognitionStartTest {
         scan(container)
         import(container)
 
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         val pages = container.database.allPages()
         assertEquals(2, pages.size)
         assertTrue(pages.all { it.ocrStatus == OcrStatus.PENDING && it.ocrAttempts == 0 })
@@ -256,7 +257,7 @@ class RecognitionStartTest {
             val repository = ReceiptRepository(
                 dao = database.receiptDao(),
                 files = ReceiptFiles(context.filesDir, context.cacheDir),
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(ReceiptFiles(context.filesDir, context.cacheDir), context.contentResolver),
                 clock = clock,
                 onPagesAdded = { throw IllegalStateException("cannot start") },
             )

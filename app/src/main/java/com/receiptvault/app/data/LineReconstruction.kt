@@ -78,11 +78,13 @@ object LineReconstruction {
         var slopes = SlopeField(receipt, unit)
         val rows = mutableListOf<Row>()
         fun addToRows(groups: List<Group>) = groups.sortedBy { it.left }.forEach { group ->
-            attach(group, rows, slopes, unit, ROW_TOLERANCE) ?: rows.add(Row(group))
+            val row = rowContinuedBy(group, rows, slopes, unit, ROW_TOLERANCE)
+            if (row != null) row.groups += group else rows += Row(group)
         }
         addToRows(main)
-        val amounts = amountsColumn(columns.filter { it !== main }, main, rows, slopes, unit)
-        columns.filter { it !== main }
+        val others = columns.filter { it !== main }
+        val amounts = amountsColumn(others, main, rows, slopes, unit)
+        others
             .sortedBy { column -> distance(column, receipt) }
             .forEach { column ->
                 val isAmounts = column === amounts
@@ -90,7 +92,7 @@ object LineReconstruction {
                 val tolerance = if (isAmounts) ROW_TOLERANCE else ALIGNED_TOLERANCE
                 val share = if (isAmounts) ALIGNED_AMOUNTS_SHARE else ALIGNED_SHARE
                 val trial = SlopeField(receipt + column, unit)
-                val aligned = column.count { group -> attach(group, rows, trial, unit, tolerance, dryRun = true) != null }
+                val aligned = column.count { group -> rowContinuedBy(group, rows, trial, unit, tolerance) != null }
                 if (aligned < share * min(column.size, rows.size)) return@forEach
                 receipt += column
                 slopes = trial
@@ -420,22 +422,12 @@ object LineReconstruction {
     }
 
     /**
-     * Adds [group] to the row it continues best: the group lies beside the row, left or right (overlapping it by at most
-     * half a word height), and its level at its end nearest the row is within [tolerance] word heights of the row's
-     * continued level there. Returns that row, or null when none fits. With [dryRun], only finds it.
+     * The row [group] continues best, or null when none fits: the group lies beside the row, left or right (overlapping
+     * it by at most half a word height), and its level at its end nearest the row is within [tolerance] word heights of
+     * the row's continued level there.
      */
-    private fun attach(
-        group: Group,
-        rows: List<Row>,
-        slopes: SlopeField,
-        unit: Double,
-        tolerance: Double,
-        dryRun: Boolean = false,
-    ): Row? {
-        val row = nearestRow(group, rows, slopes, unit)?.takeIf { it.second <= tolerance * max(unit, group.height) }?.first
-        if (row != null && !dryRun) row.groups += group
-        return row
-    }
+    private fun rowContinuedBy(group: Group, rows: List<Row>, slopes: SlopeField, unit: Double, tolerance: Double): Row? =
+        nearestRow(group, rows, slopes, unit)?.takeIf { it.second <= tolerance * max(unit, group.height) }?.first
 
     /** The row [group] lies beside whose continued level is nearest its own, and how far that is. */
     private fun nearestRow(group: Group, rows: List<Row>, slopes: SlopeField, unit: Double): Pair<Row, Double>? = rows

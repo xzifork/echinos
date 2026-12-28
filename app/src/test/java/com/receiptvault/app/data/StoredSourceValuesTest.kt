@@ -75,7 +75,7 @@ class StoredSourceValuesTest {
         assertEquals(mapOf(scanned to "scan", imported to "import"), archivedSources())
 
         vault.wipe()
-        vault.restore(vault.docs.uri("backup.zip"))
+        vault.importBackup(vault.docs.uri("backup.zip"))
         assertEquals("scan", storedSource(scanned))
         assertEquals("import", storedSource(imported))
     }

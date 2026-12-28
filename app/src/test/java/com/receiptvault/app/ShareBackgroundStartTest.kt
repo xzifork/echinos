@@ -124,7 +124,7 @@ class ShareBackgroundStartTest {
         assertEquals(ListenableWorker.Result.success(), runRecognitionWorker(app))
 
         // Nothing else happened: no database open (its files are untouched), no safety copy, no finished delete, no purge.
-        assertEquals(DatabaseStatus.OPENING, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, container.databaseStatus.value)
         assertFalse(container.database.isOpen)
         assertEquals(databaseFilesBefore, snapshot(databaseDir))
         assertFalse(backups.exists())
@@ -139,7 +139,7 @@ class ShareBackgroundStartTest {
         // The owner opens the app: the start-up work runs, all of it.
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.joinStartup()
-            assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+            assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
             assertFalse("The expired receipt is purged", files.receiptDir(EXPIRED).exists())
             assertFalse("The interrupted delete is finished", files.receiptDir(DELETED).exists())
             assertEquals(emptyList<String>(), files.deleteMarkerNames())
@@ -246,14 +246,14 @@ class ShareBackgroundStartUpgradeTest {
         val page = container.receiptFiles.pageFile(ShareBackgroundStartTest.ACTIVE, ShareBackgroundStartTest.PAGE)
         assertArrayEquals(ShareBackgroundStartTest.PAGE_BYTES, readThroughTheProvider(app, page))
 
-        assertEquals(DatabaseStatus.OPENING, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, container.databaseStatus.value)
         assertFalse(container.database.isOpen)
         assertFalse("No safety copy in a provider-only start", backups.exists())
         assertArrayEquals("The version-1 file is untouched", before, databaseFile.readBytes())
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             scenario.joinStartup()
-            assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+            assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
             val copies = backups.listFiles().orEmpty().map { it.name }
             assertEquals(1, copies.size)
             assertTrue(copies.single(), copies.single().endsWith("-v1-to-v${ReceiptDatabase.VERSION}"))

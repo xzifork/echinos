@@ -11,5 +11,5 @@ stdlib=$(newest $kotlin kotlin-stdlib)
 compiler=$stdlib:$(newest $kotlin kotlin-compiler-embeddable):$(newest $kotlin kotlin-script-runtime):$(newest $kotlin kotlin-reflect):$(newest $kotlin kotlin-daemon-embeddable):$(newest org.jetbrains.kotlinx kotlinx-coroutines-core-jvm):$(newest org.jetbrains annotations)
 classes=$(mktemp -d); trap 'rm -rf "$classes"' EXIT
 java -cp "$compiler" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -nowarn -no-stdlib -no-reflect -cp "$stdlib" -d "$classes" \
-  "$here"/*.kt "$src/StoredValues.kt" "$src/LineReconstruction.kt" "$src"/extraction/*.kt
+  "$here"/*.kt "$src/StoredValues.kt" "$src/Utf16.kt" "$src/LineReconstruction.kt" "$src"/extraction/*.kt
 java -cp "$classes:$stdlib" BenchKt "$out" "$@"

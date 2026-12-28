@@ -11,6 +11,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.TrashedRef
@@ -76,7 +77,7 @@ class ArchiveExportTest {
     }
 
     private val repo by lazy {
-        ReceiptRepository(database.receiptDao(), files, context.contentResolver, clock)
+        ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock)
     }
 
     private fun exporter(
@@ -185,6 +186,28 @@ class ArchiveExportTest {
         }
         // An export never writes to the database or filesDir.
         assertEquals(before, appFiles())
+    }
+
+    @Test
+    fun pageOrderFollowsPageIndex_evenWhenRowIdsDisagree() = runTest {
+        val first = jpegBytes(width = 42)
+        val second = jpegBytes(width = 53)
+        val uuid = save(listOf(first, second))
+        val names = pageFilesOf(uuid).map { it.name }
+        // Put the first page after the second, leaving a gap in the stored indexes.
+        database.openHelper.writableDatabase.execSQL("UPDATE receipt_pages SET page_index = 2 WHERE page_index = 0")
+
+        val result = export() as ExportResult.Saved
+
+        assertEquals(2, result.pageCount)
+        val file = docs.file(docs.uri("backup.zip"))
+        ArchiveReader().open(FileInputStream(file), strict = true).use { session ->
+            assertEquals(names.reversed(), session.index.receipts.single().pages.map { it.fileName })
+        }
+        ZipFile(file).use { zip ->
+            assertArrayEquals(second, zip.getInputStream(zip.getEntry("receipts/$uuid/1.jpg")).readBytes())
+            assertArrayEquals(first, zip.getInputStream(zip.getEntry("receipts/$uuid/2.jpg")).readBytes())
+        }
     }
 
     /** Values no app version writes, put into the database by hand: the receipt is exported all the same, and imports. */
@@ -423,7 +446,7 @@ class ArchiveExportTest {
         )
         val result = runBlocking {
             exporter.export(docs.uri("backup.zip"), cancel) { progress ->
-                if (progress.phase == ExportPhase.READING) cancel.cancel()
+                if (progress.phase == ArchivePhase.READING) cancel.cancel()
             }
         }
 
@@ -506,17 +529,17 @@ class ArchiveExportTest {
             assertEquals("receipts/$intact/1.jpg", ArchiveFormat.pageEntryName(intact, 0, entry.page.extension))
         }
 
-        // The archive is restorable: on an empty phone both receipts come back with the pages the backup holds.
+        // The archive can be imported: on an empty phone both receipts come back with the pages the backup holds.
         val emptyPhone = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         try {
             context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
-            val restorer = ArchiveRestorer(
-                ReceiptRepository(emptyPhone.receiptDao(), files, context.contentResolver, clock),
+            val importer = ArchiveImporter(
+                ReceiptRepository(emptyPhone.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock),
                 files,
                 docs.documents,
                 clock,
             )
-            val summary = runBlocking { restorer.restore(docs.uri("backup.zip"), CancelSignal()) {} }
+            val summary = runBlocking { importer.import(docs.uri("backup.zip"), CancelSignal()) {} }
             assertEquals(2, summary.added)
             assertEquals(0, summary.failed)
             assertEquals(1, emptyPhone.pagesOfReceipt(emptyPhone.findReceiptByUuid(intact)!!.id).size)
@@ -563,7 +586,7 @@ class ArchiveExportTest {
             }
         }
         val exporter = ArchiveExporter(
-            repository = ReceiptRepository(odd, files, context.contentResolver, clock),
+            repository = ReceiptRepository(odd, files, ReceiptStager(files, context.contentResolver), clock),
             files = files,
             documents = docs.documents,
             clock = clock,
@@ -606,7 +629,7 @@ class ArchiveExportTest {
             override suspend fun allReceiptsWithPages(): List<ReceiptWithPages> = throw SQLiteException("disk I/O error")
         }
         val exporter = ArchiveExporter(
-            repository = ReceiptRepository(failing, files, context.contentResolver, clock),
+            repository = ReceiptRepository(failing, files, ReceiptStager(files, context.contentResolver), clock),
             files = files,
             documents = docs.documents,
             clock = clock,

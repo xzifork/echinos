@@ -1,6 +1,7 @@
 package com.receiptvault.app.ui.home
 
 import androidx.compose.runtime.Immutable
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.dayAdded
 import java.time.LocalDate
 import java.time.LocalTime
@@ -42,9 +43,27 @@ sealed interface HomeListItem {
         override val key: String get() = "month-$yearMonth"
     }
 
-    /** A receipt; [addedOn] is the day it was added, for a row that stands there because it has no date; else null. */
-    data class Receipt(val row: ReceiptRow, val dayStub: DayStub, val addedOn: LocalDate? = null) : HomeListItem {
+    /**
+     * A receipt; [addedOn] is the day it was added, for a row that stands there because it has no date; else null. [match]
+     * says where the words of a search were found.
+     */
+    data class Receipt(
+        val row: ReceiptRow,
+        val dayStub: DayStub,
+        val addedOn: LocalDate? = null,
+        val match: SearchMatch? = null,
+    ) : HomeListItem {
         override val key: String get() = "receipt-${row.id}"
+    }
+
+    /** "Found in the text", above the results whose words are only in the text read from them. */
+    data object InTextHeader : HomeListItem {
+        override val key: String get() = "in-text"
+    }
+
+    /** "No receipts found", with what helps; [unreadCount] receipts are not read yet and may match later. */
+    data class NothingFound(val hasWords: Boolean, val filterCount: Int, val unreadCount: Int) : HomeListItem {
+        override val key: String get() = "nothing-found"
     }
 }
 
@@ -66,7 +85,7 @@ fun receiptListItems(rows: List<ReceiptRow>, lastAdded: List<String>, zone: Zone
 
     val latestUuids = latest.mapTo(HashSet()) { it.uuid }
     val days = rows.filter { it.uuid !in latestUuids }.map { row ->
-        (row.values.date ?: dayAdded(row.addedAtMillis, zone)) to row
+        (row.values.date ?: row.dayAdded(zone)) to row
     }
     var month: YearMonth? = null
     var shownDay: LocalDate? = null
@@ -87,7 +106,10 @@ fun receiptListItems(rows: List<ReceiptRow>, lastAdded: List<String>, zone: Zone
     return items
 }
 
-private fun ReceiptRow.ownDay(withMonth: Boolean): DayStub =
+/** The day the receipt was added, by which the list orders one without a date. */
+internal fun ReceiptRow.dayAdded(zone: ZoneId): LocalDate = dayAdded(addedAtMillis, zone)
+
+internal fun ReceiptRow.ownDay(withMonth: Boolean): DayStub =
     values.date?.let { DayStub.Day(it, values.isDateUnsure, withMonth) } ?: DayStub.NoDate(isRead)
 
 private const val MONTH_LABEL_DAY = 15

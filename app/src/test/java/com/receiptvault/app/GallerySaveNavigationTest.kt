@@ -13,20 +13,16 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
-import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.testutil.FakeMediaStore
 import com.receiptvault.app.testutil.GalleryTestApp
-import com.receiptvault.app.testutil.jpegBytes
-import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.awaitTheList
+import com.receiptvault.app.testutil.saveScan
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -70,12 +66,8 @@ class GallerySaveNavigationTest {
     }
 
     private fun openAReceiptAndSaveIt(pages: Int) {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
-            val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "gallery_nav_$it.jpg", jpegBytes()) }
-            container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        }
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan(pages) }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(HomeTestTags.RECEIPT_ROW).performClick()
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SAVE_TO_GALLERY), timeoutMillis = 10_000)

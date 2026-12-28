@@ -82,14 +82,14 @@ class ArchiveJsonTest {
 
     private fun readManifest(text: String) = ArchiveJson.readManifest(text.toByteArray(Charsets.UTF_8))
 
-    private fun assertRefused(reason: RestoreRefusal, block: () -> Unit) {
+    private fun assertRefused(reason: ImportRefusal, block: () -> Unit) {
         val e = assertThrows(ArchiveRefusedException::class.java) { block() }
         assertEquals(e.message, reason, e.reason)
     }
 
-    private fun assertReceiptsDamaged(text: String) = assertRefused(RestoreRefusal.DAMAGED) { readReceipts(text) }
+    private fun assertReceiptsDamaged(text: String) = assertRefused(ImportRefusal.DAMAGED) { readReceipts(text) }
 
-    private fun assertManifestDamaged(text: String) = assertRefused(RestoreRefusal.DAMAGED) { readManifest(text) }
+    private fun assertManifestDamaged(text: String) = assertRefused(ImportRefusal.DAMAGED) { readManifest(text) }
 
     // ---- Writer ----
 
@@ -107,7 +107,7 @@ class ArchiveJsonTest {
     }
 
     @Test
-    fun isWritable_refusesWhatRestoreWouldRefuse() {
+    fun isWritable_refusesWhatImportWouldRefuse() {
         val good = receipts[0]
         assertTrue(ArchiveJson.isWritable(good))
         assertFalse(ArchiveJson.isWritable(good.copy(uuid = "NOT-A-UUID")))
@@ -119,16 +119,6 @@ class ArchiveJsonTest {
         assertFalse(ArchiveJson.isWritable(good.copy(note = "lone \uD83E surrogate")))
         assertFalse(ArchiveJson.isWritable(good.copy(pages = good.pages + good.pages[0])))
         assertTrue(ArchiveJson.isWritable(good.copy(pages = emptyList())))
-    }
-
-    @Test
-    fun replaceLoneSurrogates_replacesOnlyUnpairedOnes() {
-        assertEquals("plain", ArchiveJson.replaceLoneSurrogates("plain"))
-        assertEquals("a \uD83E\uDDFE b", ArchiveJson.replaceLoneSurrogates("a \uD83E\uDDFE b"))
-        assertEquals("\uFFFDx", ArchiveJson.replaceLoneSurrogates("\uD83Ex"))
-        assertEquals("x\uFFFD", ArchiveJson.replaceLoneSurrogates("x\uDDFE"))
-        assertEquals("\uFFFD\uD83E\uDDFE\uFFFD", ArchiveJson.replaceLoneSurrogates("\uDDFE\uD83E\uDDFE\uD83E"))
-        assertTrue(ArchiveJson.isWellFormedUtf16(ArchiveJson.replaceLoneSurrogates("\uD83E\uD83E\uDDFE\uDDFE\uDDFE")))
     }
 
     // ---- receipts.json reader ----
@@ -263,7 +253,7 @@ class ArchiveJsonTest {
         val version1 = ArchiveFormat.VALUE_KEYS.fold(oneReceipt()) { json, key -> json.replaceFirst("\"$key\": null, ", "") }
         assertEquals(ReceiptValues(), readVersion1(version1).single().values)
         // Neither version takes the other's receipts.
-        assertRefused(RestoreRefusal.DAMAGED) { readVersion1(oneReceipt()) }
+        assertRefused(ImportRefusal.DAMAGED) { readVersion1(oneReceipt()) }
         assertReceiptsDamaged(version1)
     }
 
@@ -351,10 +341,10 @@ class ArchiveJsonTest {
             it[index] = 0xA9.toByte()
             it[index + 1] = ' '.code.toByte()
         }
-        assertRefused(RestoreRefusal.DAMAGED) { ArchiveJson.readReceipts(ByteArrayInputStream(damaged), 2) }
+        assertRefused(ImportRefusal.DAMAGED) { ArchiveJson.readReceipts(ByteArrayInputStream(damaged), 2) }
         // A byte order mark is not allowed either.
         val bom = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + bytes
-        assertRefused(RestoreRefusal.DAMAGED) { ArchiveJson.readReceipts(ByteArrayInputStream(bom), 2) }
+        assertRefused(ImportRefusal.DAMAGED) { ArchiveJson.readReceipts(ByteArrayInputStream(bom), 2) }
     }
 
     // ---- Size caps (enforced while reading the entries) ----
@@ -373,12 +363,12 @@ class ArchiveJsonTest {
         // Within the caps: read.
         ArchiveReader().open(ByteArrayInputStream(bytes)).use { assertEquals(receipts, it.index.receipts) }
         // manifest.json one byte above its cap.
-        assertRefused(RestoreRefusal.DAMAGED) {
+        assertRefused(ImportRefusal.DAMAGED) {
             ArchiveReader(ArchiveReader.Limits(manifestMaxBytes = writtenManifest().toByteArray().size - 1L))
                 .open(ByteArrayInputStream(bytes))
         }
         // receipts.json above its cap.
-        assertRefused(RestoreRefusal.DAMAGED) {
+        assertRefused(ImportRefusal.DAMAGED) {
             ArchiveReader(ArchiveReader.Limits(receiptsMaxBytes = 100)).open(ByteArrayInputStream(bytes))
         }
         // The real caps: 64 KiB and 64 MiB.
@@ -392,10 +382,10 @@ class ArchiveJsonTest {
 
     @Test
     fun manifest_formatDecidesNotABackup() {
-        assertRefused(RestoreRefusal.NOT_BACKUP) { readManifest(validManifest.replace("receipt-vault-archive", "other-archive")) }
-        assertRefused(RestoreRefusal.NOT_BACKUP) { readManifest(validManifest.replace("\"format\": \"receipt-vault-archive\",", "")) }
-        assertRefused(RestoreRefusal.NOT_BACKUP) { readManifest("""{"format": 1, "format_version": 1}""") }
-        assertRefused(RestoreRefusal.NOT_BACKUP) { readManifest("""{"something": "else"}""") }
+        assertRefused(ImportRefusal.NOT_BACKUP) { readManifest(validManifest.replace("receipt-vault-archive", "other-archive")) }
+        assertRefused(ImportRefusal.NOT_BACKUP) { readManifest(validManifest.replace("\"format\": \"receipt-vault-archive\",", "")) }
+        assertRefused(ImportRefusal.NOT_BACKUP) { readManifest("""{"format": 1, "format_version": 1}""") }
+        assertRefused(ImportRefusal.NOT_BACKUP) { readManifest("""{"something": "else"}""") }
     }
 
     @Test
@@ -407,12 +397,12 @@ class ArchiveJsonTest {
         assertManifestDamaged(validManifest.replace("\"format_version\": 2", "\"format_version\": \"2\""))
         assertManifestDamaged(validManifest.replace("\"format_version\": 2", "\"format_version\": 2.0"))
         assertManifestDamaged(validManifest.replace("\"format_version\": 2,", ""))
-        assertRefused(RestoreRefusal.NEWER) { readManifest(validManifest.replace("\"format_version\": 2", "\"format_version\": 3")) }
-        assertRefused(RestoreRefusal.NEWER) {
+        assertRefused(ImportRefusal.NEWER) { readManifest(validManifest.replace("\"format_version\": 2", "\"format_version\": 3")) }
+        assertRefused(ImportRefusal.NEWER) {
             readManifest(validManifest.replace("\"format_version\": 2", "\"format_version\": 99999999999999"))
         }
         // A newer manifest with new fields (in any order, nested) is "made by a newer version", never damaged.
-        assertRefused(RestoreRefusal.NEWER) {
+        assertRefused(ImportRefusal.NEWER) {
             readManifest(
                 """{"encryption": {"kind": ["aes", 1, null, true]}, "format_version": 3, "format": "receipt-vault-archive"}""",
             )

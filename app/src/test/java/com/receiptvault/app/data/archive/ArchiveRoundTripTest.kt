@@ -41,10 +41,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Export, wipe, restore: every column of every restored receipt and page equals the original (only local row ids
+ * Export, wipe, import: every column of every imported receipt and page equals the original (only local row ids
  * differ), every page file is byte-identical and in the same order, `captured_at == added_at` stays exactly true where
  * it was, a receipt in the trash comes back into the trash with its days left, one whose 30 days are over is not
- * restored and is counted, and the list order is identical. Text recognition results are not exported: every restored
+ * imported and is counted, and the list order is identical. Text recognition results are not exported: every imported
  * page is pending again, and the rules run again on it.
  *
  * Every schema change extends this test (docs/CONSTRAINTS.md, rule 13; ArchiveColumnCoverageTest).
@@ -68,7 +68,7 @@ class ArchiveRoundTripTest {
     }
 
     @Test
-    fun exportWipeRestore_givesBackEveryColumnAndEveryByte() {
+    fun exportWipeImport_givesBackEveryColumnAndEveryByte() {
         // T0: a receipt that will be in the trash for more than 30 days at the export, and a one-page scan.
         val expired = vault.scan(jpegBytes(color = Color.DKGRAY))
         val onePage = vault.scan(noisyJpegBytes())
@@ -157,18 +157,18 @@ class ArchiveRoundTripTest {
         vault.wipe()
         assertTrue(vault.snapshot().isEmpty())
 
-        val summary = vault.restore(vault.docs.uri("backup.zip"))
+        val summary = vault.importBackup(vault.docs.uri("backup.zip"))
 
         // The expired receipt is neither added nor counted.
-        assertEquals(RestoreSummary(added = 6, addedToTrash = 1), summary)
+        assertEquals(ImportSummary(added = 6, addedToTrash = 1), summary)
         assertEquals(1, vault.trashUuids().size)
 
         // Every column of every receipt and page equals the original (page file names and order included), in the
-        // same relative order; the expired receipt is not restored.
-        val restored = vault.snapshot()
-        assertEquals(original.filter { it.entity.uuid != expired }, restored)
+        // same relative order; the expired receipt is not imported.
+        val imported = vault.snapshot()
+        assertEquals(original.filter { it.entity.uuid != expired }, imported)
         assertNull(vault.database.findReceiptByUuid(expired))
-        restored.forEach { s ->
+        imported.forEach { s ->
             val bytes = vault.pageFiles(s.entity.uuid).map { it.readBytes() }
             originalBytes.getValue(s.entity.uuid).zip(bytes).forEach { (a, b) -> assertArrayEquals(a, b) }
         }
@@ -191,16 +191,30 @@ class ArchiveRoundTripTest {
         assertEquals(ReceiptSource.IMPORT, vault.row(formats).source)
         assertTrue(vault.stagingIsEmpty())
         // The receipt directories hold exactly the page files.
-        restored.forEach { s ->
+        imported.forEach { s ->
             assertEquals(s.pageFileNames.sorted(), vault.files.receiptDir(s.entity.uuid).list()!!.sorted())
         }
-        assertEquals(onePage, restored[0].entity.uuid)
-        // Every restored page is read again: pending, no text, no attempt used.
+        assertEquals(onePage, imported[0].entity.uuid)
+        // Every imported page is read again: pending, no text, no attempt used.
         vault.database.allPages().forEach { page ->
             assertEquals(OcrStatus.PENDING, page.ocrStatus)
             assertNull(page.ocrText)
             assertNull(page.ocrConfidences)
             assertEquals(0, page.ocrAttempts)
         }
+    }
+
+    @Test
+    fun aPageWhoseFirstBytesAreDamagedOnThePhone_comesBackAsItWas() {
+        val uuid = vault.scan(noisyJpegBytes(), jpegBytes(width = 48), note = "Warranty")
+        val file = vault.pageFiles(uuid).first()
+        file.writeBytes(file.readBytes().also { it.fill(0, 0, 16) })
+        val original = vault.snapshot()
+        vault.export()
+        vault.wipe()
+
+        assertEquals(ImportSummary(added = 1), vault.importBackup(vault.docs.uri("backup.zip")))
+
+        assertEquals(original, vault.snapshot())
     }
 }

@@ -1,7 +1,5 @@
 package com.receiptvault.app.ui
 
-import android.os.SystemClock
-import android.view.MotionEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.ComponentDialog
 import androidx.compose.material3.SnackbarDuration
@@ -27,10 +25,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.homeActions
+import com.receiptvault.app.testutil.tapOutsideTheLatestDialog
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.components.AppSnackbarTestTags
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeTestTags
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.trash.TrashRow
 import com.receiptvault.app.ui.trash.TrashScreen
@@ -68,17 +69,19 @@ class OverlayTapTest {
     // --- Messages ---
 
     private fun trashRow(id: Long) = TrashRow(
-        id = id,
-        addedAtMillis = 1_795_000_000_000,
-        values = ShownValues("Shop $id", "$1.00"),
-        status = null,
-        isRead = true,
-        pageCount = 1,
-        thumbnail = null,
-        note = null,
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = 1_795_000_000_000,
+            values = ShownValues("Shop $id", "$1.00"),
+            status = null,
+            isRead = true,
+            pageCount = 1,
+            thumbnail = null,
+            note = null,
+            uuid = "uuid-$id",
+        ),
         deletedAtMillis = 1_795_800_000_000 - id,
         daysLeft = 20,
-        uuid = "uuid-$id",
     )
 
     private val trashRows = (1L..12L).map { id ->
@@ -99,7 +102,7 @@ class OverlayTapTest {
                     showEmptyTrashDialog = false,
                     onBack = { calls += "back" },
                     onRowClick = { calls += "open:$it" },
-                    onRestore = { calls += "restore:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = { calls += "empty" },
                     onEmptyTrashConfirm = {},
                     onEmptyTrashDismiss = {},
@@ -153,7 +156,7 @@ class OverlayTapTest {
                     showEmptyTrashDialog = emptyTrashDialog,
                     onBack = { calls += "back" },
                     onRowClick = { calls += "open:$it" },
-                    onRestore = { calls += "restore:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = {
                         calls += "empty"
                         emptyTrashDialog = true
@@ -183,7 +186,7 @@ class OverlayTapTest {
         frames(6)
         assertTrue(dialogShown())
         // The second tap lands outside the question (above it, where Empty trash is).
-        tapOutsideTheLatestDialog()
+        composeRule.tapOutsideTheLatestDialog()
         frames(2)
 
         composeRule.mainClock.autoAdvance = true
@@ -201,7 +204,7 @@ class OverlayTapTest {
         composeRule.mainClock.autoAdvance = false
         composeRule.mainClock.advanceTimeBy(400)
 
-        tapOutsideTheLatestDialog()
+        composeRule.tapOutsideTheLatestDialog()
 
         composeRule.mainClock.autoAdvance = true
         composeRule.waitForIdle()
@@ -241,22 +244,6 @@ class OverlayTapTest {
         assertEquals(listOf("empty", "dismiss"), calls)
     }
 
-    /**
-     * A tap above and left of the newest dialog's window, as the system delivers a touch outside a dialog to it (the
-     * question's window is not the whole screen).
-     */
-    private fun tapOutsideTheLatestDialog() {
-        val dialog = checkNotNull(ShadowDialog.getLatestDialog()) { "No dialog is showing" }
-        composeRule.runOnUiThread {
-            val time = SystemClock.uptimeMillis()
-            listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP).forEach { action ->
-                val event = MotionEvent.obtain(time, time, action, -10f, -10f, 0)
-                dialog.dispatchTouchEvent(event)
-                event.recycle()
-            }
-        }
-    }
-
     /** Back, as the system sends it to the newest dialog or sheet window (which has its own Back dispatcher). */
     private fun latestDialogBack() {
         val dialog = checkNotNull(ShadowDialog.getLatestDialog() as? ComponentDialog) { "No dialog is showing" }
@@ -277,7 +264,7 @@ class OverlayTapTest {
                     restoringIds = emptySet(),
                     isEmptying = false,
                     showEmptyTrashDialog = false,
-                    onBack = {}, onRowClick = { calls += "open:$it" }, onRestore = { calls += "restore:$it" },
+                    onBack = {}, onRowClick = { calls += "open:$it" }, onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = {}, onEmptyTrashConfirm = {}, onEmptyTrashDismiss = {},
                 )
             }
@@ -318,21 +305,21 @@ class OverlayTapTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = emptyList(),
-                    isSaving = false,
-                    showScanHint = scanHint,
-                    onScanClick = {
-                        calls += "scan"
-                        scanHint = true
-                    },
-                    onImportClick = { calls += "import" },
-                    onScanHintConfirm = { calls += "hintConfirm" },
-                    onScanHintDismiss = {
-                        calls += "hintDismiss"
-                        scanHint = false
-                    },
-                    onExportClick = { calls += "export" },
-                    onRestoreClick = { calls += "restore" },
+                    state = HomeUiState(listItems = emptyList(), showScanHint = scanHint),
+                    actions = homeActions(
+                        onScanClick = {
+                            calls += "scan"
+                            scanHint = true
+                        },
+                        onImportClick = { calls += "import" },
+                        onScanHintConfirm = { calls += "hintConfirm" },
+                        onScanHintDismiss = {
+                            calls += "hintDismiss"
+                            scanHint = false
+                        },
+                        onExportClick = { calls += "export" },
+                        onImportBackupClick = { calls += "import backup" },
+                    ),
                 )
             }
         }

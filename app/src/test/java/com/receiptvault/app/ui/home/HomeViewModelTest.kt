@@ -10,12 +10,20 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
 import com.receiptvault.app.data.AppPreferences
+import com.receiptvault.app.data.PageText
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEdit
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
+import com.receiptvault.app.data.TrashedRef
+import com.receiptvault.app.data.extraction.ReceiptRules
+import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
+import com.receiptvault.app.testutil.allPages
+import com.receiptvault.app.testutil.allReceipts
 import com.receiptvault.app.testutil.avifBytes
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
@@ -28,6 +36,8 @@ import com.receiptvault.app.testutil.registerContentUri
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -40,12 +50,18 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -77,7 +93,7 @@ class HomeViewModelTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
-        files = ReceiptFiles(context.filesDir, context.cacheDir)
+        files = HookedReceiptFiles(context, afterCommit = { saveGate?.await(10, TimeUnit.SECONDS) })
         preferences = AppPreferences(context)
         saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
@@ -107,9 +123,8 @@ class HomeViewModelTest {
     ) = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
-        afterCommitForTest = { saveGate?.await(10, TimeUnit.SECONDS) },
         isDatabaseFailed = isDatabaseFailed,
     )
 
@@ -354,6 +369,30 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun twoEqualFailures_showOneAfterTheOther_andMovedToTrashBeforeThem() {
+        val vm = HomeViewModel(repository(), files, preferences, saveScope, onListLoadFailed = {}).also { shownMessages[it] = ArrayDeque() }
+        repeat(2) { vm.onScanFinished(listOf(unreadablePhoto("twice-$it"))) }
+        runMainUntil("the saves to finish") { Unit.takeIf { saveScope.coroutineContext.job.children.none() } }
+        mainLooper.idle()
+        vm.onMovedToTrash()
+        // As a snackbar, each stays until it is closed.
+        val closed = Channel<Unit>(Channel.UNLIMITED)
+        vm.viewModelScope.launch {
+            vm.messages.collect {
+                shownMessages.getValue(vm) += it
+                closed.receive()
+            }
+        }
+
+        for (message in listOf(HomeMessage.MovedToTrash, HomeMessage.SaveFailed, HomeMessage.SaveFailed)) {
+            assertEquals(message, vm.awaitMessage())
+            vm.assertNoMessage()
+            closed.trySend(Unit)
+        }
+        vm.assertNoMessage()
+    }
+
+    @Test
     fun firstScanHint_isShownOnce() {
         assertFalse(preferences.scanHintShown)
         val vm = viewModel()
@@ -521,6 +560,24 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theQuestionKeepsThePickedPhotos_alsoWhenThePickersListChanges() {
+        val vm = viewModel()
+        vm.awaitState { it.receipts != null }
+        val bytes = listOf(pngBytes(width = 53), jpegBytes(width = 54))
+        val picked = mutableListOf(photo("kept-b", bytes[0]), photo("kept-a", bytes[1]))
+        vm.onImagesPicked(picked)
+        picked.clear()
+        assertEquals(2, vm.awaitState { it.importChoiceCount != null }.importChoiceCount)
+
+        vm.onCombineChosen()
+
+        vm.awaitState { !it.isSaving && it.receipts?.size == 1 }
+        val pages = pageBytes(receiptsInCreationOrder().single())
+        assertEquals(2, pages.size)
+        bytes.forEachIndexed { i, b -> assertArrayEquals("page $i", b, pages[i]) }
+    }
+
+    @Test
     fun importSeparately_oneReceiptPerPhoto_oneAfterAnotherInTapOrder() {
         val vm = viewModel()
         vm.awaitState { it.receipts != null }
@@ -679,6 +736,7 @@ class HomeViewModelTest {
         vm.onImagesPicked(emptyList())
         vm.assertNoMessage()
         assertNull(vm.currentState().importChoiceCount)
+        assertFalse(vm.currentState().isSaving)
         assertTrue(vm.onImportClick())
         // Scan and Import have separate guards.
         preferences.scanHintShown = true
@@ -727,7 +785,7 @@ class HomeViewModelTest {
         // No message: the database-error screen is showing.
         vm.assertNoMessage()
 
-        // While FAILED, a picked photo is not read at all.
+        // While Failed, a picked photo is not read at all.
         vm.onImagesPicked(listOf(photo("failed-later")))
         vm.onImagesPicked(listOf(photo("failed-later-0"), photo("failed-later-1")))
         assertFalse(vm.currentState().isSaving)
@@ -799,7 +857,7 @@ class HomeViewModelTest {
         assertTrue(items.single { it.row.uuid == uuid }.row.isNew)
         assertEquals(state.receipts, items.map { it.row })
         // The scan stands under "Last added", above the older one's month.
-        assertEquals(HomeListItem.LastAddedHeader, state.listItems!!.first())
+        assertEquals(HomeListItem.LastAddedHeader, state.listItems.first())
         assertEquals(uuid, items.first().row.uuid)
     }
 
@@ -897,14 +955,14 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun receiptsAddedOutsideASave_asByABackupRestore_leaveTheBatch() {
+    fun receiptsAddedOutsideASave_asByABackupImport_leaveTheBatch() {
         preferences.scanHintShown = true
         val repo = repository()
         val vm = viewModel(repo)
         vm.awaitState { it.receipts != null }
-        val marked = vm.scan("before-backup-restore")
+        val marked = vm.scan("before-backup-import")
 
-        // A backup restore writes through the repository and the database, never through this view model.
+        // A backup import writes through the repository and the database, never through this view model.
         runBlocking { repo.createReceipt(listOf(page("from-backup.jpg")), ReceiptSource.SCAN) }
 
         assertEquals(listOf(marked), vm.awaitState { it.receipts?.size == 2 }.marked())
@@ -933,7 +991,7 @@ class HomeViewModelTest {
             ReceiptRepository(
                 dao = database.receiptDao(),
                 files = files,
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(files, context.contentResolver),
                 clock = Clock.fixed(Instant.parse("2026-10-31T23:30:00Z"), ZoneOffset.UTC),
             ).createReceipt(listOf(page("zone.jpg")), ReceiptSource.SCAN)
         }
@@ -1011,6 +1069,234 @@ class HomeViewModelTest {
         assertEquals(uuid, state.scrollToReceiptUuid)
         assertEquals(date, state.receipts!!.single().values.date)
         assertEquals(java.time.YearMonth.of(2026, 3), (state.listItems!!.first() as HomeListItem.MonthHeader).yearMonth)
+    }
+
+    // --- The search ---
+
+    /** Makes [text] what was read from the only page of [uuid]; the values are [merchant] and [date]. */
+    private fun read(uuid: String, merchant: String, date: String? = null, text: String = "", version: Int = ReceiptRules.VERSION) = runBlocking {
+        val id = database.findReceiptByUuid(uuid)!!.id
+        database.receiptDao().finishOcr(database.pagesOfReceipt(id).single().id, "done", text)
+        database.receiptDao().storeExtraction(id, merchant, date, null, null, false, false, null, version)
+    }
+
+    /** Collects the results, too, as the screen does. */
+    private fun searching(vm: HomeViewModel, words: String, date: DateFilter? = null): HomeViewModel {
+        vm.viewModelScope.launch { vm.search.results.collect {} }
+        vm.awaitState { it.receipts != null }
+        vm.onSearchClick()
+        vm.search.change { it.copy(words = words, date = date) }
+        return vm
+    }
+
+    private fun HomeViewModel.awaitFound(what: String, predicate: (List<HomeListItem>) -> Boolean): List<HomeListItem> =
+        runMainUntil(what) { search.results.value?.takeIf { it.criteria == search.current?.criteria }?.items?.takeIf(predicate) }
+
+    private fun List<HomeListItem>.uuids() = filterIsInstance<HomeListItem.Receipt>().map { it.row.uuid }
+
+    private val nothing: (List<HomeListItem>) -> Boolean = { it.firstOrNull() is HomeListItem.NothingFound }
+
+    @Test
+    fun aSearch_followsTheReceipts_andNeverFindsOneInTheTrash() {
+        val repo = repository()
+        val (market, bakery, trashed) = listOf("m.jpg", "b.jpg", "t.jpg").map { runBlocking { repo.createReceipt(listOf(page(it)), ReceiptSource.SCAN) } }
+        read(market, "FRESH MARKET", "2026-10-03")
+        read(bakery, "Harbour Bakery", "2026-11-03", "BREAD\nMARKET BUN")
+        read(trashed, "NIGHT MARKET", "2026-11-04", "MARKET")
+        runBlocking { check(repo.moveToTrash(database.findReceiptByUuid(trashed)!!.id)) }
+        val vm = searching(viewModel(repo), "market")
+
+        val found = vm.awaitFound("both groups") { it.size == 3 }
+        assertEquals(listOf(market, bakery), found.uuids())
+        assertEquals(HomeListItem.InTextHeader, found[1])
+
+        // Corrected, it is no longer a result; restored, the other one is.
+        runBlocking { repo.saveEdit(database.findReceiptByUuid(market)!!.id, ReceiptEdit(merchant = "CORNER SHOP")) }
+        assertEquals(listOf(bakery), vm.awaitFound("the correction") { it.uuids().size == 1 }.uuids())
+        runBlocking { repo.restoreFromTrash(database.findReceiptByUuid(trashed)!!.id) }
+        assertEquals(listOf(trashed, bakery), vm.awaitFound("the restored one") { it.uuids().size == 2 }.uuids())
+
+        // Moved to the trash or deleted, a result leaves.
+        runBlocking { check(repo.moveToTrash(database.findReceiptByUuid(bakery)!!.id)) }
+        assertEquals(listOf(trashed), vm.awaitFound("one less") { it.uuids().size == 1 }.uuids())
+        val inTrash = database.findReceiptByUuid(bakery)!!
+        runBlocking { repo.deletePermanently(listOf(TrashedRef(inTrash.id, inTrash.deletedAt!!))) }
+        runBlocking { check(repo.moveToTrash(database.findReceiptByUuid(trashed)!!.id)) }
+        assertEquals(1, vm.awaitFound("nothing", nothing).size)
+    }
+
+    @Test
+    fun aSearch_writesNothing_andLoadsTheTextsOnlyWhileItIsOpen() {
+        val subscriptions = AtomicInteger(0)
+        val dao = object : DelegatingReceiptDao(database.receiptDao()) {
+            override fun observePageTexts() = real.observePageTexts()
+                .onStart { subscriptions.incrementAndGet() }
+                .onCompletion { subscriptions.decrementAndGet() }
+        }
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
+        read(runBlocking { repo.createReceipt(listOf(page("quiet.jpg")), ReceiptSource.SCAN) }, "FRESH MARKET", "2026-10-03", "EGGS")
+        runBlocking { repo.createReceipt(listOf(page("unread.jpg")), ReceiptSource.SCAN) }
+        val before = Triple(database.allReceipts(), database.allPages(), filesBelow(context.filesDir))
+        val vm = viewModel(repo)
+        vm.awaitState { it.receipts?.size == 2 }
+        assertEquals(0, subscriptions.get())
+
+        searching(vm, "eggs", DateFilter(2026, 10))
+        assertEquals(1, vm.awaitFound("the text") { HomeListItem.InTextHeader in it }.uuids().size)
+        assertEquals(1, subscriptions.get())
+        vm.search.change { Search(from = "1", to = "2") }
+        vm.awaitFound("the total", nothing)
+        vm.search.close()
+
+        runMainUntil("the texts to be let go") { Unit.takeIf { subscriptions.get() == 0 && vm.search.results.value == null } }
+        assertEquals(before, Triple(database.allReceipts(), database.allPages(), filesBelow(context.filesDir)))
+    }
+
+    @Test
+    fun aReadReceipt_doesNotCountAsUnread_whileTheRulesHaveToRunAgain() {
+        val repo = repository()
+        val (outdated, _) = listOf("o.jpg", "u.jpg").map { runBlocking { repo.createReceipt(listOf(page(it)), ReceiptSource.SCAN) } }
+        read(outdated, "FRESH MARKET", version = ReceiptRules.VERSION - 1)
+        val vm = searching(viewModel(repo), "zebra")
+        assertFalse(vm.currentState().receipts!!.single { it.uuid == outdated }.isRead)
+        assertEquals(1, (vm.awaitFound("nothing", nothing).single() as HomeListItem.NothingFound).unreadCount)
+    }
+
+    @Test
+    fun whileTheTextsLoad_onlyMatchesAreShown() {
+        val gate = CompletableDeferred<Unit>()
+        val dao = object : DelegatingReceiptDao(database.receiptDao()) {
+            override fun observePageTexts() = real.observePageTexts().onStart { gate.await() }
+        }
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
+        val uuid = runBlocking { repo.createReceipt(listOf(page("slow.jpg")), ReceiptSource.SCAN) }
+        read(uuid, "FRESH MARKET", text = "EGGS")
+        val vm = searching(viewModel(repo), "fresh")
+        assertEquals(listOf(uuid), vm.awaitFound("the name") { it.isNotEmpty() }.uuids())
+        vm.search.change { it.copy(words = "eggs") }
+        assertEquals(emptyList<HomeListItem>(), vm.awaitFound("an answer") { true })
+        gate.complete(Unit)
+        assertEquals(listOf(uuid), vm.awaitFound("the text") { it.isNotEmpty() }.uuids())
+    }
+
+    @Test
+    fun aFailingTextQuery_failsTheDatabase_likeTheList() {
+        val dao = object : DelegatingReceiptDao(database.receiptDao()) {
+            override fun observePageTexts(): Flow<List<PageText>> = flow { throw IOException("forced") }
+        }
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
+        val failures = AtomicInteger(0)
+        val vm = observe(HomeViewModel(repo, files, preferences, saveScope, onListLoadFailed = { failures.incrementAndGet() }))
+        searching(vm, "market")
+        runMainUntil("the failure") { Unit.takeIf { failures.get() == 1 } }
+    }
+
+    @Test
+    fun awayForLongerThanTheTimeout_theListAndTheResultsAreNeverGone() {
+        val repo = repository()
+        val uuid = runBlocking { repo.createReceipt(listOf(page("back.jpg")), ReceiptSource.SCAN) }
+        read(uuid, "FRESH MARKET")
+        val vm = HomeViewModel(repo, files, preferences, saveScope, onListLoadFailed = {}).also { shownMessages[it] = ArrayDeque() }
+        val screen = vm.viewModelScope.launch {
+            launch { vm.uiState.collect {} }
+            launch { vm.search.results.collect {} }
+        }
+        vm.onSearchClick()
+        vm.search.change { it.copy(words = "market") }
+        vm.awaitFound("the receipt") { it.uuids() == listOf(uuid) }
+        screen.cancel()
+        // The search's query runs on for one timeout, and the list's, which it reads, for another.
+        mainLooper.idleFor(3 * STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        read(uuid, "NIGHT MARKET")
+
+        val lists = mutableListOf<String?>()
+        val found = mutableListOf<Int?>()
+        vm.viewModelScope.launch { vm.uiState.collect { lists += it.receipts?.single()?.values?.merchant } }
+        vm.viewModelScope.launch { vm.search.results.collect { found += it?.items?.size } }
+        runMainUntil("the new name") { Unit.takeIf { lists.lastOrNull() == "NIGHT MARKET" } }
+        assertEquals(setOf<String?>("FRESH MARKET", "NIGHT MARKET"), lists.toSet())
+        assertEquals(setOf<Int?>(1), found.toSet())
+    }
+
+    @Test
+    fun aSearch_survivesAKilledProcess_untilItEnds() {
+        val repo = repository()
+        val handle = SavedStateHandle()
+        val vm = searching(viewModel(repo, handle), "market", DateFilter(2026, 10))
+        vm.search.change { it.copy(from = "4", panel = SearchPanel.TOTAL, shownYear = 2025) }
+        val search = vm.search.current
+        assertEquals(search, viewModel(repo, SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) })).search.current)
+        // Removed from Recents: Android keeps no saved state.
+        assertNull(viewModel(repo).search.current)
+        vm.search.close()
+        assertNull(viewModel(repo, handle).search.current)
+    }
+
+    @Test
+    fun aSaveStartedDuringASearch_endsIt_onlyOnceItSucceeded() {
+        preferences.scanHintShown = true
+        val vm = searching(viewModel(), "market")
+
+        assertTrue(vm.onScanClick())
+        vm.onScanFinished(emptyList())
+        assertNotNull(vm.search.current)
+        vm.onImagesPicked(listOf(unreadablePhoto("search-unreadable")))
+        assertEquals(HomeMessage.ImportFailed, vm.awaitMessage())
+        assertNotNull(vm.search.current)
+        vm.onImagesPicked(listOf(photo("search-gif", gifBytes()), unreadablePhoto("search-unreadable-2")))
+        vm.onImportSeparatelyChosen()
+        assertEquals(HomeMessage.ImportedSome(0, 2), vm.awaitMessage())
+        assertNotNull(vm.search.current)
+
+        saveGate = CountDownLatch(1)
+        vm.onScanFinished(listOf(page("during-search.jpg")))
+        vm.awaitState { it.isSaving }
+        assertNotNull("Not before it is saved", vm.search.current)
+        saveGate!!.countDown()
+        val uuid = vm.awaitState { it.scrollToReceiptUuid != null }.scrollToReceiptUuid
+        assertNull(vm.search.current)
+        assertEquals(receiptsInCreationOrder().single(), uuid)
+
+        searching(vm, "market")
+        vm.onImagesPicked(listOf(photo("search-ok"), unreadablePhoto("search-unreadable-3")))
+        vm.onImportSeparatelyChosen()
+        assertEquals(HomeMessage.ImportedSome(1, 2), vm.awaitMessage())
+        assertNull(vm.search.current)
+    }
+
+    @Test
+    fun aSaveStartedBeforeASearch_leavesItOpen() {
+        val vm = viewModel()
+        vm.awaitState { it.receipts != null }
+        saveGate = CountDownLatch(1)
+        vm.onScanFinished(listOf(page("before-search.jpg")))
+        vm.awaitState { it.isSaving }
+        searching(vm, "market")
+        saveGate!!.countDown()
+        vm.awaitState { !it.isSaving && it.scrollToReceiptUuid != null }
+        assertEquals("market", vm.search.current?.words)
+    }
+
+    @Test
+    fun aDateCorrectedDuringASearch_neverScrollsTheList_alsoNotLater() {
+        val repo = repository()
+        val uuid = runBlocking { repo.createReceipt(listOf(page("trap.jpg")), ReceiptSource.SCAN) }
+        val vm = searching(viewModel(repo), "market")
+        fun correct(date: String) {
+            vm.onDateCorrected(uuid, java.time.LocalDate.parse(date))
+            runBlocking { repo.saveEdit(database.findReceiptByUuid(uuid)!!.id, ReceiptEdit(date = date)) }
+            vm.awaitState { it.receipts?.single()?.values?.date.toString() == date }
+        }
+        correct("2026-03-04")
+        vm.search.close()
+        assertNull(vm.currentState().scrollToReceiptUuid)
+
+        // One the list had not scrolled to when the search opened is given up, too.
+        correct("2026-03-05")
+        assertEquals(uuid, vm.currentState().scrollToReceiptUuid)
+        vm.onSearchClick()
+        vm.search.close()
+        assertNull(vm.currentState().scrollToReceiptUuid)
     }
 
     // --- What the rows and the notice say while nothing can be read ---

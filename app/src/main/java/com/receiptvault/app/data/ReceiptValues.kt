@@ -40,6 +40,11 @@ data class ReceiptValues(
      */
     @ColumnInfo(name = "assumed_currency") val assumedCurrency: String? = null,
 ) {
+    /** Nothing was found and nothing decided: an empty value of the user's is a decision to have none. */
+    val isMerchantMissing: Boolean get() = manualMerchant == null && extractedMerchant == null
+    val isDateMissing: Boolean get() = manualDate == null && extractedDate == null
+    val isTotalMissing: Boolean get() = manualTotal == null && extractedTotal == null
+
     /** The shop name shown, or null when there is none. */
     val merchant: String? get() = (manualMerchant ?: extractedMerchant)?.ifEmpty { null }
 

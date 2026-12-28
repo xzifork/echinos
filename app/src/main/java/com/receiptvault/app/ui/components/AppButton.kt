@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.ui.theme.ReceiptVaultColors
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
-import com.receiptvault.app.ui.theme.ReceiptVaultSpacing
+import com.receiptvault.app.ui.theme.ReceiptVaultSizes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 /**
@@ -73,7 +73,7 @@ object AppButtonTestTags {
 enum class AppButtonSize(internal val height: Dp) {
     Regular(48.dp),
     Small(40.dp),
-    Capture(ReceiptVaultSpacing.captureButtonHeight),
+    Capture(ReceiptVaultSizes.captureButtonHeight),
 }
 
 /**
@@ -178,7 +178,10 @@ private fun AppButtonStyle.colors(c: ReceiptVaultColors): Pair<Color, Color> = w
     AppButtonStyle.RedText -> Color.Transparent to c.red
 }
 
-/** A 48 dp icon-only button in ink, labelled for TalkBack by [contentDescription] (Back, ✕). */
+/**
+ * A 48 dp icon-only button in ink, labelled for TalkBack by [contentDescription] (Back, ✕). [iconModifier] is for an icon
+ * that is smaller or turned.
+ */
 @Composable
 fun AppIconButton(
     @DrawableRes icon: Int,
@@ -186,17 +189,18 @@ fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    iconModifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(ReceiptVaultSpacing.touchTarget),
+        modifier = modifier.size(ReceiptVaultSizes.touchTarget),
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = ReceiptVaultTheme.colors.ink,
             disabledContentColor = ReceiptVaultTheme.colors.disabled,
         ),
     ) {
-        Icon(painter = painterResource(icon), contentDescription = contentDescription)
+        Icon(painter = painterResource(icon), contentDescription = contentDescription, modifier = iconModifier)
     }
 }
 

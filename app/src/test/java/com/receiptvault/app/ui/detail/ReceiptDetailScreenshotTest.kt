@@ -3,10 +3,8 @@ package com.receiptvault.app.ui.detail
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -15,24 +13,20 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
+import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
-import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
@@ -72,8 +66,9 @@ class ReceiptDetailScreenshotTest {
 
         const val SMALL_PHONE = "en-rUS-w360dp-h780dp-xxhdpi"
         const val SMALL_PHONE_DARK = "en-rUS-w360dp-h780dp-night-xxhdpi"
-        const val SMALL_PHONE_ON_ITS_SIDE = "en-rUS-w780dp-h360dp-land-xxhdpi"
-        const val SMALL_PHONE_ON_ITS_SIDE_DARK = "en-rUS-w780dp-h360dp-land-night-xxhdpi"
+
+        const val TABLET = "en-rUS-w1280dp-h800dp-land-xhdpi"
+        const val TABLET_DARK = "en-rUS-w1280dp-h800dp-land-night-xhdpi"
     }
 
     @get:Rule
@@ -97,17 +92,9 @@ class ReceiptDetailScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun setScreen(imageHeight: Int = 1600, content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight).asImage()
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight)
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.waitForIdle()
     }
 
@@ -122,7 +109,7 @@ class ReceiptDetailScreenshotTest {
         showDeletePermanentlyDialog: Boolean = false,
         showShareUnavailable: Boolean = false,
         isSavingToGallery: Boolean = false,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
     ) = setScreen(imageHeight) {
         ReceiptDetailScreen(
@@ -130,29 +117,22 @@ class ReceiptDetailScreenshotTest {
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
-            onBack = {},
-            onMoveToTrashClick = {},
-            onMoveToTrashConfirm = {},
-            onMoveToTrashDismiss = {},
-            onEditClick = {},
-            editorActions = EditorActions(),
             infoExpanded = expanded,
             trash = trash,
             showDeletePermanentlyDialog = showDeletePermanentlyDialog,
             initialPage = initialPage,
-            showShareUnavailable = showShareUnavailable,
-            isSavingToGallery = isSavingToGallery,
-            saveQuestion = saveQuestion,
-            saveNoSpace = saveNoSpace,
+            sharing = SharingUi(
+                showShareUnavailable = showShareUnavailable,
+                isSavingToGallery = isSavingToGallery,
+                pagesToSave = pagesToSave,
+                saveNoSpace = saveNoSpace,
+            ),
+            actions = detailActions(),
         )
     }
 
     private fun capture(name: String) =
         captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
-
-    /** Captures every window, so dialogs are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
 
     // --- Active mode ---
 
@@ -435,19 +415,19 @@ class ReceiptDetailScreenshotTest {
     @Config(qualifiers = SMALL_PHONE_DARK)
     fun detail_edit_date_small_dark() = dateBetweenTheBars("detail_edit_date_small_dark")
 
-    /** On its side the calendar scrolls, and the receipt stays in view. */
+    /** Tablets turn. */
     @Test
-    @Config(qualifiers = "+land")
-    fun detail_edit_date_landscape_light() {
+    @Config(qualifiers = TABLET)
+    fun detail_edit_date_tablet_light() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
-        capture("detail_edit_date_landscape_light")
+        capture("detail_edit_date_tablet_light")
     }
 
     @Test
-    @Config(qualifiers = "+land-night")
-    fun detail_edit_date_landscape_dark() {
+    @Config(qualifiers = TABLET_DARK)
+    fun detail_edit_date_tablet_dark() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
-        capture("detail_edit_date_landscape_dark")
+        capture("detail_edit_date_tablet_dark")
     }
 
     @Test
@@ -506,35 +486,20 @@ class ReceiptDetailScreenshotTest {
 
     /** Where the editor is cut off it fades out: the outline of the field does not reach the keyboard. */
     @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE)
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
     fun theEditor_fadesOut_whereItIsCutOff() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
-        composeRule.applyInsets(keyboard = 200.dp)
+        composeRule.applyInsets(keyboard = 300.dp)
         val image = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).captureToImage()
         val pixels = image.toPixelMap()
         fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
-        val end = image.height - px(200)
+        val end = image.height - px(300)
         val outline = pixels[px(17), end - px(24)]
         val atTheEnd = pixels[px(17), end - 2]
         val background = pixels[px(8), end - 2]
         assertNotEquals(outline, background)
         assertEquals(background.luminance(), atTheEnd.luminance(), 0.1f)
     }
-
-    /** Above the keyboard of a phone on its side, the editor takes all the height for the error. */
-    private fun errorAboveTheKeyboard(name: String) {
-        detail(DetailSamples.unsure, editor = DetailSamples.invalidAmount, imageHeight = LONG_PAPER)
-        composeRule.applyInsets(keyboard = 200.dp)
-        capture(name)
-    }
-
-    @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE)
-    fun detail_edit_error_keyboard_landscape_light() = errorAboveTheKeyboard("detail_edit_error_keyboard_landscape_light")
-
-    @Test
-    @Config(qualifiers = SMALL_PHONE_ON_ITS_SIDE_DARK)
-    fun detail_edit_error_keyboard_landscape_dark() = errorAboveTheKeyboard("detail_edit_error_keyboard_landscape_dark")
 
     /** The save error above the keyboard of a narrow phone. */
     private fun saveErrorAboveTheKeyboard(name: String) {
@@ -671,14 +636,14 @@ class ReceiptDetailScreenshotTest {
 
     @Test
     fun detail_save_question_dialog_light() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("detail_save_question_dialog_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
     fun detail_save_question_dialog_dark() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("detail_save_question_dialog_dark")
     }
 
