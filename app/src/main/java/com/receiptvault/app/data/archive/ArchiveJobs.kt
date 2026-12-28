@@ -25,8 +25,8 @@ sealed interface ArchiveJobState {
     /** Reading the picked file's index for the preview; nothing is changed. */
     data object ImportChecking : ArchiveJobState
 
-    /** The preview of the picked file; the file is kept in memory only. */
-    data class ImportReady(val preview: ImportPreview) : ArchiveJobState
+    /** The preview of the picked file at [uri], which is kept in memory only. */
+    data class ImportReady(val uri: Uri, val preview: ImportPreview) : ArchiveJobState
 
     /** The file cannot be imported; nothing on the phone was changed. Stays until OK. */
     data class ImportRefused(val reason: ImportRefusal, val bytesToFree: Long = 0) : ArchiveJobState
@@ -66,11 +66,9 @@ class ArchiveJobs(
     val state: StateFlow<ArchiveJobState> = _state.asStateFlow()
 
     private val lock = Any()
-    private var cancel: CancelSignal? = null
-    private var pendingImport: Uri? = null
 
-    /** Increases with every job, so a preview check that was cancelled cannot set a state afterwards. */
-    private var generation = 0L
+    /** The Cancel of the latest job. */
+    private var cancel: CancelSignal? = null
 
     /** Starts an export to [uri]. Returns false (and does nothing) unless the state is Idle. */
     fun startExport(uri: Uri): Boolean {
@@ -78,7 +76,6 @@ class ArchiveJobs(
         synchronized(lock) {
             if (_state.value != ArchiveJobState.Idle) return false
             cancel = signal
-            generation++
             _state.value = ArchiveJobState.Exporting()
         }
         scope.launch {
@@ -101,34 +98,16 @@ class ArchiveJobs(
     /** The open screen returned [uri]: checks its index for the preview. Returns false unless the state is Idle. */
     fun checkImport(uri: Uri): Boolean {
         val signal = CancelSignal()
-        val job: Long
         synchronized(lock) {
             if (_state.value != ArchiveJobState.Idle) return false
             cancel = signal
-            job = ++generation
             _state.value = ArchiveJobState.ImportChecking
         }
         scope.launch {
-            val next: ArchiveJobState = try {
-                ArchiveJobState.ImportReady(importer.check(uri, signal))
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: JobCancelledException) {
-                ArchiveJobState.Idle
-            } catch (e: ArchiveRefusedException) {
-                Log.w(TAG, "The file cannot be imported (${e.reason.code}): ${e.message}", e)
-                ArchiveJobState.ImportRefused(e.reason, e.bytesToFree)
-            } catch (e: DatabaseFailedException) {
-                // The database-error screen replaces everything.
-                ArchiveJobState.Idle
-            } catch (e: Throwable) {
-                Log.e(TAG, "The file could not be checked", e)
-                ArchiveJobState.ImportRefused(ImportRefusal.OTHER)
-            }
+            val next = importStep { ArchiveJobState.ImportReady(uri, importer.check(uri, signal)) }
             synchronized(lock) {
-                if (generation != job || _state.value != ArchiveJobState.ImportChecking) return@launch
-                if (next is ArchiveJobState.ImportReady) pendingImport = uri
-                _state.value = next
+                // A Cancel has already gone back to Idle, and another job may run by now.
+                if (!signal.isCancelled) _state.value = next
             }
         }
         return true
@@ -145,37 +124,40 @@ class ArchiveJobs(
         synchronized(lock) {
             val ready = _state.value as? ArchiveJobState.ImportReady ?: return false
             if (ready.preview.toAdd == 0) return false
-            uri = pendingImport ?: return false
-            pendingImport = null
+            uri = ready.uri
             cancel = signal
-            generation++
             _state.value = ArchiveJobState.Importing()
         }
         scope.launch {
-            val next: ArchiveJobState = try {
+            _state.value = importStep {
                 ArchiveJobState.ImportFinished(
                     importer.import(uri, signal) { progress ->
                         _state.update { if (it is ArchiveJobState.Importing) it.copy(progress = progress) else it }
                     },
                 )
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: JobCancelledException) {
-                // Cancelled while the file was checked (phase A): "Import cancelled", nothing added.
-                ArchiveJobState.ImportFinished(ImportSummary(cancelled = true))
-            } catch (e: ArchiveRefusedException) {
-                Log.w(TAG, "The file cannot be imported (${e.reason.code}): ${e.message}", e)
-                if (e.reason == ImportRefusal.RECOGNITION_STUCK) onRecognitionStuck()
-                ArchiveJobState.ImportRefused(e.reason, e.bytesToFree)
-            } catch (e: DatabaseFailedException) {
-                ArchiveJobState.Idle
-            } catch (e: Throwable) {
-                Log.e(TAG, "The import stopped unexpectedly", e)
-                ArchiveJobState.ImportRefused(ImportRefusal.OTHER)
             }
-            _state.value = next
         }
         return true
+    }
+
+    /** The state after [step], the check or the import of a file, also when it throws. */
+    private suspend fun importStep(step: suspend () -> ArchiveJobState): ArchiveJobState = try {
+        step()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: JobCancelledException) {
+        // Cancelled before anything was added: "Import cancelled".
+        ArchiveJobState.ImportFinished(ImportSummary(cancelled = true))
+    } catch (e: ArchiveRefusedException) {
+        Log.w(TAG, "The file cannot be imported (${e.reason.code}): ${e.message}", e)
+        if (e.reason == ImportRefusal.RECOGNITION_STUCK) onRecognitionStuck()
+        ArchiveJobState.ImportRefused(e.reason, e.bytesToFree)
+    } catch (e: DatabaseFailedException) {
+        // The database-error screen replaces everything.
+        ArchiveJobState.Idle
+    } catch (e: Throwable) {
+        Log.e(TAG, "The import stopped unexpectedly", e)
+        ArchiveJobState.ImportRefused(ImportRefusal.OTHER)
     }
 
     /** "Cancel" while a job runs, or on the preview (the picked file is forgotten, nothing is added). */
@@ -195,13 +177,9 @@ class ArchiveJobs(
                 }
                 ArchiveJobState.ImportChecking -> {
                     cancel?.cancel()
-                    generation++
                     _state.value = ArchiveJobState.Idle
                 }
-                is ArchiveJobState.ImportReady -> {
-                    pendingImport = null
-                    _state.value = ArchiveJobState.Idle
-                }
+                is ArchiveJobState.ImportReady -> _state.value = ArchiveJobState.Idle
                 else -> Unit
             }
         }
@@ -214,11 +192,8 @@ class ArchiveJobs(
                 is ArchiveJobState.ExportFinished,
                 is ArchiveJobState.ImportFinished,
                 is ArchiveJobState.ImportRefused,
+                is ArchiveJobState.ImportReady,
                 -> _state.value = ArchiveJobState.Idle
-                is ArchiveJobState.ImportReady -> {
-                    pendingImport = null
-                    _state.value = ArchiveJobState.Idle
-                }
                 else -> Unit
             }
         }
