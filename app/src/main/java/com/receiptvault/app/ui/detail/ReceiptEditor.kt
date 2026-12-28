@@ -46,29 +46,34 @@ data class Suggestions(
 
         /**
          * What the rules read on the pages of [row] now. The found values stored with the receipt come first, also when
-         * the rules would read another one today (the phone's region changed). Empty when the rules fail.
+         * the rules would read another one today (the phone's region changed). Only the stored ones when the rules fail.
          */
         fun of(row: ReceiptWithPages, region: Region): Suggestions {
-            val values = row.receipt.values
-            var pages: List<List<PaperRow>> = emptyList()
-            val reading = try {
-                pages = row.orderedPages().map { it.paperRows() }
-                ReceiptRules.read(pages.flatten(), isComplete = true, row.receipt.capturedOn(), region)
+            val read = try {
+                readNow(row, region)
             } catch (e: Throwable) {
-                // Only the buttons are missing then.
                 Log.w(TAG, "The rules failed on receipt ${row.receipt.id}", e)
-                null
+                Suggestions()
             }
-            fun suggest(found: String?, read: List<Candidate>?): List<Suggestion> {
-                val all = read.orEmpty().map { Suggestion(it.value, positionOf(it.row, pages)) }
-                val first = found?.let { value -> all.firstOrNull { it.value == value } ?: Suggestion(value) }
-                return (listOfNotNull(first) + all).distinctBy { it.value }.take(MAX)
-            }
+            val stored = row.receipt.values
             return Suggestions(
-                merchants = suggest(values.extractedMerchant, reading?.merchants),
-                totals = suggest(values.extractedTotal, reading?.totals),
-                dates = suggest(values.extractedDate, reading?.dates),
+                merchants = offer(stored.extractedMerchant, read.merchants),
+                totals = offer(stored.extractedTotal, read.totals),
+                dates = offer(stored.extractedDate, read.dates),
             )
+        }
+
+        /** Every likely value the rules read on the pages of [row]. */
+        private fun readNow(row: ReceiptWithPages, region: Region): Suggestions {
+            val pages = row.orderedPages().map { it.paperRows() }
+            val reading = ReceiptRules.read(pages.flatten(), isComplete = true, row.receipt.capturedOn(), region)
+            fun placed(candidates: List<Candidate>) = candidates.map { Suggestion(it.value, positionOf(it.row, pages)) }
+            return Suggestions(placed(reading.merchants), placed(reading.totals), placed(reading.dates))
+        }
+
+        private fun offer(stored: String?, read: List<Suggestion>): List<Suggestion> {
+            val first = stored?.let { value -> read.firstOrNull { it.value == value } ?: Suggestion(value) }
+            return (listOfNotNull(first) + read).distinctBy { it.value }.take(MAX)
         }
 
         /** The place of the paper's row [row], counted through all [pages], from its page's number of rows. */
