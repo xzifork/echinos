@@ -4,7 +4,6 @@ import android.net.Uri
 import android.util.Log
 import com.receiptvault.app.data.DatabaseFailedException
 import com.receiptvault.app.data.FileTrees
-import com.receiptvault.app.data.ImageFormats
 import com.receiptvault.app.data.PageRecognition
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
@@ -238,9 +237,8 @@ class ArchiveRestorer(
     }
 
     /**
-     * Writes one page from [entry] into staging/<uuid>/<id>.part (synced), checks its size and SHA-256 (by the reader)
-     * and that its format is the one its extension names, then renames it to `<id>.<ext>`. Returns false (and deletes
-     * the part) when the backup's copy fails any check.
+     * Writes one page from [entry] into staging/<uuid>/<id>.part (synced), checks its size and SHA-256 (by the reader),
+     * then renames it to `<id>.<ext>`. Returns false (and deletes the part) when the backup's copy fails any check.
      */
     private fun stage(item: Item, page: ArchivePage, entry: ArchiveReader.Session.ImageEntry): Boolean {
         if (!item.stagingCreated) {
@@ -272,13 +270,8 @@ class ArchiveRestorer(
             if (result == PageReadResult.SINK_FAILED) throw IOException("Could not write the staged page")
             return false
         }
-        // The bytes are the original (size and SHA-256); the format must match its extension (a .jpg must be JPEG).
-        // The phone-dependent header check is not applied: the original is added even if this phone cannot read it.
-        if (ImageFormats.detect(ImageFormats.readHeader(part)) != ArchiveFormat.formatOfExtension(page.extension)) {
-            Log.w(TAG, "Page ${page.fileName} of ${item.uuid} is not the format its extension names")
-            part.delete()
-            return false
-        }
+        // The bytes are those that were exported (size and SHA-256). Whether they are a readable image is not checked: a
+        // page that was already damaged on the phone is in the backup as it was, and refusing it would lose the receipt.
         files.renameStagedPart(item.uuid, page.id, page.extension)
         return true
     }
