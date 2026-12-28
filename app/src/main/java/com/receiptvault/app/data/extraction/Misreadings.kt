@@ -7,18 +7,22 @@ internal object Misreadings {
     fun withLabels(row: String): String = if (LABEL.containsMatchIn(row)) row else WORD.replace(row) { labelWord(it.value) }
 
     /**
-     * [row], its labels put right, with misread amounts ("5.O0", "1.234.56", "TOTAL 1, 234.56", "TOTAL 12 50") put right as
-     * well; one that has an amount keeps its spaces, but in the thousands.
+     * [row], its labels put right, with misread amounts put right as well: a letter O among the digits ("5.O0"), the same mark for
+     * the thousands and the decimals ("1.234.56"), and beside a word for the total or a currency sign a space or dash in the
+     * number or for its point ("TOTAL 1, 234.56", "TOTAL $1 2.50", "TOTAL 12 50").
      */
     fun withAmounts(row: String): String {
-        var text = LETTER_O.replace(row, "0")
-        text = TWO_MARKS.replace(text, "$1,$3.$4")
-        text = SPACED_THOUSANDS.replace(text, "$1")
-        return if (Amounts.withDecimals(text).isEmpty()) SPACED.replace(text, "$1.$2") else text
+        val text = TWO_MARKS.replace(LETTER_O.replace(row, "0"), "$1,$3.$4")
+        return listOf(SPLIT, SPLIT_BY_SIGN).fold(text) { read, split ->
+            split.replace(read) { it.groupValues[1] + it.groupValues[2].filter(Char::isDigit) + "." + it.groupValues[3] }
+        }
     }
 
     /** [text] in capitals, with the letters its digits and bars can be ("T0TA|"). */
     fun withLetters(text: String): String = text.uppercase().map { LETTERS[it] ?: it }.joinToString("")
+
+    /** [text] with the digits its letters and bars can be ("O6/l7/2O26"). */
+    fun withDigits(text: String): String = text.uppercase().map { DIGITS[it] ?: it }.joinToString("")
 
     /** How many letters are wrong, missing or extra in [read]. */
     fun differences(read: String, text: String): Int {
@@ -36,16 +40,21 @@ internal object Misreadings {
     private fun labelWord(word: String): String {
         val letters = withLetters(word)
         if (letters in OTHER_WORDS) return word
-        return LABEL_WORDS.firstOrNull { differences(letters, it) <= 1 } ?: word
+        return LABEL_WORDS.firstOrNull { differences(letters, it) <= 1 } ?: SHORT_WORDS.firstOrNull { withDigits(it) == withDigits(word) } ?: word
     }
 
     private fun pattern(text: String) = Regex(text, RegexOption.IGNORE_CASE)
 
-    /** What a letter is read as. */
-    private val LETTERS = mapOf('0' to 'O', '1' to 'L', '!' to 'L', '|' to 'L', '5' to 'S', '8' to 'B')
+    /** The signs that are read for each other: a digit, the letter it stands for, and what else either is read as. */
+    private val LOOK_ALIKES = listOf("0OQDE", "1LI|!\\T)]", "2Z", "5S", "8B")
+    private val LETTERS = LOOK_ALIKES.flatMap { signs -> signs.filterNot(Char::isLetter).map { it to signs[1] } }.toMap()
+    private val DIGITS = LOOK_ALIKES.flatMap { signs -> signs.map { it to signs[0] } }.toMap()
 
     private val LABEL_WORDS =
         listOf("TOTAL", "SUBTOTAL", "BALANCE", "AMOUNT", "PAYMENT", "CHANGE", "CREDIT", "DEBIT", "MASTERCARD", "TENDERED")
+
+    /** Too short for another letter: only their look-alikes ("Vl5A"). */
+    private val SHORT_WORDS = listOf("VISA", "CASH")
 
     /** Words of their own, one letter from a label word: items ("TV MOUNT"), names ("CHANG"), and plurals that name no total. */
     private val OTHER_WORDS = setOf(
@@ -66,23 +75,13 @@ internal object Misreadings {
     private val TWO_MARKS = Regex("(?<![0-9.,])([0-9]{1,2})([.,])([0-9]{3})\\2([0-9]{2})(?![0-9.,])")
 
     private const val TOTAL = "(?:SUB)?TOTAL|AMOUNT|A[MN]T|BALANCE"
-    private const val SUM = "$TOTAL|TAX"
 
-    /** A space behind the mark for the thousands, right after a word for the total: elsewhere it can be two numbers ("1. 150.00"). */
-    private val SPACED_THOUSANDS = pattern(
-        "(\\b(?:$TOTAL)\\b(?: DUE\\b)?[^a-z0-9]{0,4}[0-9]{1,3}" +
-            "(?:,(?= [0-9]{3}\\.[0-9]{2}(?![0-9.,]))|\\.(?= [0-9]{3},[0-9]{2}(?![0-9.,])))) ",
-    )
+    /** An amount at the end of its row whose thousands or decimals are split off, and the decimals. */
+    private const val PARTS = "([0-9]{1,4}|[0-9]{1,3}(?:, [0-9]{3}(?=\\.)|\\. [0-9]{3}(?=,)))"
 
-    /**
-     * A space or dash for the point at the end of a label's row: right after a word for the total, its parts or the tax, or
-     * after a currency sign ("$" is also read as an S). Not "VISA 12-27", "TAX ID 12-34" or a card's digits, and behind
-     * "DUE" no dash: it can be a date's.
-     */
-    private val SPACED = pattern(
-        "(\\b(?:$SUM)\\b(?:[^a-z0-9]{0,3}[0-9]{1,3}|.{0,40}\\bS ?[0-9]{1,4})|" +
-            "\\b(?:$TOTAL) DUE\\b[^a-z0-9]{0,3}[0-9]{1,3}(?= )|" +
-            "\\b(?:$SUM|VISA|MASTERCARD|CREDIT|DEBIT|CARD|CASH|CHANGE|TENDERED|PAID|DUE)\\b" +
-            ".{0,40}\\p{Sc} ?[0-9]{1,4})[ -]([0-9]{2})$",
-    )
+    /** Right after a word for the total, its parts or the tax; behind "DUE" no dash: it can be a date's. */
+    private val SPLIT = pattern("(\\b(?:$TOTAL|TAX)\\b(?:[^a-z0-9]{0,4}| DUE\\b[^a-z0-9]{0,4}(?=[0-9]+[ ,.]))\\p{Sc}? ?)$PARTS[ .,-]{1,2}([0-9]{2})$")
+
+    /** Behind a currency sign, "$" also read as an S; not "VISA 12-27", "TAX ID 12-34" or a card's digits. */
+    private val SPLIT_BY_SIGN = pattern("((?:\\p{Sc} ?|\\bS(?=[0-9]{1,3} )))([0-9]{1,4}|[1-9][0-9]{0,2} [0-9]{1,2}(?=\\.))[ .-]([0-9]{2})$")
 }

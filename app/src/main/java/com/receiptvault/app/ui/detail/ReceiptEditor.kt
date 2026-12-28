@@ -12,7 +12,6 @@ import com.receiptvault.app.data.capturedOn
 import com.receiptvault.app.data.extraction.Candidate
 import com.receiptvault.app.data.extraction.PaperRow
 import com.receiptvault.app.data.extraction.ReceiptRules
-import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.data.paperRows
 import com.receiptvault.app.ui.editableAmount
 import java.time.LocalDate
@@ -45,11 +44,11 @@ data class Suggestions(
 
         /**
          * What the rules read on the pages of [row] now. The found values stored with the receipt come first, also when
-         * the rules would read another one today (the phone's region changed). Only the stored ones when the rules fail.
+         * older rules found them. Only the stored ones when the rules fail.
          */
-        fun of(row: ReceiptWithPages, region: Region): Suggestions {
+        fun of(row: ReceiptWithPages): Suggestions {
             val read = try {
-                readNow(row, region)
+                readNow(row)
             } catch (e: Throwable) {
                 Log.w(TAG, "The rules failed on receipt ${row.receipt.id}", e)
                 Suggestions()
@@ -63,9 +62,9 @@ data class Suggestions(
         }
 
         /** Every likely value the rules read on the pages of [row]. */
-        private fun readNow(row: ReceiptWithPages, region: Region): Suggestions {
+        private fun readNow(row: ReceiptWithPages): Suggestions {
             val pages = row.orderedPages().map { it.paperRows() }
-            val reading = ReceiptRules.read(pages.flatten(), isComplete = true, row.receipt.capturedOn(), region)
+            val reading = ReceiptRules.read(pages.flatten(), isComplete = true, row.receipt.capturedOn())
             fun placed(candidates: List<Candidate>) = candidates.map { Suggestion(it.value, positionOf(it.row, pages)) }
             return Suggestions(placed(reading.merchants), placed(reading.totals), placed(reading.dates))
         }

@@ -1,43 +1,45 @@
 package com.receiptvault.app.data.extraction
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.LocalDate
-import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.runner.RunWith
 
-/** [DateRule] and [Region] on invented receipts (with Android's own regional data). */
-@RunWith(AndroidJUnit4::class)
+/** [DateRule] on invented receipts. */
 class DateRuleTest {
 
-    private val dayFirst = Region(isDayFirst = true, currency = "GBP", currencySign = "£")
+    /** A date that is one only with the day first, and not the one of the purchase. */
+    private val dayFirst = "Customer since 13/01/2020"
 
-    private fun date(paper: String, region: Region = US, capturedOn: LocalDate = SCANNED): String? {
-        val reading = readPaper(paper, region = region, capturedOn = capturedOn)
+    private fun date(paper: String, capturedOn: LocalDate = SCANNED): String? {
+        val reading = readPaper(paper, capturedOn = capturedOn)
         return reading.date?.let { if (reading.isDateUnsure) "$it?" else it }
     }
 
     @Test
-    fun theRegionDecidesTheOrder() {
+    fun theMonthStandsFirst_unlessThePaperProvesAnotherOrder() {
         assertEquals("2026-11-03", date("11/03/2026"))
-        assertEquals("2026-03-11", date("11/03/2026", dayFirst))
         // Only one reading is a day.
         assertEquals("2026-10-25", date("25/10/2026"))
-        assertEquals("2026-10-25", date("10/25/2026", dayFirst))
-        assertTrue(Region.of(Locale.UK).isDayFirst)
-        assertFalse(Region.of(Locale.US).isDayFirst)
-        assertFalse(Region.of(Locale.JAPAN).isDayFirst)
+        assertEquals("2026-10-25", date("10/25/2026"))
+        // Another date can only have the day first, whatever it is the date of, wherever it stands.
+        for (other in listOf(dayFirst, "Return by 25/12/2026", "Lot 25.10.2026", "Valid thru 31/12/27")) {
+            assertEquals(other, "2026-03-11", date("11/03/2026 14:26\n$other"))
+            assertEquals(other, "2026-03-11", date("$other\n11/03/2026 14:26"))
+        }
+        // These prove nothing: the year can stand first, or the month does on a third date.
+        for (other in listOf("Lot 25/10/17", "Lot 25/10/2026\nLot 10/25/2026", "Lot 2026-10-25", "Lot 25 Oct 2026", "Lot 09/08/2026")) {
+            assertEquals(other, "2026-11-03", date("11/03/2026 14:26\n$other"))
+        }
     }
 
     @Test
     fun aContradiction_marksTheDate() {
-        // The region's reading lies after the scan: the other one is taken.
+        // With the month first it lies after the scan: the other one is taken.
         assertEquals("2026-11-12?", date("12/11/2026"))
-        // Another currency than the region's is printed.
+        // Another currency than the US dollar is printed.
         assertEquals("2026-11-03?", date("11/03/2026\nTOTAL 5.00 €"))
         assertEquals("2026-11-03", date("11/03/2026\nTOTAL $5.00"))
         assertEquals("2026-11-03", date("11/03/2026\nTOTAL US$5.00"))
@@ -59,8 +61,8 @@ class DateRuleTest {
 
     @Test
     fun theYearFirst_isTaken_whenOnlyThatIsRecent() {
-        for (printed in listOf("26-12-05", "26/12/05", "26.12.05")) for (region in listOf(US, dayFirst)) {
-            assertEquals(printed, "2026-12-05?", date(printed, region, LocalDate.of(2026, 12, 5)))
+        for (printed in listOf("26-12-05", "26/12/05", "26.12.05")) {
+            assertEquals(printed, "2026-12-05?", date(printed, LocalDate.of(2026, 12, 5)))
         }
         assertEquals("2026-10-25?", date("26/10/25", capturedOn = LocalDate.of(2026, 10, 28)))
         // Both readings are offered.
@@ -71,60 +73,55 @@ class DateRuleTest {
 
     @Test
     fun theYearFirst_isTaken_weeksLater_whenTheOtherReadingIsYearsOlder() {
-        for (region in listOf(US, Region.of(Locale.CANADA), Region.of(Locale.JAPAN))) {
-            val reading = readPaper("26-12-05", region = region, capturedOn = LocalDate.of(2026, 12, 23))
-            assertEquals(listOf("2026-12-05", "2005-12-26"), reading.dates.map { it.value })
-            assertTrue(reading.isDateUnsure)
-        }
+        val reading = readPaper("26-12-05", capturedOn = LocalDate.of(2026, 12, 23))
+        assertEquals(listOf("2026-12-05", "2005-12-26"), reading.dates.map { it.value })
+        assertTrue(reading.isDateUnsure)
     }
 
     @Test
-    fun aDayInTheRegionsOwnOrder_staysFilledIn_markedBesideAYearFirstOfThisYear() {
-        val reading = readPaper("26/03/22", region = dayFirst, capturedOn = LocalDate.of(2026, 12, 23))
-        assertEquals(listOf("2022-03-26", "2026-03-22"), reading.dates.map { it.value })
+    fun aDayInThePapersOwnOrder_staysFilledIn_markedBesideAYearFirstOfThisYear() {
+        val reading = readPaper("26/03/22\n$dayFirst", capturedOn = LocalDate.of(2026, 12, 23))
+        assertEquals(listOf("2022-03-26", "2026-03-22", "2020-01-13"), reading.dates.map { it.value })
         assertTrue(reading.isDateUnsure)
     }
 
     @Test
     fun aFutureDate_isNoYearFirstOne_ofLongAgo() {
         val scan = LocalDate.of(2026, 12, 23)
-        for (region in listOf(US, dayFirst)) {
-            assertNull(date("Return by 01/09/27", region, scan))
-            assertNull(date("NEXT VISIT 24/09/27 10:30", region, scan))
-        }
+        assertNull(date("Return by 01/09/27", scan))
+        assertNull(date("NEXT VISIT 24/09/27 10:30", scan))
         assertEquals("2026-12-20", date("12/20/26\nNEXT VISIT 01/09/27 10:30", capturedOn = scan))
         assertEquals(listOf("2026-12-20"), readPaper("12/20/26\nReturn by 01/09/27", capturedOn = scan).dates.map { it.value })
         // One that can be of this year comes after the paper's other dates.
-        assertEquals("2026-12-20", date("20/12/26\nNEXT VISIT 26/01/27 10:30", dayFirst, scan))
+        assertEquals("2026-12-20", date("20/12/26\nNEXT VISIT 26/01/27 10:30\n$dayFirst", scan))
         // … and is taken when it is the only one.
-        assertEquals("2025-11-28?", date("25/11/28", dayFirst, scan))
+        assertEquals("2025-11-28?", date("25/11/28\n$dayFirst", scan))
     }
 
     @Test
     fun theYearFirst_isTaken_whenOnlyThatIsADayUpToTheScan() {
         val later = LocalDate.of(2027, 1, 10)
-        assertEquals("2026-11-28", date("26/11/28", Region.of(Locale.CANADA), later))
+        assertEquals("2026-11-28", date("26/11/28", later))
         assertEquals("2026-11-28", date("26-11-28"))
         assertEquals(listOf("2026-11-28"), readPaper("26/11/28", capturedOn = later).dates.map { it.value })
-        // The region's own reading lies after the scan.
-        assertEquals("2026-11-28?", date("26/11/28", dayFirst, later))
+        // The paper's own reading lies after the scan.
+        assertEquals("2026-11-28?", date("26/11/28\n$dayFirst", later))
     }
 
     @Test
     fun theYearFirst_isOffered_andMarksTheDate_whenItIsAsLikely() {
-        fun read(printed: String, region: Region = US, capturedOn: LocalDate = LocalDate.of(2026, 12, 28)) =
-            readPaper(printed, region = region, capturedOn = capturedOn).let { reading ->
+        fun read(printed: String) =
+            readPaper(printed, capturedOn = LocalDate.of(2026, 12, 28)).let { reading ->
                 reading.dates.joinToString { it.value } + if (reading.isDateUnsure) "?" else ""
             }
         // A year apart.
         assertEquals("2025-10-26, 2026-10-25?", read("26/10/25"))
-        assertEquals("2025-10-26, 2026-10-25?", read("26/10/25", dayFirst))
-        // Years ago, and the region's order gives no day.
+        // Years ago, and the month first gives no day.
         assertEquals("2016-08-23, 2023-08-16?", read("23-08-16"))
-        assertEquals("2016-08-23, 2023-08-16", read("23-08-16", dayFirst))
+        assertEquals("2016-08-23, 2023-08-16, 2020-01-13", read("23-08-16\n$dayFirst"))
         // An unlikely one marks nothing and stands after the paper's other dates.
         assertEquals("2026-12-05, 2026-05-12, 2012-05-26", read("12/05/26"))
-        assertEquals("2026-12-05, 2026-05-12, 2026-11-20, 2012-05-26", read("Date 12/05/26\nCard valid thru 11/20/2026"))
+        assertEquals("2026-12-05, 2026-05-12, 2026-11-20, 2012-05-26", read("Date 12/05/26\nValid from 11/20/2026"))
     }
 
     @Test
@@ -139,8 +136,8 @@ class DateRuleTest {
     fun monthNames() {
         assertEquals("2013-12-21", date("Dec.21'13"))
         assertEquals("2018-06-24", date("Jun 24 20:49:53 2018"))
-        assertEquals("2018-10-05?", date("0ct 5, 2018"))
-        assertEquals("2018-07-05?", date("Ju1 5, 2018"))
+        assertEquals("2018-10-05", date("0ct 5, 2018"))
+        assertEquals("2018-07-05", date("Ju1 5, 2018"))
         assertEquals("2018-10-05", date("5 October 2018"))
         assertEquals("2018-10-05", date("05-OCT-18"))
         assertEquals("2018-10-05", date("Fri, October 5th, 2018"))
@@ -172,39 +169,9 @@ class DateRuleTest {
         assertEquals("2026-11-20", date("Paper of 11/19/2026 3.50\n11/20/2026"))
         // The only one is taken all the same, marked.
         assertEquals("2026-11-25?", date("Return by 11/25/2026"))
-        assertEquals("2026-11-25?", date("KIOSK\nTea 5.00\nExpires 11/25/2026"))
+        // … but never the last day of a card or an offer.
+        for (row in listOf("Expires 11/25/2026", "Card valid thru 11/25/2026", "Offer ends 11/25/2026")) assertNull(row, date("KIOSK\nTea 5.00\n$row"))
         assertEquals("2026-11-25", date("11/25/2026\nExpires 11/25/2026"))
-    }
-
-    @Test
-    fun theSignsShopsPrintAtHome_areNotForeign() {
-        fun region(tag: String) = Region.of(Locale.forLanguageTag(tag))
-        // Also when the phone's language is English and it shows another sign.
-        val home = mapOf(
-            "en-IN" to "Rs", "hi-IN" to "Rs", "en-MX" to "$", "es-MX" to "$", "en-CN" to "¥", "zh-CN" to "¥", "ja-JP" to "¥",
-            "en-DK" to "kr", "da-DK" to "kr", "en-PL" to "zł", "zh-TW" to "NT$", "en-CA" to "CA$", "en-JM" to "J$",
-        )
-        for ((tag, sign) in home) assertFalse("$sign in $tag", region(tag).isForeign(sign))
-        assertFalse(region("en-CA").isForeign("C$"))
-        assertTrue(region("en-IN").isForeign("$"))
-        assertTrue(region("en-MX").isForeign("US$"))
-        assertTrue(region("en-US").isForeign("Rs"))
-        assertTrue(region("zh-CN").isForeign("$"))
-    }
-
-    @Test
-    fun aRegionWithoutACurrencyOfItsOwn_hasNone() {
-        assertEquals(Region(isDayFirst = false, currency = "USD", currencySign = "$"), Region.of(Locale.US))
-        assertEquals("CAD", Region.of(Locale.CANADA).currency)
-        val none = Region.of(Locale.ENGLISH)
-        assertNull(none.currency)
-        assertFalse(none.isForeign("€"))
-        // Three decimals cannot be stored.
-        assertNull(Region.of(Locale.forLanguageTag("ar-KW")).currency)
-        assertTrue(US.isForeign("€"))
-        assertFalse(US.isForeign("US$"))
-        assertFalse(US.isForeign("USD"))
-        assertTrue(US.isForeign("CA$"))
     }
 
     @Test
@@ -257,10 +224,11 @@ class DateRuleTest {
         assertEquals("2026-10-17", date("10/17/2026 0CT"))
         // The time or an amount after a year of two digits is no part of it.
         for (row in listOf("10/17/20 16:40", "10/17/20 16.40", "10/17/20 1640", "10/17/20 16-40", "10/17/20 16 40", "10/17/20 16h40")) assertEquals(row, "2020-10-17", date(row))
-        // Nor is any other number, and what stands alone behind it is a year only when it is one of now.
+        // Nor is any other number; what stands alone behind it can be one.
+        for (row in listOf("10/17/20 12", "10/17/20 12 14:20")) assertEquals(row, "2012-10-17?", date(row))
         for (row in listOf(
             "10/17/20 12 PM", "10/17/20 11am", "10/17/20 12,50", "10/17/20 26,50", "10/17/20 26 items", "10/17/20 45 items", "10/17/20 26 Pier Lane",
-            "10-17-20 26 VISA", "10/17/20 12", "10/17/20 45", "10/17/20 12 14:20",
+            "10-17-20 26 VISA", "10/17/20 45",
         )) {
             assertEquals(row, "2020-10-17", date(row))
         }
@@ -271,7 +239,7 @@ class DateRuleTest {
         assertEquals("2026-08-14?", date("88/14/2026"))
         assertEquals("2026-08-14?", date("Date 98/14/26 14:20"))
         assertEquals("2026-10-06?", date("18/86/2026"))
-        assertEquals("2026-08-14?", date("14/88/2026", dayFirst))
+        assertEquals("2026-08-14?", date("14/88/2026\n$dayFirst"))
         assertEquals("2026-08-08?", date("88/88/2026"))
         // Not beside another date of the purchase, and not without an 8 or 9.
         assertEquals("2026-10-17", date("Lot 88/14/2026\n10/17/2026"))
@@ -300,7 +268,7 @@ class DateRuleTest {
         // A departure that is still ahead is not the date, nor its digits in the other order.
         assertEquals("2026-09-30?", date("Paid 09/30/2026 10:15\nDepart 12/05/2026"))
         assertEquals("2026-02-10?", date("Paid 02/10/2026 10:15\nDepart 12/05/2026"))
-        assertEquals("2026-02-10?", date("Paid 10/02/2026 10:15\nDepart 05/12/2026", dayFirst))
+        assertEquals("2026-02-10?", date("Paid 10/02/2026 10:15\nDepart 05/12/2026\n$dayFirst"))
         // Without such a label, or with a date that cannot be read behind it, the latest one that is not known to be another.
         val nights = "PIER HOTEL\n10/12/26 10:15 Room charge 90.00\n10/13/26 Room charge 90.00\n10/14/26 VISA 180.00"
         assertEquals("2026-10-14?", date(nights))
@@ -323,12 +291,11 @@ class DateRuleTest {
         // A 1 read as a bracket.
         for (row in listOf("Date: 1)--08-2026", "Date: 1]-08-2026")) assertEquals(row, "2026-11-08?", date("KIOSK\n$row"))
         assertEquals(listOf("2026-10-08", "2026-08-10"), readPaper("KIOSK\n10/082026").dates.map { it.value })
-        assertEquals("2026-08-10?", date("KIOSK\n10/082026", dayFirst))
-        // Only without another date.
+        assertEquals("2026-08-10?", date("KIOSK\n10/082026\n$dayFirst"))
+        // Behind a date that is printed as one, but not behind a day to return it by.
         assertEquals("2026-10-17", date("KIOSK\n10 08:2026 16:40\n10/17/2026"))
-        assertEquals(listOf("2026-10-17"), readPaper("KIOSK\n10 08:2026 16:40\n10/17/2026").dates.map { it.value })
-        // Nor before a return date that is printed as one.
-        assertEquals("2026-11-25?", date("KIOSK\nReturn by 11/25/2026\nDate: 1018/2026"))
+        assertEquals(listOf("2026-10-17", "2026-10-08", "2026-08-10"), readPaper("KIOSK\n10 08:2026 16:40\n10/17/2026").dates.map { it.value })
+        assertEquals("2026-10-18?", date("KIOSK\nReturn by 11/25/2026\nDate: 1018/2026"))
         // Other numbers: without a mark, a season, a month, an amount, a phone number, a time, no time or "Date" beside it.
         for (row in listOf(
             "Ref 10182026", "Season 2025-2026", "10/2026 16:40", "10:18 PM 1018.26", "Tel 10-1826 16:40", "16:40 10:18:26", "Ref 1018/26", "Ref 18-2026 10-7",
@@ -336,6 +303,16 @@ class DateRuleTest {
         )) {
             assertNull(row, date("KIOSK\n$row"))
         }
+    }
+
+    @Test
+    fun aLetterForADigit_orAWrongLetterInTheMonth_givesTheDate_marked() {
+        for (row in listOf("l0/l7/2O26", "10/17/2O26", "Date 1O/17/26", "Ocr 17, 2026", "Oct l7, 2026", "17 Ocr 2026")) {
+            assertEquals(row, "2026-10-17?", date("KIOSK\n$row"))
+        }
+        // Not when it can be two months, and not beside a date that is printed as one.
+        assertNull(date("KIOSK\nJux 17, 2026"))
+        assertEquals("2026-10-17", date("KIOSK\nDate l0/l4/2O26\n10/17/2026"))
     }
 
     @Test
@@ -399,7 +376,6 @@ class DateRuleTest {
         for (sign in listOf("VAT 1.20", "ABN 12 345 678 901", "Paid in GBP", "EUR", "AUD", "£", "€")) {
             assertEquals(sign, "2026-11-03?", date("11/03/2026\n$sign\nTOTAL 5.00"))
             assertEquals(sign, "2026-10-25", date("10/25/2026\n$sign\nTOTAL 5.00"))
-            assertEquals(sign, "2026-03-11", date("11/03/2026\n$sign\nTOTAL 5.00", dayFirst.copy(currency = null)))
         }
         for (other in listOf("GST 0.25", "HST 0.65", "Total $5.00", "PRIVATE CLUB")) {
             assertEquals(other, "2026-11-03", date("11/03/2026\n$other\nTOTAL 5.00"))

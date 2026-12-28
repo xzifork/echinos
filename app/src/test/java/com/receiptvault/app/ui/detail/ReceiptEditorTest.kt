@@ -12,7 +12,6 @@ import com.receiptvault.app.data.ReceiptPageEntity
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.ShownCurrency
-import com.receiptvault.app.data.extraction.Region
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -139,7 +138,7 @@ class ReceiptEditorTest {
             // Out of order, as Room may give them.
             listOf(page(2, "SUBTOTAL 39.35\nTAX 3.50\nVISA 60.00\nTOTAL 42.85"), page(0, "City Hardware\nTools, paint"), page(1, null)),
         )
-        val suggestions = Suggestions.of(row, Region(isDayFirst = false, currency = "USD", currencySign = "$"))
+        val suggestions = Suggestions.of(row)
         assertEquals(listOf("Kept name", "City Hardware", "Tools, paint"), suggestions.merchants.map { it.value })
         assertEquals(PaperPosition(0, 0.25f), suggestions.merchants[1].position)
         assertEquals(3, suggestions.totals.size)
@@ -154,7 +153,7 @@ class ReceiptEditorTest {
             ocrText = "Cltv Haroware\nCity Hardware\nTOTAL 42.85", ocrConfidences = "30 90 90",
         )
         val row = ReceiptWithPages(ReceiptEntity(1, "u", 1_795_800_000_000, 0, 1_795_800_000_000, "scan", null, 0), listOf(page))
-        val suggestions = Suggestions.of(row, Region(isDayFirst = false, currency = "USD", currencySign = "$"))
+        val suggestions = Suggestions.of(row)
         assertEquals(listOf(Suggestion("City Hardware", PaperPosition(0, 0.5f))), suggestions.merchants)
     }
 

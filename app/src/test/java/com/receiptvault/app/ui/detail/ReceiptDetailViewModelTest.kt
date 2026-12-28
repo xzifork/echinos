@@ -21,7 +21,6 @@ import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.ReceiptRules
-import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.awaitTrue
@@ -35,7 +34,6 @@ import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
-import java.util.Locale
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -127,7 +125,6 @@ class ReceiptDetailViewModelTest {
         onLoadFailed = { loadFailures.incrementAndGet() },
         saveToGallery = { GallerySaveResult.Failed },
         reading = MutableStateFlow(reading),
-        region = { Region.of(Locale.US) },
     )
 
     private fun saveReceipt(pages: Int = 1): Pair<Long, String> = runBlocking {

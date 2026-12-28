@@ -122,7 +122,3 @@ Option 3 needs network access, which would require lifting the no-network rule (
 - When the model is unsure, the page can be read again in another way; a value still in doubt, the shop name included, is shown with "?" and not left out.
 - The training photos should be spread over the kinds of receipts about as ordinary people get them in person; the present test photos hold too many hotel bills.
 - Notes on how to train it: `lab/MODEL.md`.
-
-## McDonald's in the shop names (to do with the next change to the extraction rules)
-
-- In `MerchantRule.kt`, the list `CHAINS`: McDonald's also gets the text "McDonald's"; now it is only a name. `ReceiptRules.VERSION` then rises by one.

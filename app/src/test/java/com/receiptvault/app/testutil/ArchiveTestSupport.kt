@@ -102,7 +102,6 @@ class TempDocuments {
                 false
             }
         },
-        displayName = { uri -> uri.lastPathSegment },
         size = { uri -> if (sizeKnown) file(uri).takeIf { it.exists() }?.length() else null },
     )
 

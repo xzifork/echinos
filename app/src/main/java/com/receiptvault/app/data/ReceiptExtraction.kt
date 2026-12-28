@@ -4,10 +4,11 @@ import android.util.Log
 import com.receiptvault.app.data.extraction.PaperRow
 import com.receiptvault.app.data.extraction.Reading
 import com.receiptvault.app.data.extraction.ReceiptRules
-import com.receiptvault.app.data.extraction.Region
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.Currency
+import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -22,20 +23,19 @@ import kotlinx.coroutines.ensureActive
  */
 class ReceiptExtraction(
     private val dao: ReceiptDao,
-    /** The phone's region now. */
-    private val region: () -> Region,
+    /** The currency of the phone's region now ([regionCurrency]). */
+    private val currency: () -> String?,
     /** The rules; replaceable only by tests. */
-    private val read: (rows: List<PaperRow>, isComplete: Boolean, capturedOn: LocalDate, region: Region) -> Reading = ReceiptRules::read,
+    private val read: (rows: List<PaperRow>, isComplete: Boolean, capturedOn: LocalDate) -> Reading = ReceiptRules::read,
 ) {
     /** Reads every receipt that needs it; [write] runs each write, or throws when nothing may be written. */
     suspend fun extractAll(write: suspend (block: suspend () -> Unit) -> Unit) {
         while (true) {
             val next = dao.nextReceiptToExtract(ReceiptRules.VERSION) ?: return
             val receipt = next.receipt
-            val now = region()
             val reading = try {
                 val rows = next.orderedPages().flatMap { it.paperRows() }
-                read(rows, next.pages.all { it.ocrStatus == OcrStatus.DONE }, receipt.capturedOn(), now)
+                read(rows, next.pages.all { it.ocrStatus == OcrStatus.DONE }, receipt.capturedOn())
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -55,7 +55,7 @@ class ReceiptExtraction(
                         sign = reading.sign,
                         dateUnsure = reading.isDateUnsure,
                         totalUnsure = reading.isTotalUnsure,
-                        assumedCurrency = now.currency.takeIf { reading.sign == null },
+                        assumedCurrency = currency().takeIf { reading.sign == null },
                         version = ReceiptRules.VERSION,
                     )
                 }
@@ -74,3 +74,10 @@ fun ReceiptPageEntity.paperRows(): List<PaperRow> = ocrText?.let { ReceiptRules.
 /** The day of the scan or photo, where it was taken. */
 fun ReceiptEntity.capturedOn(): LocalDate =
     Instant.ofEpochMilli(capturedAt).atOffset(ZoneOffset.ofTotalSeconds(capturedUtcOffsetMin * 60)).toLocalDate()
+
+/** The currency code of [locale]'s region, by default the phone's; null when it has none, or one whose amounts cannot be stored (three decimals). */
+fun regionCurrency(locale: Locale = Locale.getDefault(Locale.Category.FORMAT)): String? = try {
+    Currency.getInstance(locale)
+} catch (e: IllegalArgumentException) {
+    null // A locale without a country.
+}?.takeIf { it.defaultFractionDigits in 0..2 }?.currencyCode?.takeIf(StoredValues::isCurrency)

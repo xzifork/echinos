@@ -25,7 +25,7 @@ import com.receiptvault.app.data.archive.ArchiveFormat
 import com.receiptvault.app.data.archive.ArchiveImporter
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ArchiveJobs
-import com.receiptvault.app.data.extraction.Region
+import com.receiptvault.app.data.regionCurrency
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -184,7 +184,7 @@ class AppContainer(
         recognize = recognize ?: textReader::read,
         awaitRecognizerIdle = textReader::awaitIdle,
         takeSkipFlag = { preferences.recognitionStuck.also { if (it) preferences.recognitionStuck = false } },
-        extract = ReceiptExtraction(dao, region = { Region.current() })::extractAll,
+        extract = ReceiptExtraction(dao, currency = { regionCurrency() })::extractAll,
     )
 
     /**

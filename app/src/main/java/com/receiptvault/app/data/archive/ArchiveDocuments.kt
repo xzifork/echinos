@@ -24,8 +24,6 @@ class ArchiveDocuments(
     val openInput: (Uri) -> InputStream,
     /** Deletes the document; true when it is gone. */
     val delete: (Uri) -> Boolean,
-    /** The document's display name, or null when the provider reports none. */
-    val displayName: (Uri) -> String?,
     /** The document's size in bytes, or null when the provider reports none. */
     val size: (Uri) -> Long?,
 ) {
@@ -36,11 +34,6 @@ class ArchiveDocuments(
             openOutput = { uri -> openForWriting(resolver, uri) },
             openInput = { uri -> resolver.openInputStream(uri) ?: throw FileNotFoundException("No stream for $uri") },
             delete = { uri -> DocumentsContract.deleteDocument(resolver, uri) },
-            displayName = { uri ->
-                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
-                }
-            },
             size = { uri ->
                 resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
                     if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0) else null
