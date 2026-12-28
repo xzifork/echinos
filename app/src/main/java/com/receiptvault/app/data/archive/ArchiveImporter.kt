@@ -360,7 +360,9 @@ class ArchiveImporter(
     /** Throws [ImportRefusal.NO_SPACE] unless filesDir has [needed] bytes plus the headroom free. */
     private fun requireSpace(needed: Long) {
         val free = usableSpace()
-        val required = needed + ArchiveFormat.FREE_SPACE_HEADROOM_BYTES
+        // [needed] is only what the file declares, up to Long.MAX_VALUE: the sum must not overflow.
+        val headroom = ArchiveFormat.FREE_SPACE_HEADROOM_BYTES
+        val required = needed.coerceAtMost(Long.MAX_VALUE - headroom) + headroom
         if (free < required) {
             throw ArchiveRefusedException(
                 ImportRefusal.NO_SPACE,

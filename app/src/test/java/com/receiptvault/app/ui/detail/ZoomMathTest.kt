@@ -25,6 +25,8 @@ class ZoomMathTest {
     fun scaleIsClampedBetweenOneAndFive() {
         assertEquals(1f, ZoomMath.clampScale(0.2f))
         assertEquals(1f, ZoomMath.clampScale(1f))
+        // Where the double tap's animation back to 1x ends.
+        assertEquals(1f, ZoomMath.clampScale(1.0000001f))
         assertEquals(3f, ZoomMath.clampScale(3f))
         assertEquals(5f, ZoomMath.clampScale(5f))
         assertEquals(5f, ZoomMath.clampScale(12f))
@@ -139,5 +141,20 @@ class ZoomMathTest {
         val zoom = ZoomMath.transform(Zoom.NONE, Offset.Unspecified, 2f, Offset.Zero, content, container)
         assertEquals(2f, zoom.scale)
         assertOffset(Offset.Zero, zoom.offset)
+    }
+
+    @Test
+    fun aLongPage_knowsHowMuchIsLeftToScroll_andOneThatFitsHasNothingLeft() {
+        val state = ZoomState()
+        state.onContainerSize(Size(100f, 200f))
+        state.onImageSize(Size(100f, 500f))
+        assertEquals(0f to 300f, state.restAbove to state.restBelow)
+        state.scrollBy(-290f)
+        assertEquals(290f to 10f, state.restAbove to state.restBelow)
+        state.scrollBy(-50f)
+        assertEquals(300f to 0f, state.restAbove to state.restBelow)
+
+        state.onImageSize(Size(100f, 150f))
+        assertEquals(0f to 0f, state.restAbove to state.restBelow)
     }
 }
