@@ -17,7 +17,7 @@ import com.receiptvault.app.ui.openPlayServicesUpdate
 
 /**
  * Connects [HomeViewModel], the document scanner and the photo picker to the stateless [HomeScreen]. The [scanLauncher]
- * and [importLauncher] are created by the caller with [rememberScanLauncher] and [rememberImportLauncher], wired to the
+ * and [showPhotoPicker] are created by the caller with [rememberScanLauncher] and [rememberPhotoPicker], wired to the
  * same view model. [onReceiptClick] opens a receipt and returns whether it did (a second tap while one opens is
  * ignored), so only an opened receipt loses its "New" mark; [onTrashClick] opens the trash. [backup] connects the ⋮
  * menu's "Export" and "Import" to the save and open screens. Both are off together: while a job is not idle (running or
@@ -32,7 +32,7 @@ import com.receiptvault.app.ui.openPlayServicesUpdate
 fun HomeRoute(
     viewModel: HomeViewModel,
     scanLauncher: ScanLauncher,
-    importLauncher: ImportLauncher,
+    showPhotoPicker: () -> Unit,
     onReceiptClick: (receiptId: Long) -> Boolean,
     onTrashClick: () -> Unit,
     backup: BackupUi? = null,
@@ -66,7 +66,7 @@ fun HomeRoute(
         isSaving = state.isSaving,
         showScanHint = state.showScanHint,
         onScanClick = { if (viewModel.onScanClick(scanLauncher.playServicesAvailable())) scanLauncher.launch() },
-        onImportClick = { if (viewModel.onImportClick()) importLauncher.launch() },
+        onImportClick = { if (viewModel.onImportClick()) showPhotoPicker() },
         onScanHintConfirm = { if (viewModel.onScanHintConfirmed()) scanLauncher.launch() },
         onScanHintDismiss = viewModel::onScanHintDismissed,
         onReceiptClick = { id ->
@@ -90,11 +90,11 @@ fun HomeRoute(
         onTrashClick = onTrashClick,
         onExportClick = {
             if (backup != null && backup.viewModel.onExportClick()) {
-                backup.exportLauncher.launch(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
+                backup.showSaveScreen(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
             }
         },
         onRestoreClick = {
-            if (backup != null && backup.viewModel.onRestoreClick()) backup.restoreLauncher.launch()
+            if (backup != null && backup.viewModel.onRestoreClick()) backup.showOpenScreen()
         },
         backupEnabled = backup != null && backupSurface == null && !state.isSaving,
         blockingProblem = state.blockingProblem,

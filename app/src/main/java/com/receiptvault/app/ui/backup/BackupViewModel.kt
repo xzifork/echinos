@@ -123,8 +123,7 @@ class BackupViewModel(
 ) : ViewModel() {
 
     /** True from a menu tap that opens the save or open screen until its result (or a launch failure) arrives. */
-    private var exportLaunchInProgress = false
-    private var restoreLaunchInProgress = false
+    private var launchInProgress = false
 
     /** The job surface to show, or null while no job, question or result is showing. */
     val dialog: StateFlow<BackupDialogState?> = jobs.state
@@ -141,46 +140,42 @@ class BackupViewModel(
     val blockingProblem: StateFlow<BackupBlockingProblem?> = _blockingProblem.asStateFlow()
 
     /** "Export" tapped: true when the caller should open the save screen now. */
-    fun onExportClick(): Boolean {
-        if (exportLaunchInProgress || restoreLaunchInProgress || jobs.state.value != ArchiveJobState.Idle) return false
-        exportLaunchInProgress = true
-        return true
-    }
+    fun onExportClick(): Boolean = startLaunch()
 
     /** The local date and time for the suggested file name, for example "2026-12-02-1403". */
     fun exportTimestamp(): String = FILE_TIME.format(clock.instant().atZone(clock.zone))
 
     /** The save screen returned: the new document, or null after Back (then nothing happens). */
     fun onExportDocumentCreated(uri: Uri?) {
-        exportLaunchInProgress = false
+        launchInProgress = false
         if (uri != null) jobs.startExport(uri)
     }
 
     fun onExportPickerUnavailable() {
-        exportLaunchInProgress = false
+        launchInProgress = false
         setBlockingProblem(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE)
     }
 
     /** "Import" tapped: true when the caller should open the open screen now. */
-    fun onRestoreClick(): Boolean {
-        if (exportLaunchInProgress || restoreLaunchInProgress || jobs.state.value != ArchiveJobState.Idle) return false
-        restoreLaunchInProgress = true
+    fun onRestoreClick(): Boolean = startLaunch()
+
+    private fun startLaunch(): Boolean {
+        if (launchInProgress || jobs.state.value != ArchiveJobState.Idle) return false
+        launchInProgress = true
         return true
     }
 
     /** The open screen returned: the picked document, whose preview is prepared, or null after Back. */
     fun onRestoreDocumentPicked(uri: Uri?) {
-        restoreLaunchInProgress = false
+        launchInProgress = false
         if (uri != null) jobs.checkRestore(uri)
     }
 
     /** Import on the preview: the import starts. */
-    fun onConfirmRestore() {
-        jobs.confirmRestore()
-    }
+    fun onConfirmRestore() = jobs.confirmRestore()
 
     fun onRestorePickerUnavailable() {
-        restoreLaunchInProgress = false
+        launchInProgress = false
         setBlockingProblem(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE)
     }
 

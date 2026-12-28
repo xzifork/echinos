@@ -27,7 +27,6 @@ import com.receiptvault.app.testutil.withRawDatabase
 import com.receiptvault.app.ui.AppContent
 import com.receiptvault.app.ui.error.DatabaseErrorTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.ImportLauncher
 import com.receiptvault.app.ui.home.ScanLauncher
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
@@ -379,7 +378,7 @@ class DatabaseBackupStartTest {
                     databaseStatus = status,
                     homeViewModel = homeViewModel,
                     scanLauncher = ScanLauncher {},
-                    importLauncher = ImportLauncher {},
+                    showPhotoPicker = {},
                     detailViewModelFactory = { _, _ -> error("No screen may open") },
                     trashViewModelFactory = { error("No screen may open") },
                     backupFailure = app.backupFailure,

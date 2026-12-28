@@ -12,11 +12,11 @@ import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.ui.AppContent
 import com.receiptvault.app.ui.backup.BackupUi
 import com.receiptvault.app.ui.backup.BackupViewModel
-import com.receiptvault.app.ui.backup.rememberExportLauncher
-import com.receiptvault.app.ui.backup.rememberRestoreLauncher
+import com.receiptvault.app.ui.backup.rememberOpenScreen
+import com.receiptvault.app.ui.backup.rememberSaveScreen
 import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.rememberImportLauncher
+import com.receiptvault.app.ui.home.rememberPhotoPicker
 import com.receiptvault.app.ui.home.rememberScanLauncher
 import com.receiptvault.app.ui.trash.TrashViewModel
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -52,17 +52,17 @@ class MainActivity : ComponentActivity() {
                     onScanFinished = homeViewModel::onScanFinished,
                     onScannerUnavailable = homeViewModel::onScannerUnavailable,
                 )
-                val importLauncher = rememberImportLauncher(
+                val showPhotoPicker = rememberPhotoPicker(
                     onImagesPicked = homeViewModel::onImagesPicked,
-                    onPickerUnavailable = homeViewModel::onPickerUnavailable,
+                    onUnavailable = homeViewModel::onPickerUnavailable,
                 )
                 // The same for the backup's save and open screens: registered from the first frame.
                 val backupViewModel: BackupViewModel = viewModel(factory = BackupViewModel.factory(container, applicationContext))
-                val exportLauncher = rememberExportLauncher(
+                val showSaveScreen = rememberSaveScreen(
                     onDocumentCreated = backupViewModel::onExportDocumentCreated,
                     onUnavailable = backupViewModel::onExportPickerUnavailable,
                 )
-                val restoreLauncher = rememberRestoreLauncher(
+                val showOpenScreen = rememberOpenScreen(
                     onDocumentPicked = backupViewModel::onRestoreDocumentPicked,
                     onUnavailable = backupViewModel::onRestorePickerUnavailable,
                 )
@@ -70,15 +70,15 @@ class MainActivity : ComponentActivity() {
                     databaseStatus = databaseStatus,
                     homeViewModel = homeViewModel,
                     scanLauncher = scanLauncher,
-                    importLauncher = importLauncher,
+                    showPhotoPicker = showPhotoPicker,
                     detailViewModelFactory = { receiptId, mode ->
                         ReceiptDetailViewModel.factory(container, receiptId, mode)
                     },
                     trashViewModelFactory = { TrashViewModel.factory(container) },
                     backupFailure = container.backupFailure,
                     onCloseApp = ::closeApp,
-                    backup = remember(backupViewModel, exportLauncher, restoreLauncher) {
-                        BackupUi(backupViewModel, exportLauncher, restoreLauncher)
+                    backup = remember(backupViewModel, showSaveScreen, showOpenScreen) {
+                        BackupUi(backupViewModel, showSaveScreen, showOpenScreen)
                     },
                 )
             }

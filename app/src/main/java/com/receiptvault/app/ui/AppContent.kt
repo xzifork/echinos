@@ -43,7 +43,6 @@ import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeRoute
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.ImportLauncher
 import com.receiptvault.app.ui.home.ScanLauncher
 import com.receiptvault.app.ui.trash.TrashRoute
 import com.receiptvault.app.ui.trash.TrashViewModel
@@ -130,7 +129,7 @@ fun AppContent(
     databaseStatus: DatabaseStatus,
     homeViewModel: HomeViewModel,
     scanLauncher: ScanLauncher,
-    importLauncher: ImportLauncher,
+    showPhotoPicker: () -> Unit,
     detailViewModelFactory: (receiptId: Long, mode: DetailMode) -> ViewModelProvider.Factory,
     trashViewModelFactory: () -> ViewModelProvider.Factory,
     backupFailure: DatabaseBackupFailure?,
@@ -170,7 +169,7 @@ fun AppContent(
                             HomeRoute(
                                 viewModel = homeViewModel,
                                 scanLauncher = scanLauncher,
-                                importLauncher = importLauncher,
+                                showPhotoPicker = showPhotoPicker,
                                 onReceiptClick = { id -> backStack.openReceipt(id) },
                                 onTrashClick = { backStack.openTrash() },
                                 backup = backup,

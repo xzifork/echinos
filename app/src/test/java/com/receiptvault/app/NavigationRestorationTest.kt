@@ -14,7 +14,6 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -55,7 +54,6 @@ import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.error.DatabaseErrorTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
-import com.receiptvault.app.ui.home.ImportLauncher
 import com.receiptvault.app.ui.home.ScanLauncher
 import com.receiptvault.app.ui.openTrash
 import com.receiptvault.app.ui.openTrashedReceipt
@@ -181,7 +179,7 @@ class NavigationRestorationTest {
                     databaseStatus = status,
                     homeViewModel = homeViewModel,
                     scanLauncher = ScanLauncher {},
-                    importLauncher = ImportLauncher {},
+                    showPhotoPicker = {},
                     detailViewModelFactory = { id, mode ->
                         ReceiptDetailViewModel.factory(
                             receiptId = id,
