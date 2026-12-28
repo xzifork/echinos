@@ -94,14 +94,9 @@ internal object DateRule {
 
     private class Reader(val capturedOn: LocalDate, val dayFirst: Boolean, val isForeign: Boolean, val isStay: Boolean) {
 
-        /** The dates on row [index]; a space read into one is taken out, unless that gives none ("10/17/20 28"). */
+        /** The dates on row [index], as they are printed or else as they are misread; a space read into one is taken out. */
         fun dates(printed: String, index: Int): List<PrintedDate> {
             val row = SPACE_INSIDE.replace(printed, "")
-            return dates(row, printed, index).ifEmpty { if (row == printed) emptyList() else dates(printed, printed, index) }
-        }
-
-        /** The dates on [row], as they are printed or else as they are misread. */
-        private fun dates(row: String, printed: String, index: Int): List<PrintedDate> {
             val used = mutableListOf<IntRange>()
             return SHAPES.flatMap { shape ->
                 generateSequence(find(row, shape, 0)) { find(row, shape, it.range.first + 1) }
@@ -323,7 +318,7 @@ internal object DateRule {
             "ROOM\\W*(?:[0-9]|NO\\b|NUMBER|NAME|RATE|TYPE|CHARGE|TAX))|[0-9] NIGHT\\b",
     )
 
-    private const val RIGHT_BEFORE_DATE = "(?:\\W*(?:DATE|TIME))*\\W*(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*\\W*)?$"
+    private const val RIGHT_BEFORE_DATE = "(?:\\W*(?:DATE|AND|TIME))*\\W*(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*\\W*)?$"
     private val DEPARTURE = pattern("\\b(?:(?<!SELF[ -]?)CHECK(?:ED)?.?OUT|DEPART(?:URE|ED)?|EXIT(?:ED)?|RETURNED ON)$RIGHT_BEFORE_DATE")
 
     /** The end of a rental; elsewhere the last day to bring something back. Alone only at the start of the row, as rentals print it. */

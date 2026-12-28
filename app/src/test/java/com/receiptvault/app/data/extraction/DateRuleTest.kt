@@ -228,8 +228,8 @@ class DateRuleTest {
         for (row in listOf("10/17/20 16:40", "10/17/20 16.40", "10/17/20 1640", "10/17/20 16-40", "10/17/20 16 40", "10/17/20 16h40")) assertEquals(row, "2020-10-17", date(row))
         // Nor is any other number; what stands alone behind it can be one.
         for (row in listOf("10/17/20 12", "10/17/20 12 14:20")) assertEquals(row, "2012-10-17?", date(row))
-        // Not a year after the scan.
-        for (row in listOf("10/17/20 28", "10/17/20 28 14:20")) assertEquals(row, "2020-10-17", date(row))
+        // A year after the scan makes no date of it, nor one of 2020 beside the purchase.
+        assertEquals("2026-10-17", date("10/17/2026\nNext visit 01/15/20 27 10:00"))
         for (row in listOf(
             "10/17/20 12 PM", "10/17/20 11am", "10/17/20 12,50", "10/17/20 26,50", "10/17/20 26 items", "10/17/20 45 items", "10/17/20 26 Pier Lane",
             "10-17-20 26 VISA", "10/17/20 45",
@@ -284,6 +284,7 @@ class DateRuleTest {
             assertEquals(row, "2026-10-12", date("CITY HARDWARE\n10/12/2026 14:20\n$row"))
             assertEquals(row, "2026-10-12", date("CITY HARDWARE\n$row\n10/12/2026 14:20"))
         }
+        assertEquals("2026-10-14?", date("HARBOUR CARS\nRental agreement 10/01/2026\nPickup date 10/12/2026\nReturn date and time: 10/14/2026"))
         // Not a word that only starts like one, and not on another paper.
         assertEquals("2026-10-12", date("PIER BOOKS\nDate 10/12/2026\nDepartment 4 10/14/2026"))
         assertEquals("2026-10-12", date("PIER BOOKS\nSELF CHECKOUT 10/12/2026"))
