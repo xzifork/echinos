@@ -211,7 +211,7 @@ class HomeViewModel(
 
     private val receipts: Flow<ListState> = combine<_, _, ListState>(repository.observeReceiptList(), reading) { items, state ->
         ListState.Loaded(
-            rows = items.map { it.toRow(receiptFiles, state, TAG) },
+            rows = items.map { it.toRow(receiptFiles, state) },
             readingNotice = state.takeIf {
                 (it == ReadingState.NEEDS_INTERNET || it == ReadingState.PLAY_SERVICES_OUTDATED) && items.any { r -> r.pendingCount > 0 }
             },

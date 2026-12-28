@@ -29,7 +29,6 @@ import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
-import com.receiptvault.app.ui.pageFileOrNull
 import com.receiptvault.app.ui.readStatus
 import com.receiptvault.app.ui.runInWriteScope
 import com.receiptvault.app.ui.savedState
@@ -454,7 +453,7 @@ class ReceiptDetailViewModel(
         } else {
             stored.map { page ->
                 // The page's stored path if its stored name is valid; the screen shows the page only when it exists.
-                val storedFile = receiptFiles.pageFileOrNull(receipt.uuid, page.fileName, TAG, receiptId)
+                val storedFile = receiptFiles.pageFileOrNull(receipt.uuid, page.fileName)
                 DetailPage(
                     key = "${page.pageIndex}/${page.fileName}",
                     file = storedFile?.takeIf { it.isFile },
@@ -498,7 +497,7 @@ class ReceiptDetailViewModel(
     /** The failed pages "Read again" can help: their image is there, and it was not used on them since the app started. */
     private fun pagesToReadAgain(row: ReceiptWithPages, readAgain: Set<Long>): List<Long> = row.pages
         .filter { it.ocrStatus == OcrStatus.FAILED && it.id !in readAgain }
-        .filter { receiptFiles.pageFileOrNull(row.receipt.uuid, it.fileName, TAG, receiptId)?.isFile == true }
+        .filter { receiptFiles.pageFileOrNull(row.receipt.uuid, it.fileName)?.isFile == true }
         .map { it.id }
 
     companion object {

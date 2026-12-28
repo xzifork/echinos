@@ -31,11 +31,8 @@ data class ReceiptRow(
     val isNew: Boolean = false,
 )
 
-/**
- * This receipt as a row whose thumbnail is in [files]; [reading] is what unread pages wait for, and [tag] is what a page
- * file that cannot be shown is logged under.
- */
-internal fun ReceiptListItem.toRow(files: ReceiptFiles, reading: ReadingState, tag: String): ReceiptRow {
+/** This receipt as a row whose thumbnail is in [files]; [reading] is what unread pages wait for. */
+internal fun ReceiptListItem.toRow(files: ReceiptFiles, reading: ReadingState): ReceiptRow {
     val shown = values.shown()
     return ReceiptRow(
         id = id,
@@ -48,6 +45,6 @@ internal fun ReceiptListItem.toRow(files: ReceiptFiles, reading: ReadingState, t
         hasUnreadPages = pendingCount > 0,
         note = note,
         amount = values.total,
-        thumbnail = thumbnailFileName?.let { files.pageFileOrNull(uuid, it, tag, id) },
+        thumbnail = thumbnailFileName?.let { files.pageFileOrNull(uuid, it) },
     )
 }

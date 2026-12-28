@@ -118,7 +118,7 @@ class TrashViewModel(
         items.map { item ->
             // The query returns only receipts in the trash.
             val deletedAt = requireNotNull(item.deletedAt)
-            TrashRow(item.toRow(receiptFiles, state, TAG), deletedAt, TrashRetention.daysLeft(deletedAt, now))
+            TrashRow(item.toRow(receiptFiles, state), deletedAt, TrashRetention.daysLeft(deletedAt, now))
         }
     }
         .flowOn(Dispatchers.IO)

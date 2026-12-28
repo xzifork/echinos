@@ -5,9 +5,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.SavedStateHandle
-import com.receiptvault.app.data.ReceiptFiles
-import java.io.File
-import java.io.IOException
 import kotlin.properties.ReadWriteProperty
 import kotlin.reflect.KProperty
 import kotlinx.coroutines.CancellationException
@@ -69,20 +66,3 @@ internal suspend fun <T : Any> runInWriteScope(
         }
         result
     }.await()
-
-/**
- * The stored path of page [fileName] of receipt [uuid] if its stored name is valid (whether or not the file exists);
- * otherwise null, logged under [tag] naming the receipt as [logId] (the identifier the caller's other logs use). A path
- * that cannot be resolved (canonicalFile can fail on a broken filesystem) is a page that cannot be shown, not a failed
- * database.
- */
-internal fun ReceiptFiles.pageFileOrNull(uuid: String, fileName: String, tag: String, logId: Long): File? =
-    try {
-        pageFile(uuid, fileName)
-    } catch (e: IllegalArgumentException) {
-        Log.w(tag, "Invalid page file name in receipt $logId", e)
-        null
-    } catch (e: IOException) {
-        Log.w(tag, "Could not resolve a page file of receipt $logId", e)
-        null
-    }

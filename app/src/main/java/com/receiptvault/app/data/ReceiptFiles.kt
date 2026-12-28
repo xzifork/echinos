@@ -76,6 +76,20 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         return requireInside(dir, File(dir, requirePageFileName(fileName)))
     }
 
+    /**
+     * [pageFile], or null (logged) when its stored name is invalid or its path cannot be resolved (canonicalFile can fail
+     * on a broken filesystem): a page that cannot be shown, not a failed database.
+     */
+    fun pageFileOrNull(uuid: String, fileName: String): File? = try {
+        pageFile(uuid, fileName)
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Invalid page file name in receipt $uuid", e)
+        null
+    } catch (e: IOException) {
+        Log.w(TAG, "Could not resolve a page file of receipt $uuid", e)
+        null
+    }
+
     /** filesDir/staging/<uuid>. */
     fun stagingDir(uuid: String): File =
         requireInside(stagingRoot, File(stagingRoot, requireReceiptUuid(uuid)))
