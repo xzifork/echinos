@@ -36,22 +36,7 @@ data class ReceiptVaultType(
     val smallLabel: TextStyle,
     /** The "New" tag. */
     val tag: TextStyle,
-) {
-    /** Every style by name (ThemeTokensTest checks their weights and font families). */
-    fun all(): Map<String, TextStyle> = mapOf(
-        "surfaceTitle" to surfaceTitle,
-        "dayStub" to dayStub,
-        "appBar" to appBar,
-        "dialogTitle" to dialogTitle,
-        "rowTime" to rowTime,
-        "button" to button,
-        "captureButton" to captureButton,
-        "body" to body,
-        "meta" to meta,
-        "smallLabel" to smallLabel,
-        "tag" to tag,
-    )
-}
+)
 
 /** Tabular figures, so dates, times, counts and sizes line up. */
 internal const val TABULAR_NUMBERS = "tnum"
