@@ -141,6 +141,9 @@ fun allCurrencies(today: Date = Date()): List<CurrencyChoice> = Currency.getAvai
     .sorted()
     .map(::currencyChoice)
 
+/** [number] in the phone's own digits. */
+fun localDigits(number: Int): String = "%d".format(number)
+
 /** [date] in the phone's own format for [flags] ([DateUtils]). */
 fun formatDay(context: Context, date: LocalDate, flags: Int): String {
     val noon = date.atTime(LocalTime.NOON).toInstant(ZoneOffset.UTC).toEpochMilli()

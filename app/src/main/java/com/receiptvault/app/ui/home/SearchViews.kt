@@ -87,6 +87,7 @@ import com.receiptvault.app.ui.components.ListMessage
 import com.receiptvault.app.ui.components.isLargeFont
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.components.tapGuard
+import com.receiptvault.app.ui.localDigits
 import com.receiptvault.app.ui.shortMonth
 import com.receiptvault.app.ui.shownAmount
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
@@ -95,7 +96,6 @@ import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.LocalDate
 import java.time.Month
 import java.time.format.TextStyle as MonthStyle
-import java.util.Locale
 
 object SearchTestTags {
     /** What looks like the field and opens the search. */
@@ -214,9 +214,7 @@ private fun searchHint(search: Search): String {
 
 @Composable
 private fun dateLabel(date: DateFilter): String =
-    if (date.month == null) yearLabel(date.year) else shortMonth(LocalContext.current, date.start)
-
-private fun yearLabel(year: Int): String = String.format(Locale.getDefault(), "%d", year)
+    if (date.month == null) localDigits(date.year) else shortMonth(LocalContext.current, date.start)
 
 @Composable
 private fun totalLabel(total: TotalFilter): String =
@@ -386,7 +384,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
     val wholeYear = DateFilter(year)
     val allOfYear = @Composable { modifier: Modifier ->
         FilterChoice(
-            text = stringResource(R.string.search_all_of_year, yearLabel(year)),
+            text = stringResource(R.string.search_all_of_year, localDigits(year)),
             isChosen = search.date == wholeYear,
             onClick = { onChange { it.dateToggled(wholeYear) } },
             modifier = modifier.testTag(SearchTestTags.WHOLE_YEAR),
@@ -397,7 +395,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
         Column {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = yearLabel(year),
+                    text = localDigits(year),
                     style = ReceiptVaultTheme.type.dialogTitle,
                     color = ReceiptVaultTheme.colors.ink,
                     modifier = Modifier

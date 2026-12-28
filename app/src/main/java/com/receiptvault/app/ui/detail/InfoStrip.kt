@@ -74,6 +74,7 @@ import com.receiptvault.app.ui.components.text
 import com.receiptvault.app.ui.components.topHairline
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
+import com.receiptvault.app.ui.localDigits
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 
@@ -349,7 +350,7 @@ private fun StatusBlock(status: DetailStatus, isInTrash: Boolean, actions: Recei
                 pluralStringResource(
                     R.plurals.reading_failed_pages,
                     status.failedPages.size,
-                    status.failedPages.joinToString(", ") { "%d".format(it) },
+                    status.failedPages.joinToString(", ") { localDigits(it) },
                 )
             },
         )

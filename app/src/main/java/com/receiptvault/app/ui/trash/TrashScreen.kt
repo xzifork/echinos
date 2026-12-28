@@ -71,6 +71,7 @@ import com.receiptvault.app.ui.components.markedValue
 import com.receiptvault.app.ui.components.spokenValue
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
+import com.receiptvault.app.ui.localDigits
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 object TrashTestTags {
@@ -403,7 +404,7 @@ private fun DaysLeftStub(daysLeft: Int, urgency: TrashUrgency, stubWidth: Dp) {
                     .size(24.dp),
             )
         } else {
-            Text(text = "%d".format(daysLeft), style = type.dayStub, color = tint)
+            Text(text = localDigits(daysLeft), style = type.dayStub, color = tint)
             Text(
                 text = pluralStringResource(R.plurals.trash_days_left_label, daysLeft),
                 style = type.smallLabel,

@@ -105,11 +105,11 @@ import com.receiptvault.app.ui.components.isLargeFont
 import com.receiptvault.app.ui.components.spokenValues
 import com.receiptvault.app.ui.formatDay
 import com.receiptvault.app.ui.fullDay
+import com.receiptvault.app.ui.localDigits
 import com.receiptvault.app.ui.shortDay
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
-import java.util.Locale
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 
@@ -542,7 +542,7 @@ private fun monthLabel(item: HomeListItem.MonthHeader): AnnotatedString {
         item.labelMillis,
         DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_NO_MONTH_DAY or DateUtils.FORMAT_SHOW_YEAR,
     )
-    val year = String.format(Locale.getDefault(), "%d", item.yearMonth.year)
+    val year = localDigits(item.yearMonth.year)
     val yearStart = label.lastIndexOf(year)
     return buildAnnotatedString {
         if (yearStart < 0) {
@@ -654,7 +654,7 @@ private fun DayStubColumn(stub: DayStub) {
     val markStyle = type.rowTime.copy(fontWeight = FontWeight.Medium)
     // Every row's stub has the same width, so the thumbnails line up at any font size.
     val stubWidth = with(LocalDensity.current) {
-        val day = textMeasurer.measure(number(WIDEST_DAY), type.dayStub, maxLines = 1).size.width.toDp()
+        val day = textMeasurer.measure(localDigits(WIDEST_DAY), type.dayStub, maxLines = 1).size.width.toDp()
         val mark = textMeasurer.measure(UNSURE_MARK, markStyle, maxLines = 1).size.width.toDp()
         // The "?" stands beside the centred number and may use 10 dp of the gap before the thumbnail.
         // "Oct 2026" may take two lines, but neither word is ever broken.
@@ -673,7 +673,7 @@ private fun DayStubColumn(stub: DayStub) {
             is DayStub.Day -> {
                 Row {
                     Text(
-                        text = number(stub.date.dayOfMonth),
+                        text = localDigits(stub.date.dayOfMonth),
                         style = if (stub.isUnsure) type.dayStub.copy(fontWeight = FontWeight.Normal) else type.dayStub,
                         color = colors.ink,
                         modifier = Modifier.alignByBaseline(),
@@ -713,8 +713,6 @@ private fun DayStubColumn(stub: DayStub) {
         if (label != null) Text(text = label, style = type.smallLabel, color = colors.fadedInk, textAlign = TextAlign.Center)
     }
 }
-
-private fun number(day: Int): String = String.format(Locale.getDefault(), "%d", day)
 
 /** The widest day number in tabular figures: any two digits. */
 private const val WIDEST_DAY = 28
