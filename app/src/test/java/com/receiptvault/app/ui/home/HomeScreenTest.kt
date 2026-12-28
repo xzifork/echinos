@@ -33,13 +33,16 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.DpRect
-import androidx.test.espresso.Espresso
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
+import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppBarTestTags
 import com.receiptvault.app.ui.components.AppSnackbarTestTags
 import com.receiptvault.app.ui.components.DialogTestTags
@@ -84,23 +87,27 @@ class HomeScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = items(receipts),
-                    isSaving = isSaving,
-                    showScanHint = showScanHint,
-                    onScanClick = { calls += "scan" },
-                    onImportClick = { calls += "import" },
-                    onScanHintConfirm = { calls += "hintConfirm" },
-                    onScanHintDismiss = { calls += "hintDismiss" },
-                    onReceiptClick = { calls += "open:$it" },
-                    onTrashClick = { calls += "trash" },
-                    onExportClick = { calls += "export" },
-                    onRestoreClick = { calls += "restore" },
+                    state = HomeUiState(
+                        listItems = items(receipts),
+                        isSaving = isSaving,
+                        showScanHint = showScanHint,
+                        blockingProblem = blockingProblem,
+                        readingNotice = readingNotice,
+                    ),
+                    actions = homeActions(
+                        onScanClick = { calls += "scan" },
+                        onImportClick = { calls += "import" },
+                        onScanHintConfirm = { calls += "hintConfirm" },
+                        onScanHintDismiss = { calls += "hintDismiss" },
+                        onReceiptClick = { calls += "open:$it" },
+                        onTrashClick = { calls += "trash" },
+                        onExportClick = { calls += "export" },
+                        onImportBackupClick = { calls += "import backup" },
+                        onBlockingProblemOk = { calls += "ok" },
+                        onUpdatePlayServicesClick = { calls += "update" },
+                    ),
                     backupEnabled = backupEnabled,
-                    blockingProblem = blockingProblem,
-                    onBlockingProblemOk = { calls += "ok" },
                     snackbarHostState = snackbarHostState,
-                    readingNotice = readingNotice,
-                    onUpdatePlayServicesClick = { calls += "update" },
                 )
             }
         }
@@ -228,10 +235,8 @@ class HomeScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = items(rows),
-                    isSaving = false,
-                    showScanHint = false,
-                    onScanClick = {}, onImportClick = {}, onScanHintConfirm = {}, onScanHintDismiss = {},
+                    state = HomeUiState(listItems = items(rows)),
+                    actions = homeActions(),
                     listState = listState,
                 )
             }
@@ -418,7 +423,7 @@ class HomeScreenTest {
         openMenu()
         composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsEnabled().performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf("restore"), calls)
+        assertEquals(listOf("import backup"), calls)
         assertMenuClosed()
     }
 
@@ -539,19 +544,17 @@ class HomeScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = emptyList(),
-                    isSaving = false,
-                    showScanHint = showHint,
-                    onScanClick = {},
-                    onImportClick = {},
-                    onScanHintConfirm = {
-                        calls += "hintConfirm"
-                        showHint = false
-                    },
-                    onScanHintDismiss = {
-                        calls += "hintDismiss"
-                        showHint = false
-                    },
+                    state = HomeUiState(listItems = emptyList(), showScanHint = showHint),
+                    actions = homeActions(
+                        onScanHintConfirm = {
+                            calls += "hintConfirm"
+                            showHint = false
+                        },
+                        onScanHintDismiss = {
+                            calls += "hintDismiss"
+                            showHint = false
+                        },
+                    ),
                 )
             }
         }
@@ -606,20 +609,15 @@ class HomeScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = emptyList(),
-                    isSaving = false,
-                    showScanHint = false,
-                    onScanClick = {},
-                    onImportClick = {},
-                    onScanHintConfirm = {},
-                    onScanHintDismiss = {},
-                    importChoiceCount = shownCount,
-                    onCombine = { calls += "combine" },
-                    onImportSeparately = { calls += "separately" },
-                    onImportChoiceDismiss = {
-                        calls += "dismiss"
-                        shownCount = null
-                    },
+                    state = HomeUiState(listItems = emptyList(), importChoiceCount = shownCount),
+                    actions = homeActions(
+                        onCombine = { calls += "combine" },
+                        onImportSeparately = { calls += "separately" },
+                        onImportChoiceDismiss = {
+                            calls += "dismiss"
+                            shownCount = null
+                        },
+                    ),
                 )
             }
         }
@@ -739,15 +737,8 @@ class HomeScreenTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = items(receipts()),
-                    isSaving = false,
-                    showScanHint = false,
-                    onScanClick = {},
-                    onImportClick = {},
-                    onScanHintConfirm = {},
-                    onScanHintDismiss = {},
-                    scrollToReceiptUuid = target,
-                    onScrolledToReceipt = { scrolledTo += it },
+                    state = HomeUiState(listItems = items(receipts()), scrollToReceiptUuid = target),
+                    actions = homeActions(onScrolledToReceipt = { scrolledTo += it }),
                 )
             }
         }

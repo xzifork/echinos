@@ -32,7 +32,7 @@ class ReceiptPersistenceTest {
         val uuid = ReceiptRepository(
             dao = first.receiptDao(),
             files = files,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(files, context.contentResolver),
             clock = Clock.fixed(capturedAt, ZoneOffset.ofHours(2)),
         ).createReceipt(
             listOf(scannerOutputFile(context, "p0.jpg", jpegBytes()), scannerOutputFile(context, "p1.jpg", jpegBytes())),

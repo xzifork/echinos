@@ -339,7 +339,7 @@ class ReceiptExtractionTest {
         readByAnOlderVersion()
         vault.export()
         vault.wipe()
-        vault.restore(vault.docs.uri("backup.zip"))
+        vault.importBackup(vault.docs.uri("backup.zip"))
         val readings = countReadings()
 
         run()

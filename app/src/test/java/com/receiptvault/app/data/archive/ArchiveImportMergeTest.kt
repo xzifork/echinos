@@ -6,8 +6,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.ArchiveTestVault
-import com.receiptvault.app.testutil.allReceipts
 import com.receiptvault.app.testutil.MutableClock
+import com.receiptvault.app.testutil.allReceipts
 import com.receiptvault.app.testutil.archiveItems
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pngBytes
@@ -35,7 +35,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class ArchiveRestoreMergeTest {
+class ArchiveImportMergeTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val clock = MutableClock(Instant.parse("2026-11-01T10:00:00Z"))
@@ -66,9 +66,9 @@ class ArchiveRestoreMergeTest {
         val rows = vault.snapshot()
         val listing = vault.fileListing()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 3), summary)
+        assertEquals(ImportSummary(present = 3), summary)
         assertEquals(rows, vault.snapshot())
         assertEquals(listing, vault.fileListing())
     }
@@ -79,14 +79,14 @@ class ArchiveRestoreMergeTest {
         vault.export()
         vault.wipe()
 
-        val first = vault.restore(backup)
+        val first = vault.importBackup(backup)
         assertEquals(3, first.added)
         val rows = vault.snapshot()
         val listing = vault.fileListing()
 
-        val second = vault.restore(backup)
+        val second = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 3), second)
+        assertEquals(ImportSummary(present = 3), second)
         assertEquals(rows, vault.snapshot())
         assertEquals(listing, vault.fileListing())
     }
@@ -103,9 +103,9 @@ class ArchiveRestoreMergeTest {
         val rows = vault.snapshot()
         val listing = vault.fileListing()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 3), summary)
+        assertEquals(ImportSummary(present = 3), summary)
         // No column, no trash state, no file and no marker changed.
         assertEquals(rows, vault.snapshot())
         assertEquals(listing, vault.fileListing())
@@ -121,9 +121,9 @@ class ArchiveRestoreMergeTest {
         runBlocking { vault.repository.restoreFromTrash(vault.row(c).id) }
         val rows = vault.snapshot()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 3), summary)
+        assertEquals(ImportSummary(present = 3), summary)
         assertEquals(rows, vault.snapshot())
         assertNull(vault.row(c).deletedAt)
     }
@@ -142,9 +142,9 @@ class ArchiveRestoreMergeTest {
         val rows = vault.database.allReceipts()
         val listing = vault.fileListing()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 3), summary)
+        assertEquals(ImportSummary(present = 3), summary)
         assertEquals(rows, vault.database.allReceipts())
         assertEquals(listing, vault.fileListing())
         assertFalse(bPages[1].exists())
@@ -160,7 +160,7 @@ class ArchiveRestoreMergeTest {
         assertTrue(vault.files.receiptDir(b).deleteRecursively())
         val listing = vault.fileListing()
 
-        assertEquals(RestoreSummary(present = 3), vault.restore(backup))
+        assertEquals(ImportSummary(present = 3), vault.importBackup(backup))
 
         assertFalse(vault.files.receiptDir(b).exists())
         assertEquals(listing, vault.fileListing())
@@ -176,9 +176,9 @@ class ArchiveRestoreMergeTest {
         clock.advance(Duration.ofDays(31))
         val listing = vault.fileListing()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(present = 1), summary)
+        assertEquals(ImportSummary(present = 1), summary)
         assertEquals(listOf(kept), vault.listUuids())
         assertEquals(emptyList<String>(), vault.trashUuids())
         assertEquals(listing, vault.fileListing())
@@ -193,9 +193,9 @@ class ArchiveRestoreMergeTest {
         vault.deletePermanently(b)
         assertFalse(vault.files.receiptDir(b).exists())
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(added = 1, present = 2), summary)
+        assertEquals(ImportSummary(added = 1, present = 2), summary)
         // The same values (it was added again, so its local row id is new and it comes last by id).
         assertEquals(before.sortedBy { it.entity.uuid }, vault.snapshot().sortedBy { it.entity.uuid })
         vault.pageFiles(b).map { it.readBytes() }.zip(bytes).forEach { (x, y) -> assertArrayEquals(y, x) }
@@ -219,9 +219,9 @@ class ArchiveRestoreMergeTest {
         )
         val uri = vault.document("future.zip", zipBytes(archiveItems(listOf(inTrash, active))))
 
-        val summary = vault.restore(uri)
+        val summary = vault.importBackup(uri)
 
-        assertEquals(RestoreSummary(added = 2, addedToTrash = 1), summary)
+        assertEquals(ImportSummary(added = 2, addedToTrash = 1), summary)
         assertEquals(listOf(inTrash.receipt.uuid), vault.trashUuids())
         val trashedRow = vault.row(inTrash.receipt.uuid)
         assertEquals(future, trashedRow.capturedAt)

@@ -15,6 +15,7 @@ import com.receiptvault.app.data.ReceiptEdit
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.ShownCurrency
@@ -23,9 +24,11 @@ import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
+import com.receiptvault.app.testutil.awaitTrue
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.ui.CorrectedDate
 import com.receiptvault.app.ui.ReadStatus
 import java.io.File
 import java.io.IOException
@@ -102,7 +105,7 @@ class ReceiptDetailViewModelTest {
         ReceiptRepository(
             dao = dao,
             files = files,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(files, context.contentResolver),
             clock = clock,
             isDatabaseFailed = failed,
         )
@@ -138,14 +141,6 @@ class ReceiptDetailViewModelTest {
 
     private fun ReceiptDetailViewModel.awaitLoaded(): ReceiptDetail =
         (awaitContent { it is DetailContent.Loaded } as DetailContent.Loaded).receipt
-
-    private fun awaitTrue(message: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out waiting: $message" }
-            Thread.sleep(10)
-        }
-    }
 
     private fun insertRaw(sql: String) = database.openHelper.writableDatabase.execSQL(sql)
 

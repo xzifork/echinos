@@ -114,16 +114,18 @@ import kotlinx.coroutines.flow.filterNotNull
 
 /** What the editor's events do; see [ReceiptDetailViewModel]. */
 class EditorActions(
-    val onTabClick: (EditorTab) -> Unit = {},
-    val onTextChange: (String) -> Unit = {},
-    val onSuggestionClick: (value: String) -> Unit = {},
+    val onTabClick: (EditorTab) -> Unit,
+    val onTextChange: (String) -> Unit,
+    val onSuggestionClick: (value: String) -> Unit,
     /** The keyboard's key: the next missing or marked value, else Save. */
-    val onKey: () -> Unit = {},
-    val onSave: () -> Unit = {},
-    val onCancel: () -> Unit = {},
-    val onCurrencyPicked: (ShownCurrency) -> Unit = {},
-    val onCurrencyListOpen: () -> Unit = {},
-    val onCurrencyListDismiss: () -> Unit = {},
+    val onKey: () -> Unit,
+    val onSave: () -> Unit,
+    val onCancel: () -> Unit,
+    val onDiscardConfirm: () -> Unit,
+    val onDiscardKeepEditing: () -> Unit,
+    val onCurrencyPicked: (ShownCurrency) -> Unit,
+    val onCurrencyListOpen: () -> Unit,
+    val onCurrencyListDismiss: () -> Unit,
 )
 
 /** The editor and what happens around it. */

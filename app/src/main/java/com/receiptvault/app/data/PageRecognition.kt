@@ -47,9 +47,9 @@ enum class ReadingState {
  * It writes only the OCR columns of a page that still exists, by page id, and with them its receipt's
  * `extraction_version`: never an image or a value of the user's, and no files (images are decoded in memory).
  *
- * - Background start (docs/CONSTRAINTS.md, rule 6): unless the database is READY in this process (opened there by the
+ * - Background start (docs/CONSTRAINTS.md, rule 6): unless the database is Ready in this process (opened there by the
  *   app's screen), it returns at once without touching the database. It checks again before every write and stops when
- *   the database is no longer READY (rule 10).
+ *   the database is no longer Ready (rule 10).
  * - Export and import: no page is decoded while one runs (a crash during an export over an earlier backup would leave
  *   neither); the run stops, and the app starts a new one when the job ends. Each page is decoded and recognized under
  *   one lock, together with that check; an export takes the lock before it opens its document and an import before its
@@ -83,7 +83,7 @@ enum class ReadingState {
 class PageRecognition(
     private val dao: ReceiptDao,
     private val files: ReceiptFiles,
-    /** True while the database is READY in this process. */
+    /** True while the database is Ready in this process. */
     private val isDatabaseReady: () -> Boolean,
     /** True while an export or import runs (or shows its result). */
     private val isArchiveJobActive: () -> Boolean,
@@ -180,7 +180,7 @@ class PageRecognition(
     }
 
     private suspend fun readUntilDone() {
-        // Only once READY: a process Android started in the background must not use the flag up.
+        // Only once Ready: a process Android started in the background must not use the flag up.
         checkReady()
         if (skipThisProcess) throw StopRun("a recognition did not finish in the previous process; none is started in this one")
         if (dao.nextPageToRead(emptyList()) == null) {
@@ -193,39 +193,13 @@ class PageRecognition(
         // The last pages in a row whose error may have been the recognizer's rather than their own.
         val unconfirmed = mutableListOf<PageToRead>()
         while (true) {
-            // Outside the lock, and before a page is picked and its attempt raised.
-            withTimeoutOrNull(idleWaitMs) { awaitRecognizerIdle() } ?: throw StopRun("an earlier recognition still runs")
-            // Only decoding and recognizing hold the lock; the rows are rebuilt and written after it.
-            val (page, outcome) = pageInFlight.withLock {
-                // Under the lock: a page that starts after an export or import took it sees the job.
-                if (isArchiveJobActive()) throw StopRun("an export or import runs")
-                checkReady()
-                val page = dao.nextPageToRead(skipped) ?: return@withLock null
-                if (page.ocrAttempts >= MAX_ATTEMPTS) {
-                    Log.w(TAG, "Page ${page.id} was not read in $MAX_ATTEMPTS attempts; giving up")
-                    return@withLock page to Outcome.Failed
-                }
-                write { dao.addOcrAttempts(page.id, 1) }
-                try {
-                    page to read(page)
-                } catch (e: Exception) {
-                    // Cancelled, or an export or import started.
-                    withContext(NonCancellable) { giveBackAttempt(page) }
-                    throw e
-                }
-            } ?: break
+            val (page, outcome) = readNext(skipped) ?: break
             when (outcome) {
                 is Outcome.Recognized -> {
                     // The recognizer worked, so an earlier page's error was that page's own.
                     unconfirmed.forEach { failedOnItsOwn(it) }
                     unconfirmed.clear()
-                    val rows = try {
-                        rebuildRows(outcome.page.words, outcome.page.width, outcome.page.height)
-                    } catch (e: Throwable) {
-                        // For example too little memory.
-                        Log.w(TAG, "Could not rebuild the rows of page ${page.id}", e)
-                        null
-                    }
+                    val rows = rebuild(page.id, outcome.page)
                     if (rows != null) {
                         write { dao.finishOcr(page.id, OcrStatus.DONE, rows.text, rows.confidences) }
                     } else {
@@ -262,6 +236,41 @@ class PageRecognition(
         unconfirmed.forEach { failedOnItsOwn(it) }
     }
 
+    /**
+     * Picks the next page that is not in [skipped] and reads its words; null when none is left. Only this holds the lock:
+     * the page's rows are rebuilt and written after it.
+     */
+    private suspend fun readNext(skipped: List<Long>): Pair<PageToRead, Outcome>? {
+        // Outside the lock, and before a page is picked and its attempt raised.
+        withTimeoutOrNull(idleWaitMs) { awaitRecognizerIdle() } ?: throw StopRun("an earlier recognition still runs")
+        return pageInFlight.withLock {
+            // Under the lock: a page that starts after an export or import took it sees the job.
+            if (isArchiveJobActive()) throw StopRun("an export or import runs")
+            checkReady()
+            val page = dao.nextPageToRead(skipped) ?: return@withLock null
+            if (page.ocrAttempts >= MAX_ATTEMPTS) {
+                Log.w(TAG, "Page ${page.id} was not read in $MAX_ATTEMPTS attempts; giving up")
+                return@withLock page to Outcome.Failed
+            }
+            write { dao.addOcrAttempts(page.id, 1) }
+            try {
+                page to read(page)
+            } catch (e: Exception) {
+                // Cancelled, or an export or import started.
+                withContext(NonCancellable) { giveBackAttempt(page) }
+                throw e
+            }
+        }
+    }
+
+    /** The rows of a recognized page, or null when they cannot be rebuilt (for example too little memory). */
+    private fun rebuild(pageId: Long, page: PageWords): LineReconstruction.PageRows? = try {
+        rebuildRows(page.words, page.width, page.height)
+    } catch (e: Throwable) {
+        Log.w(TAG, "Could not rebuild the rows of page $pageId", e)
+        null
+    }
+
     /** Stops the run when the model is not on the phone, and says what is missing. */
     private suspend fun checkModel() {
         _state.value = ensureModel()
@@ -278,7 +287,7 @@ class PageRecognition(
     }
 
     private fun checkReady() {
-        if (!isDatabaseReady()) throw StopRun("the database is no longer READY")
+        if (!isDatabaseReady()) throw StopRun("the database is no longer Ready")
     }
 
     private suspend fun write(block: suspend () -> Unit) {
@@ -302,7 +311,8 @@ class PageRecognition(
         if (page.ocrAttempts < MAX_ATTEMPTS - 1) {
             try {
                 // An error can be the recognizer's own word for too little memory.
-                read(page, enlarge = true).let { if (it != Outcome.RecognizerError) return it }
+                val outcome = read(page, enlarge = true)
+                if (outcome != Outcome.RecognizerError) return outcome
             } catch (e: OutOfMemoryError) {
                 Log.w(TAG, "Not enough memory to enlarge page ${page.id}; it is read as it is", e)
             }

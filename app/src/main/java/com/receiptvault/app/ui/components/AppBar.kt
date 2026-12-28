@@ -33,7 +33,7 @@ private enum class AppBarSlot { Navigation, Actions, Title }
 private val AppBarMinHeight = 56.dp
 
 /**
- * The app bar: an optional [navigationIcon] (Back or ✕), the [title] in 19/24 700, and the [actions] at the end. It
+ * The app bar: an optional [navigationIcon] (Back or ✕), the [title], and the [actions] at the end. It
  * draws on the screen background and pads itself by the status bar and the horizontal safe-drawing insets.
  *
  * Actions are labelled where the design labels them and are never dropped. When the whole title does not fit

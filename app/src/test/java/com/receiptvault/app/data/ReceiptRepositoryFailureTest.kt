@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.avifBytes
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
@@ -65,13 +66,12 @@ class ReceiptRepositoryFailureTest {
 
     private fun repository(
         dao: ReceiptDao = database.receiptDao(),
-        afterCommit: (File) -> Unit = {},
+        files: ReceiptFiles = this.files,
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(clockInstant, ZoneOffset.UTC),
-        afterCommitForTest = afterCommit,
     )
 
     private val clockInstant = Instant.parse("2026-11-27T10:00:00Z")
@@ -132,7 +132,9 @@ class ReceiptRepositoryFailureTest {
 
     @Test
     fun pageMissingAtPreInsertRecheck_savesNothing() = runTest {
-        val repo = repository(afterCommit = { receiptDir -> receiptDir.listFiles()!!.first().delete() })
+        val repo = repository(
+            files = HookedReceiptFiles(context, afterCommit = { receiptDir -> receiptDir.listFiles()!!.first().delete() }),
+        )
         assertSaveFails(repo, listOf(scannerOutputFile(context, "a.jpg", jpegBytes())))
         // The query shows no row, so the incomplete directory is removed.
         assertNothingSaved()
@@ -255,7 +257,7 @@ class ReceiptRepositoryFailureTest {
             // Logged distinctly from other read failures, so a device log shows this case clearly.
             assertTrue(
                 name,
-                ShadowLog.getLogsForTag("ReceiptRepository").any { it.msg.startsWith("Read permission for the picked photo is gone") },
+                ShadowLog.getLogsForTag("ReceiptStager").any { it.msg.startsWith("Read permission for the picked photo is gone") },
             )
         }
     }

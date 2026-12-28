@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.testutil.ArchiveTestVault
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.TestArchiveReceipt
@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class ArchiveRestoreDamageTest {
+class ArchiveImportDamageTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val clock = MutableClock(Instant.parse("2026-11-01T10:00:00Z"))
@@ -56,8 +56,8 @@ class ArchiveRestoreDamageTest {
         vault.close()
     }
 
-    private fun restoreItems(items: List<ZipItem>): RestoreSummary =
-        vault.restore(vault.document("backup.zip", zipBytes(items)))
+    private fun importItems(items: List<ZipItem>): ImportSummary =
+        vault.importBackup(vault.document("backup.zip", zipBytes(items)))
 
     private fun MutableList<ZipItem>.replaceEntry(receipt: TestArchiveReceipt, page: Int, bytes: ByteArray, stored: Boolean = true) {
         val i = indexOfFirst { it.name == entryName(receipt.receipt, page) }
@@ -79,8 +79,8 @@ class ArchiveRestoreDamageTest {
         assertTrue(vault.stagingIsEmpty())
     }
 
-    private fun assertSummary(added: Int, failed: Int, summary: RestoreSummary) {
-        assertEquals(RestoreSummary(added = added, failed = failed), summary)
+    private fun assertSummary(added: Int, failed: Int, summary: ImportSummary) {
+        assertEquals(ImportSummary(added = added, failed = failed), summary)
     }
 
     @Test
@@ -89,7 +89,7 @@ class ArchiveRestoreDamageTest {
         // STORED with a CRC-32 computed over the damaged bytes: only the SHA-256 can catch it.
         items.replaceEntry(damaged, 0, damaged.images[0].copyOf().also { it[500] = (it[500].toInt() xor 1).toByte() })
 
-        assertSummary(added = 2, failed = 1, restoreItems(items))
+        assertSummary(added = 2, failed = 1, importItems(items))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
@@ -99,7 +99,7 @@ class ArchiveRestoreDamageTest {
         val items = archiveItems(receipts)
         items.replaceEntry(damaged, 0, damaged.images[0].copyOf().also { it.fill(0, 0, 16) })
 
-        assertSummary(added = 2, failed = 1, restoreItems(items))
+        assertSummary(added = 2, failed = 1, importItems(items))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
@@ -113,29 +113,29 @@ class ArchiveRestoreDamageTest {
         val data = header + name.length + 1000
         bytes[data] = (bytes[data].toInt() xor 0x55).toByte()
 
-        assertSummary(added = 2, failed = 1, vault.restore(vault.document("backup.zip", bytes)))
+        assertSummary(added = 2, failed = 1, vault.importBackup(vault.document("backup.zip", bytes)))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
 
     @Test
     fun aDamagedOrMissingImageOfAReceiptAlreadyOnThePhone_changesNothing_andIsNotAFailure() {
-        assertSummary(added = 3, failed = 0, restoreItems(archiveItems(receipts)))
+        assertSummary(added = 3, failed = 0, importItems(archiveItems(receipts)))
         val rows = vault.snapshot()
         val listing = vault.fileListing()
 
         val flipped = archiveItems(receipts)
         flipped.replaceEntry(damaged, 0, damaged.images[0].copyOf().also { it[500] = (it[500].toInt() xor 1).toByte() })
-        assertEquals(RestoreSummary(present = 3), restoreItems(flipped))
+        assertEquals(ImportSummary(present = 3), importItems(flipped))
 
         val missing = archiveItems(receipts)
         missing.removeAt(missing.indexOfFirst { it.name == entryName(damaged.receipt, 1) })
-        assertEquals(RestoreSummary(present = 3), restoreItems(missing))
+        assertEquals(ImportSummary(present = 3), importItems(missing))
 
         // A stream that breaks: the receipts after the break are on the phone too, so nothing failed.
         val longer = archiveItems(receipts)
         longer.replaceEntry(damaged, 0, damaged.images[0] + ByteArray(10_000) { 7 })
-        assertEquals(RestoreSummary(present = 3), restoreItems(longer))
+        assertEquals(ImportSummary(present = 3), importItems(longer))
 
         assertEquals(rows, vault.snapshot())
         assertEquals(listing, vault.fileListing())
@@ -147,7 +147,7 @@ class ArchiveRestoreDamageTest {
         val items = archiveItems(receipts)
         items.replaceEntry(damaged, 1, damaged.images[1].copyOf(damaged.images[1].size - 1))
 
-        assertSummary(added = 2, failed = 1, restoreItems(items))
+        assertSummary(added = 2, failed = 1, importItems(items))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
@@ -158,7 +158,7 @@ class ArchiveRestoreDamageTest {
         items.replaceEntry(damaged, 0, damaged.images[0] + ByteArray(10_000) { 7 })
 
         // The reading stops inside the damaged receipt: the receipts before it are added, the ones after it are not.
-        assertSummary(added = 1, failed = 2, restoreItems(items))
+        assertSummary(added = 1, failed = 2, importItems(items))
         assertAdded(first)
         assertNotAdded(damaged, last)
     }
@@ -183,7 +183,7 @@ class ArchiveRestoreDamageTest {
         val items = archiveItems(receipts)
         items.removeAt(items.indexOfFirst { it.name == entryName(damaged.receipt, 1) })
 
-        assertSummary(added = 2, failed = 1, restoreItems(items))
+        assertSummary(added = 2, failed = 1, importItems(items))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
@@ -201,7 +201,7 @@ class ArchiveRestoreDamageTest {
         val at = String(bytes, Charsets.ISO_8859_1).indexOf(placeholder)
         name.toByteArray(Charsets.ISO_8859_1).copyInto(bytes, at)
 
-        assertSummary(added = 2, failed = 1, vault.restore(vault.document("backup.zip", bytes)))
+        assertSummary(added = 2, failed = 1, vault.importBackup(vault.document("backup.zip", bytes)))
         assertAdded(first, last)
         assertNotAdded(damaged)
     }
@@ -210,7 +210,7 @@ class ArchiveRestoreDamageTest {
     fun pngBytesInAJpg_areAddedAsTheyAre() {
         val mislabelled = testArchiveReceipt(listOf("jpg" to pngBytes(width = 85)))
 
-        assertSummary(added = 3, failed = 0, restoreItems(archiveItems(listOf(first, mislabelled, last))))
+        assertSummary(added = 3, failed = 0, importItems(archiveItems(listOf(first, mislabelled, last))))
         assertAdded(first, mislabelled, last)
     }
 
@@ -220,7 +220,7 @@ class ArchiveRestoreDamageTest {
         val name = entryName(damaged.receipt, 0)
         val cut = String(bytes, Charsets.ISO_8859_1).indexOf(name) + name.length + 2_000
 
-        assertSummary(added = 1, failed = 2, vault.restore(vault.document("backup.zip", bytes.copyOf(cut))))
+        assertSummary(added = 1, failed = 2, vault.importBackup(vault.document("backup.zip", bytes.copyOf(cut))))
         assertAdded(first)
         assertNotAdded(damaged, last)
     }
@@ -232,7 +232,7 @@ class ArchiveRestoreDamageTest {
         val page2 = items.removeAt(items.indexOfFirst { it.name == entryName(damaged.receipt, 1) })
         items.add(page2)
 
-        assertEquals(3, restoreItems(items).added)
+        assertEquals(3, importItems(items).added)
         assertAdded(first, damaged, last)
     }
 
@@ -241,29 +241,29 @@ class ArchiveRestoreDamageTest {
         val items = archiveItems(receipts)
         items.replaceEntry(damaged, 0, damaged.images[0], stored = false)
 
-        assertEquals(3, restoreItems(items).added)
+        assertEquals(3, importItems(items).added)
         assertAdded(first, damaged, last)
     }
 
     @Test
-    fun aPageThisPhoneCannotReadTheHeaderOf_isRestoredAnyway() {
+    fun aPageThisPhoneCannotReadTheHeaderOf_isImportedAnyway() {
         // A valid PNG signature with garbage after it: the size and SHA-256 match, but the header check fails.
         val unreadable = pngSignatureWithGarbage()
         val kept = testArchiveReceipt(listOf("png" to unreadable))
-        val summary = restoreItems(archiveItems(listOf(kept)))
+        val summary = importItems(archiveItems(listOf(kept)))
 
         assertEquals(1, summary.added)
         val file = vault.pageFiles(kept.receipt.uuid).single()
         assertArrayEquals(unreadable, file.readBytes())
         // This phone cannot read its header, so the receipt screen shows "This page can't be shown" for it.
-        assertFalse(ReceiptRepository.hasImageBounds(file))
+        assertFalse(ReceiptStager.hasImageBounds(file))
     }
 
     @Test
     fun aReceiptWithoutPages_isAdded() {
         val empty = testArchiveReceipt(emptyList(), note = "Pages lost on the old phone")
 
-        assertEquals(1, restoreItems(archiveItems(listOf(empty))).added)
+        assertEquals(1, importItems(archiveItems(listOf(empty))).added)
         assertEquals("Pages lost on the old phone", vault.row(empty.receipt.uuid).note)
         assertTrue(vault.pageFiles(empty.receipt.uuid).isEmpty())
         assertTrue(vault.files.receiptDir(empty.receipt.uuid).isDirectory)

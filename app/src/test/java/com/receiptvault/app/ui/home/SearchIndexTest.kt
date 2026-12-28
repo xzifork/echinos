@@ -1,6 +1,7 @@
 package com.receiptvault.app.ui.home
 
 import com.receiptvault.app.data.PageText
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -168,6 +169,24 @@ class SearchIndexTest {
         assertEquals(listOf(3L, 2L, 1L), byTotal.ids())
         assertEquals(2, byTotal.count { it is HomeListItem.MonthHeader })
         assertEquals(0, index.items(Search("a", from = "40")).count { it is HomeListItem.MonthHeader })
+    }
+
+    @Test
+    fun filteringGroupsOnlyTheDaysStillOnScreen() {
+        val date = "2026-11-28"
+        val index = index(
+            receipt(5, total = "10", date = date),
+            receipt(4, total = "1"), // Filtered out, so the two dated receipts are adjacent.
+            receipt(3, total = "10", date = date),
+            receipt(2, total = "10"), // Shown by the day added. The date must appear again below.
+            receipt(1, total = "10", date = date),
+        )
+        val rows = index.items(Search(from = "5")).filterIsInstance<HomeListItem.Receipt>()
+        val day = DayStub.Day(LocalDate.parse(date), isUnsure = false)
+        assertEquals(listOf(5L, 3L, 2L, 1L), rows.map { it.row.id })
+        assertEquals(listOf(day, DayStub.SameDay, DayStub.NoDate(isRead = true), day), rows.map { it.dayStub })
+        assertEquals(day.date, rows[2].addedOn)
+        assertTrue(rows.all { it.match == null })
     }
 
     // --- The date ---

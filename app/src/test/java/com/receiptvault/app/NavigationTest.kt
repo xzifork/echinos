@@ -41,9 +41,11 @@ import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.jpegBytes
+import com.receiptvault.app.testutil.saveScan
+import com.receiptvault.app.testutil.saveTrashedScan
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.testutil.updateNote
@@ -72,7 +74,6 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,12 +99,8 @@ class NavigationTest {
 
     /** Waits for the list, then saves a receipt with [pages] pages and waits for its row. */
     private fun listWithOneReceipt(pages: Int) {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
-            val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "nav_$it.jpg", jpegBytes()) }
-            container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        }
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan(pages) }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
     }
 
@@ -594,18 +591,10 @@ class NavigationTest {
 
     // --- The trash ---
 
-    /** Saves a receipt with [pages] pages and moves it to the trash; returns its uuid. */
-    private fun receiptInTheTrash(pages: Int, name: String = "trash"): String = runBlocking {
-        withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
-        val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "${name}_$it.jpg", jpegBytes()) }
-        val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
-        check(container.receiptRepository.moveToTrash(id))
-        uuid
-    }
+    private fun receiptInTheTrash(pages: Int): String = runBlocking { container.saveTrashedScan(pages) }
 
     private fun openTheTrash() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         composeRule.tapMenuEntry(HomeTestTags.MENU_TRASH)
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.SCREEN), timeoutMillis = 10_000)
     }
@@ -619,7 +608,7 @@ class NavigationTest {
 
     @Test
     fun aReceiptOpenedFromTheTrash_isRestored_andTheTrashSaysSo() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         val uuid = receiptInTheTrash(pages = 2)
         openTheTrash()
         composeRule.onNodeWithTag(TrashTestTags.COUNT).assertTextEquals("1 receipt. ${string(R.string.trash_info)}")
@@ -638,7 +627,7 @@ class NavigationTest {
 
     @Test
     fun aReceiptOpenedFromTheTrash_isDeletedPermanently_withEveryFile() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         val uuid = receiptInTheTrash(pages = 3)
         val dir = container.receiptFiles.receiptDir(uuid)
         assertTrue(dir.isDirectory)
@@ -659,9 +648,9 @@ class NavigationTest {
 
     @Test
     fun emptyTrash_asksFirst_thenDeletesEveryReceiptShown() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        val first = receiptInTheTrash(pages = 1, name = "first")
-        val second = receiptInTheTrash(pages = 2, name = "second")
+        composeRule.awaitTheList()
+        val first = receiptInTheTrash(pages = 1)
+        val second = receiptInTheTrash(pages = 2)
         openTheTrash()
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(TrashTestTags.ROW).fetchSemanticsNodes().size == 2 }
 
@@ -679,7 +668,7 @@ class NavigationTest {
 
     @Test
     fun recreation_keepsTheTrash_theTrashedReceipt_andTheirQuestions() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         val uuid = receiptInTheTrash(pages = 1)
         openTheTrash()
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.ROW), timeoutMillis = 10_000)
@@ -711,12 +700,12 @@ class NavigationTest {
         Espresso.pressBack()
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.SCREEN), timeoutMillis = 10_000)
         Espresso.pressBack()
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
     }
 
     @Test
     fun aSecondTapOnATrashRow_isIgnored() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         receiptInTheTrash(pages = 1)
         openTheTrash()
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.ROW), timeoutMillis = 10_000)
@@ -791,7 +780,7 @@ class NavigationTest {
 
     /** A scan result delivered to the activity's HomeViewModel, as the scanner's result launcher does. */
     private fun scanThroughTheApp(name: String): String {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         val before = runBlocking { container.receiptRepository.observeReceiptList().first() }.map { it.uuid }.toSet()
         val page = scannerOutputFile(composeRule.activity, "$name.jpg", jpegBytes())
         val viewModel = activityHomeViewModel
@@ -888,9 +877,9 @@ class NavigationTest {
 
     @Test
     fun aReceiptRestoredFromATrashRow_isMarkedInTheList_andTheListDoesNotScrollToIt() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         // The oldest receipt, so it is at the bottom of a list longer than the screen.
-        val restored = receiptInTheTrash(pages = 1, name = "oldest")
+        val restored = receiptInTheTrash(pages = 1)
         saveReceipts(12, "newer")
         openTheTrash()
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.RESTORE), timeoutMillis = 10_000)
@@ -911,7 +900,7 @@ class NavigationTest {
 
     @Test
     fun aReceiptRestoredOnItsOwnScreen_isMarkedInTheList() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         receiptInTheTrash(pages = 1)
         openTheTrash()
         openTheTrashedReceipt()

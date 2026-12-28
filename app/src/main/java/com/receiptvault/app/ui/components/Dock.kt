@@ -13,10 +13,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 /** The part of the free height a [Dock] usually takes at most. */
@@ -45,10 +42,7 @@ fun Dock(
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(colors.surface)
-            .drawBehind {
-                val line = 1.dp.toPx()
-                drawLine(colors.hairline, Offset(0f, line / 2), Offset(size.width, line / 2), strokeWidth = line)
-            }
+            .topHairline(colors.hairline)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(sides)),
         content = content,
     )

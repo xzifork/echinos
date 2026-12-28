@@ -21,13 +21,6 @@ class ThemeTokensTest {
     private val allowedWeights = setOf(FontWeight.Normal, FontWeight.Medium, FontWeight.Bold)
 
     @Test
-    fun theTypeScale_usesOnlyWeights400_500_700_andNoFontFamily() {
-        val styles = DefaultReceiptVaultType.all()
-        assertEquals(11, styles.size)
-        styles.forEach { (name, style) -> assertStyle(name, style) }
-    }
-
-    @Test
     fun everyMaterialTypographyRole_usesOnlyWeights400_500_700_andNoFontFamily() {
         val styles = materialRoles(DefaultReceiptVaultType.toTypography())
         assertEquals(30, styles.size)
@@ -35,12 +28,13 @@ class ThemeTokensTest {
     }
 
     @Test
-    fun theSizesAndLineHeights_matchTheDesign() {
+    fun theTypeScale_matchesTheDesign_andSetsNoFontFamily() {
         val type = DefaultReceiptVaultType
         fun check(style: TextStyle, size: Float, lineHeight: Float, weight: FontWeight) {
             assertEquals(size, style.fontSize.value, 0.001f)
             assertEquals(lineHeight, style.lineHeight.value, 0.001f)
             assertEquals(weight, style.fontWeight)
+            assertNull(style.fontFamily)
         }
         check(type.surfaceTitle, 24f, 30f, FontWeight.Bold)
         check(type.dayStub, 22f, 24f, FontWeight.Bold)

@@ -12,6 +12,7 @@ import com.receiptvault.app.AppContainer
 import com.receiptvault.app.MainActivity
 import com.receiptvault.app.ReceiptVaultApp
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.installV1Fixture
@@ -47,7 +48,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The 30-day rule: at start-up, after READY and after finishing interrupted deletes, every receipt that has been in the
+ * The 30-day rule: at start-up, after Ready and after finishing interrupted deletes, every receipt that has been in the
  * trash for at least 30 days is deleted permanently with every file; a receipt outside the trash, or restored after the
  * candidates were read, never is; and nothing is purged in the start that needed a safety copy.
  */
@@ -83,19 +84,19 @@ class TrashPurgeTest {
 
     private fun repository(
         dao: ReceiptDao = database.receiptDao(),
-        beforeRowDelete: () -> Unit = {},
-        afterCandidates: (List<TrashedRef>) -> Unit = {},
-        deleteReceiptDir: (String) -> Boolean = files::deleteReceiptDir,
+        files: ReceiptFiles = this.files,
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
-        beforeRowDeleteForTest = beforeRowDelete,
-        afterPurgeCandidatesForTest = afterCandidates,
-        deleteReceiptDir = deleteReceiptDir,
     )
+
+    /** A DAO that runs [action] with the purge's candidates once they are read, before the first delete. */
+    private fun afterCandidates(action: suspend (List<TrashedRef>) -> Unit) = object : DelegatingReceiptDao(database.receiptDao()) {
+        override suspend fun findTrashedUpTo(cutoff: Long): List<TrashedRef> = super.findTrashedUpTo(cutoff).also { action(it) }
+    }
 
     private class Saved(val id: Long, val uuid: String, val pageFiles: List<File>)
 
@@ -176,9 +177,9 @@ class TrashPurgeTest {
         val other = repository()
 
         val result = repository(
-            afterCandidates = { candidates ->
+            afterCandidates { candidates ->
                 assertEquals(listOf(trashed.id), candidates.map { it.id })
-                runBlocking { other.restoreFromTrash(trashed.id) }
+                other.restoreFromTrash(trashed.id)
             },
         ).purgeExpiredTrash()
 
@@ -195,12 +196,10 @@ class TrashPurgeTest {
         val other = repository()
 
         repository(
-            afterCandidates = {
-                runBlocking {
-                    other.restoreFromTrash(trashed.id)
-                    // The clock moved on, so the new move gets a new deleted_at.
-                    other.moveToTrash(trashed.id)
-                }
+            afterCandidates {
+                other.restoreFromTrash(trashed.id)
+                // The clock moved on, so the new move gets a new deleted_at.
+                other.moveToTrash(trashed.id)
             },
         ).purgeExpiredTrash()
 
@@ -220,7 +219,9 @@ class TrashPurgeTest {
 
         assertThrows(DatabaseFailedException::class.java) {
             runBlocking {
-                repository(beforeRowDelete = { if (deletes.incrementAndGet() == 2) failed.set(true) }).purgeExpiredTrash()
+                repository(
+                    files = HookedReceiptFiles(context, afterDeleteMarker = { if (deletes.incrementAndGet() == 2) failed.set(true) }),
+                ).purgeExpiredTrash()
             }
         }
 
@@ -251,7 +252,7 @@ class TrashPurgeTest {
         clock.advance(Duration.ofDays(31))
 
         val result = repository(
-            deleteReceiptDir = { uuid -> if (uuid == stuck.uuid) false else files.deleteReceiptDir(uuid) },
+            files = HookedReceiptFiles(context, canDeleteReceiptDir = { uuid -> uuid != stuck.uuid }),
         ).purgeExpiredTrash()
 
         assertEquals(ReceiptRepository.PermanentDeleteResult(deleted = 2, skipped = 0, failed = 0), result)
@@ -281,7 +282,7 @@ class TrashPurgeTest {
     fun aTimeZoneChangeBetweenTheMoveAndThePurge_changesNothing() = runTest {
         val berlinClock = MutableClock(start, ZoneId.of("Europe/Berlin"))
         val berlinRepo = ReceiptRepository(
-            database.receiptDao(), files, context.contentResolver, berlinClock, isDatabaseFailed = failed::get,
+            database.receiptDao(), files, ReceiptStager(files, context.contentResolver), berlinClock, isDatabaseFailed = failed::get,
         )
         val uris = listOf(scannerOutputFile(context, "tz.jpg", jpegBytes()))
         val uuid = berlinRepo.createReceipt(uris, ReceiptSource.SCAN)
@@ -290,7 +291,7 @@ class TrashPurgeTest {
         val movedAt = database.findReceiptByUuid(uuid)!!.deletedAt!!
 
         fun losAngelesRepo(at: Instant) = ReceiptRepository(
-            database.receiptDao(), files, context.contentResolver,
+            database.receiptDao(), files, ReceiptStager(files, context.contentResolver),
             MutableClock(at, ZoneId.of("America/Los_Angeles")), isDatabaseFailed = failed::get,
         )
         val thirtyDays = Instant.ofEpochMilli(movedAt).plus(Duration.ofDays(30))
@@ -330,11 +331,11 @@ class TrashPurgeTest {
         val calls = Collections.synchronizedList(mutableListOf<String>())
         val container = AppContainer(context, databaseName, clock, wrapDao = { RecordingDao(it, calls) })
             .also { containers += it }
-        assertEquals(DatabaseStatus.OPENING, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, container.databaseStatus.value)
         assertTrue("Nothing runs before the open", calls.isEmpty())
         container.openDatabase()!!.join()
 
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         assertEquals(listOf("countByUuid", "findTrashedUpTo"), calls.filter { it == "countByUuid" || it == "findTrashedUpTo" }.distinct())
         assertTrue(calls.indexOf("countByUuid") < calls.indexOf("findTrashedUpTo"))
         database = ReceiptDatabase.build(context, databaseName)
@@ -353,7 +354,7 @@ class TrashPurgeTest {
         val container = AppContainer(context, databaseName, clock).also { containers += it }
         container.openDatabase()!!.join()
 
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         expired.pageFiles.forEach { assertTrue(it.isFile) }
         // Reopen a usable test database for tearDown.
         context.deleteDatabase(databaseName)
@@ -401,7 +402,7 @@ class TrashPurgeTest {
         ).also { containers += it }
         upgrading.openDatabase()!!.join()
 
-        assertEquals(DatabaseStatus.READY, upgrading.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, upgrading.databaseStatus.value)
         assertEquals("The damage is visible: every receipt is in the trash", 5, upgrading.receiptRepository.observeTrash().first().size)
         pages.forEach { assertTrue("${it.name} must still exist after the upgrading start", it.isFile) }
         assertTrue(rowlessDir.isDirectory)
@@ -413,7 +414,7 @@ class TrashPurgeTest {
         // The next start (no copy needed any more) purges them and finishes the interrupted delete.
         val next = AppContainer(context, databaseName, clock).also { containers += it }
         next.openDatabase()!!.join()
-        assertEquals(DatabaseStatus.READY, next.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, next.databaseStatus.value)
         assertTrue(next.receiptRepository.observeTrash().first().isEmpty())
         pages.forEach { assertFalse(it.exists()) }
         assertFalse(rowlessDir.exists())
@@ -444,7 +445,7 @@ class TrashPurgeStartTest {
         val app = ApplicationProvider.getApplicationContext<PreparedApp>()
         val files = app.container.receiptFiles
         // Creating the application started nothing: every trashed receipt is still there.
-        assertEquals(DatabaseStatus.OPENING, app.container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, app.container.databaseStatus.value)
         (EXPIRED + KEPT).forEach { uuid -> assertTrue("$uuid must keep its files", files.pageFile(uuid, PAGE).isFile) }
 
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
@@ -453,7 +454,7 @@ class TrashPurgeStartTest {
             // The whole start-up (open, finishing interrupted deletes, purge) has finished.
             runBlocking { withTimeout(10_000) { startupJob!!.join() } }
         }
-        assertEquals(DatabaseStatus.READY, app.container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, app.container.databaseStatus.value)
 
         EXPIRED.forEach { assertFalse("$it must be purged with its files", files.receiptDir(it).exists()) }
         KEPT.forEach { uuid -> assertTrue("$uuid must keep its files", files.pageFile(uuid, PAGE).isFile) }

@@ -3,6 +3,8 @@ package com.receiptvault.app.testutil
 import android.view.View
 import android.view.ViewGroup
 import androidx.test.platform.app.InstrumentationRegistry
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import java.io.File
 import javax.imageio.ImageIO
 import org.junit.Assert.assertFalse
@@ -29,6 +31,10 @@ fun captureNotBlank(name: String, capture: (path: String) -> Unit) {
     capture(path)
     assertFalse("Screenshot $path is a single flat colour: the frame was not rendered", isFlat(File(path)))
 }
+
+/** Captures every window in the screenshot [name], so dialogs and sheets are included. */
+@OptIn(ExperimentalRoborazziApi::class)
+fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
 
 /** The root view of every window (the activity's and any dialog's or sheet's), as Robolectric's window manager has. */
 private fun windowRoots(): List<View> {

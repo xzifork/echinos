@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReceiptShareProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -108,7 +109,7 @@ class ManifestPermissionsTest {
         assertEquals(context.packageName, info.packageName)
         assertFalse(info.exported)
         assertTrue(info.grantUriPermissions)
-        assertEquals(null, info.uriPermissionPatterns)
+        assertNull(info.uriPermissionPatterns)
 
         val providers = pm.getPackageInfo(context.packageName, PackageManager.GET_PROVIDERS).providers.orEmpty()
         assertEquals(1, providers.count { authority in it.authority.split(';') })

@@ -30,13 +30,13 @@ import org.robolectric.annotation.Config
 
 /**
  * A receipt directory without a row, and delete markers: the leftover rule deletes such a directory only for the uuid
- * being committed and only when every file in it is byte-identical to a page committed in the same step; restore never
- * writes or removes markers, and the start-up rule "row exists → remove the marker only" keeps a restored receipt in
+ * being committed and only when every file in it is byte-identical to a page committed in the same step; import never
+ * writes or removes markers, and the start-up rule "row exists → remove the marker only" keeps an imported receipt in
  * either order.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class ArchiveRestoreLeftoverTest {
+class ArchiveImportLeftoverTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val vault = ArchiveTestVault(context, MutableClock(Instant.parse("2026-11-01T10:00:00Z")))
@@ -62,7 +62,7 @@ class ArchiveRestoreLeftoverTest {
         return vault.files.receiptDir(uuid)
     }
 
-    private fun assertRestoredWithEveryFile() {
+    private fun assertImportedWithEveryFile() {
         assertNotNull(vault.database.findReceiptByUuid(uuid))
         receipt.receipt.pages.indices.forEach { assertArrayEquals(receipt.images[it], pagePath(it).readBytes()) }
         assertEquals(receipt.receipt.pages.map { it.fileName }.sorted(), vault.files.receiptDir(uuid).list()!!.sorted())
@@ -73,14 +73,14 @@ class ArchiveRestoreLeftoverTest {
     }
 
     @Test
-    fun aProcessDeathBetweenTheRenameAndTheInsert_leavesALeftover_thatTheNextRestoreReplaces() {
+    fun aProcessDeathBetweenTheRenameAndTheInsert_leavesALeftover_thatTheNextImportReplaces() {
         // The commit's files are in receipts/ when the process "dies" (the database goes away, files are kept).
         vault.afterCommit = {
             vault.failed.set(true)
             throw IllegalStateException("process death")
         }
-        val first = vault.restore(backup)
-        assertEquals(RestoreSummary(failed = 1), first)
+        val first = vault.importBackup(backup)
+        assertEquals(ImportSummary(failed = 1), first)
         assertTrue(vault.files.receiptDir(uuid).isDirectory)
         assertNull(vault.database.findReceiptByUuid(uuid))
 
@@ -88,10 +88,10 @@ class ArchiveRestoreLeftoverTest {
         vault.failed.set(false)
         vault.afterCommit = {}
         vault.newRepository()
-        val second = vault.restore(backup)
+        val second = vault.importBackup(backup)
 
         assertEquals(1, second.added)
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
         assertTrue(vault.stagingIsEmpty())
     }
 
@@ -101,9 +101,9 @@ class ArchiveRestoreLeftoverTest {
         File(dir, "${com.receiptvault.app.testutil.randomUuid()}.jpg").writeBytes(jpegBytes(width = 103))
         val listing = vault.fileListing()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(failed = 1), summary)
+        assertEquals(ImportSummary(failed = 1), summary)
         assertEquals(listing, vault.fileListing())
         assertNull(vault.database.findReceiptByUuid(uuid))
         assertTrue(vault.stagingIsEmpty())
@@ -116,7 +116,7 @@ class ArchiveRestoreLeftoverTest {
         Files.createSymbolicLink(File(dir, "link.jpg").toPath(), outside.toPath())
         val listing = filesBelow(context.filesDir)
 
-        assertEquals(1, vault.restore(backup).failed)
+        assertEquals(1, vault.importBackup(backup).failed)
 
         assertEquals(listing, filesBelow(context.filesDir))
         assertTrue(Files.isSymbolicLink(File(dir, "link.jpg").toPath()))
@@ -129,7 +129,7 @@ class ArchiveRestoreLeftoverTest {
         File(dir, "sub").mkdirs()
         val listing = vault.fileListing()
 
-        assertEquals(1, vault.restore(backup).failed)
+        assertEquals(1, vault.importBackup(backup).failed)
 
         assertEquals(listing, vault.fileListing())
         assertTrue(File(dir, "sub").isDirectory)
@@ -141,9 +141,9 @@ class ArchiveRestoreLeftoverTest {
         // Only one of the two pages: still nothing unique.
         assertTrue(pagePath(1).delete())
 
-        assertEquals(1, vault.restore(backup).added)
+        assertEquals(1, vault.importBackup(backup).added)
 
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
         assertTrue(dir.isDirectory)
     }
 
@@ -151,13 +151,13 @@ class ArchiveRestoreLeftoverTest {
     fun aMarkerWithoutRowOrDirectory_theReceiptIsAdded_andTheNextStartRemovesOnlyTheMarker() {
         vault.files.writeDeleteMarker(uuid)
 
-        assertEquals(1, vault.restore(backup).added)
-        assertTrue("Restore never removes a marker", vault.files.deleteMarker(uuid).isFile)
+        assertEquals(1, vault.importBackup(backup).added)
+        assertTrue("Import never removes a marker", vault.files.deleteMarker(uuid).isFile)
 
         finishPendingDeletesAtTheNextStart()
 
         assertFalse(vault.files.deleteMarker(uuid).exists())
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
     }
 
     @Test
@@ -165,38 +165,38 @@ class ArchiveRestoreLeftoverTest {
         vault.files.writeDeleteMarker(uuid)
         leftover()
 
-        assertEquals(1, vault.restore(backup).added)
+        assertEquals(1, vault.importBackup(backup).added)
         assertTrue(vault.files.deleteMarker(uuid).isFile)
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
 
         finishPendingDeletesAtTheNextStart()
 
         assertFalse(vault.files.deleteMarker(uuid).exists())
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
     }
 
     @Test
-    fun finishPendingDeletes_runningBeforeTheCommit_keepsTheRestoredReceipt() {
+    fun finishPendingDeletes_runningBeforeTheCommit_keepsTheImportedReceipt() {
         vault.files.writeDeleteMarker(uuid)
         leftover()
         // Before the commit it finds no row: it finishes that delete (the leftover and the marker go).
         vault.aroundCommit = { id, before -> if (id == uuid && before) vault.repository.finishPendingDeletes() }
 
-        assertEquals(1, vault.restore(backup).added)
+        assertEquals(1, vault.importBackup(backup).added)
 
         assertFalse(vault.files.deleteMarker(uuid).exists())
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
     }
 
     @Test
-    fun finishPendingDeletes_runningAfterTheCommit_keepsTheRestoredReceipt() {
+    fun finishPendingDeletes_runningAfterTheCommit_keepsTheImportedReceipt() {
         vault.files.writeDeleteMarker(uuid)
         // After the commit it finds the row: it removes the marker only.
         vault.aroundCommit = { id, before -> if (id == uuid && !before) vault.repository.finishPendingDeletes() }
 
-        assertEquals(1, vault.restore(backup).added)
+        assertEquals(1, vault.importBackup(backup).added)
 
         assertFalse(vault.files.deleteMarker(uuid).exists())
-        assertRestoredWithEveryFile()
+        assertImportedWithEveryFile()
     }
 }

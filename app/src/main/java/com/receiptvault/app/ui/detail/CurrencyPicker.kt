@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -13,7 +12,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
@@ -57,6 +55,7 @@ import com.receiptvault.app.ui.CurrencyChoice
 import com.receiptvault.app.ui.allCurrencies
 import com.receiptvault.app.ui.components.AppBar
 import com.receiptvault.app.ui.components.AppIconButton
+import com.receiptvault.app.ui.components.Hairline
 import com.receiptvault.app.ui.components.InputField
 import com.receiptvault.app.ui.components.LocalScreenInert
 import com.receiptvault.app.ui.components.tapGuard
@@ -92,12 +91,12 @@ internal fun CurrencyMenu(
         val current = editor.currency
         if (editor.printedSign != null) {
             OnTheReceiptRow(editor.printedSign, current, onPicked)
-            RowDivider()
+            Hairline(Modifier.padding(vertical = 6.dp))
         }
         val used = listOfNotNull(editor.originalCurrency, current).filterIsInstance<ShownCurrency.Code>().map { it.code }
         val codes = remember(used) { (used + COMMON_CURRENCIES).distinct().map(::currencyChoice) }
         codes.forEach { CurrencyRow(it, current, onPicked) }
-        RowDivider()
+        Hairline(Modifier.padding(vertical = 6.dp))
         Row(
             Modifier
                 .fillMaxWidth()
@@ -172,13 +171,13 @@ internal fun CurrencyListScreen(editor: ReceiptEditor, onPicked: (ShownCurrency)
                 if (editor.printedSign != null) {
                     item {
                         OnTheReceiptRow(editor.printedSign, editor.currency, onPicked)
-                        RowDivider()
+                        Hairline(Modifier.padding(vertical = 6.dp))
                     }
                 }
                 all.firstOrNull { it.code == regional }?.let {
                     item {
                         CurrencyRow(it, editor.currency, onPicked)
-                        RowDivider()
+                        Hairline(Modifier.padding(vertical = 6.dp))
                     }
                 }
                 items(all.filter { it.code != regional }, key = { it.code }) { CurrencyRow(it, editor.currency, onPicked) }
@@ -249,15 +248,4 @@ private fun PickerRow(code: String?, name: String, sign: String?, isSelected: Bo
         }
         Text(sign.orEmpty(), style = style, color = colors.ink, textAlign = TextAlign.End, modifier = Modifier.widthIn(min = 26.dp))
     }
-}
-
-@Composable
-private fun RowDivider() {
-    Box(
-        Modifier
-            .padding(vertical = 6.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(ReceiptVaultTheme.colors.hairline),
-    )
 }

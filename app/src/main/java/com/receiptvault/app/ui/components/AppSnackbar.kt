@@ -24,7 +24,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
-import com.receiptvault.app.ui.theme.ReceiptVaultSpacing
+import com.receiptvault.app.ui.theme.ReceiptVaultSizes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 /**
@@ -75,7 +75,7 @@ fun AppSnackbar(message: String, modifier: Modifier = Modifier, onDismiss: (() -
             IconButton(
                 onClick = onDismiss,
                 modifier = Modifier
-                    .size(ReceiptVaultSpacing.touchTarget)
+                    .size(ReceiptVaultSizes.touchTarget)
                     .testTag(AppSnackbarTestTags.DISMISS),
                 colors = IconButtonDefaults.iconButtonColors(contentColor = colors.snackbarText),
             ) {

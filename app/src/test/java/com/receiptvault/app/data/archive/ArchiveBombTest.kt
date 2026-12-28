@@ -27,8 +27,8 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Entries a restore does not use are read through within one shared budget of 16 MiB, so a large or highly compressed
- * decoy cannot keep the phone busy: the reading stops early, and what was not read counts as "could not be restored".
+ * Entries an import does not use are read through within one shared budget of 16 MiB, so a large or highly compressed
+ * decoy cannot keep the phone busy: the reading stops early, and what was not read counts as "could not be added".
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
@@ -43,7 +43,7 @@ class ArchiveBombTest {
         vault.close()
     }
 
-    /** Counts the archive bytes the restore reads from the document (compressed). */
+    /** Counts the archive bytes the import reads from the document (compressed). */
     private val read = AtomicLong()
 
     private fun countReads() {
@@ -65,9 +65,9 @@ class ArchiveBombTest {
         items.addAll(3, unknown)
         countReads()
 
-        val summary = vault.restore(vault.document("junk.zip", zipBytes(items)))
+        val summary = vault.importBackup(vault.document("junk.zip", zipBytes(items)))
 
-        assertEquals(RestoreSummary(failed = 1), summary)
+        assertEquals(ImportSummary(failed = 1), summary)
         // Phase A read at most the budget plus one entry's buffer.
         assertTrue("Read ${read.get()} bytes", read.get() < (17L shl 20) + 100_000)
         assertTrue(vault.stagingIsEmpty())
@@ -79,7 +79,7 @@ class ArchiveBombTest {
         items.addAll(3, (1..3).map { ZipItem("__MACOSX/._junk$it", ByteArray(1 shl 20)) })
         items.add(3, ZipItem("receipts/", ByteArray(0)))
 
-        assertEquals(1, vault.restore(vault.document("junk.zip", zipBytes(items))).added)
+        assertEquals(1, vault.importBackup(vault.document("junk.zip", zipBytes(items))).added)
     }
 
     /** A DEFLATEd entry of [size] zero bytes: about a thousandth of that in the archive. */
@@ -121,7 +121,7 @@ class ArchiveBombTest {
         countReads()
         val started = System.nanoTime()
 
-        val summary = vault.restore(vault.document("decoy.zip", bytes))
+        val summary = vault.importBackup(vault.document("decoy.zip", bytes))
 
         assertEquals(1, summary.failed)
         // Only about 16 MiB were inflated: a small part of the archive's compressed bytes was read.
@@ -134,9 +134,9 @@ class ArchiveBombTest {
         val readme = ZipItem("README.txt", ByteArray(20 shl 20), stored = false)
         val items = archiveItems(listOf(receipt)).also { it[0] = readme }
 
-        val e = assertThrows(ArchiveRefusedException::class.java) { vault.restore(vault.document("big-readme.zip", zipBytes(items))) }
+        val e = assertThrows(ArchiveRefusedException::class.java) { vault.importBackup(vault.document("big-readme.zip", zipBytes(items))) }
 
-        assertEquals(RestoreRefusal.NOT_BACKUP, e.reason)
+        assertEquals(ImportRefusal.NOT_BACKUP, e.reason)
         assertTrue(vault.stagingIsEmpty())
     }
 }

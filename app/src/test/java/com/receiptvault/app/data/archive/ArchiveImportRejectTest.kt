@@ -16,7 +16,6 @@ import com.receiptvault.app.testutil.testArchiveReceipt
 import com.receiptvault.app.testutil.zipBytes
 import java.io.FilterInputStream
 import java.io.IOException
-import java.io.InputStream
 import java.time.Instant
 import java.util.concurrent.atomic.AtomicLong
 import org.junit.After
@@ -34,7 +33,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class ArchiveRestoreRejectTest {
+class ArchiveImportRejectTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val clock = MutableClock(Instant.parse("2026-11-01T10:00:00Z"))
@@ -62,19 +61,19 @@ class ArchiveRestoreRejectTest {
     }
 
     /** Refused by the preview's check (before the preview is shown) and by the import itself. */
-    private fun assertRefused(uri: Uri, reason: RestoreRefusal): ArchiveRefusedException {
+    private fun assertRefused(uri: Uri, reason: ImportRefusal): ArchiveRefusedException {
         val inCheck = assertThrows(ArchiveRefusedException::class.java) { vault.check(uri) }
         assertEquals(inCheck.message, reason, inCheck.reason)
-        val inRestore = assertThrows(ArchiveRefusedException::class.java) { vault.restore(uri) }
-        assertEquals(inRestore.message, reason, inRestore.reason)
+        val inImport = assertThrows(ArchiveRefusedException::class.java) { vault.importBackup(uri) }
+        assertEquals(inImport.message, reason, inImport.reason)
         // Nothing on the phone changed.
         assertEquals(rows, vault.snapshot())
         assertEquals(listing, vault.fileListing())
         assertTrue(vault.stagingIsEmpty())
-        return inRestore
+        return inImport
     }
 
-    private fun refused(name: String, bytes: ByteArray, reason: RestoreRefusal) =
+    private fun refused(name: String, bytes: ByteArray, reason: ImportRefusal) =
         assertRefused(vault.document(name, bytes), reason)
 
     private fun validItems() = archiveItems(listOf(receipt, other))
@@ -93,14 +92,14 @@ class ArchiveRestoreRejectTest {
     fun aValidArchiveIsAccepted() {
         // The control case for every refusal below.
         val uri = vault.document("valid.zip", zipBytes(validItems()))
-        assertEquals(RestoreSummary(added = 2), vault.restore(uri))
+        assertEquals(ImportSummary(added = 2), vault.importBackup(uri))
     }
 
     @Test
     fun randomBytes_andAnEmptyFile_areNotABackup() {
-        refused("random.zip", ByteArray(10_000) { (it * 7919 % 251).toByte() }, RestoreRefusal.NOT_BACKUP)
-        refused("empty.zip", ByteArray(0), RestoreRefusal.NOT_BACKUP)
-        refused("short.zip", byteArrayOf(0x50, 0x4B), RestoreRefusal.NOT_BACKUP)
+        refused("random.zip", ByteArray(10_000) { (it * 7919 % 251).toByte() }, ImportRefusal.NOT_BACKUP)
+        refused("empty.zip", ByteArray(0), ImportRefusal.NOT_BACKUP)
+        refused("short.zip", byteArrayOf(0x50, 0x4B), ImportRefusal.NOT_BACKUP)
     }
 
     @Test
@@ -117,7 +116,7 @@ class ArchiveRestoreRejectTest {
             }
         }
 
-        refused("photos.zip", photos, RestoreRefusal.NOT_BACKUP)
+        refused("photos.zip", photos, ImportRefusal.NOT_BACKUP)
 
         // Twice (the preview's check and the import), each only the first entry's header and a buffer.
         assertTrue("Read ${read.get()} bytes", read.get() < 2 * 64 * 1024)
@@ -125,20 +124,20 @@ class ArchiveRestoreRejectTest {
 
     @Test
     fun theWrongFormat_isNotABackup() {
-        refused("format.zip", withManifest(manifestText().replace("receipt-vault-archive", "other-archive")), RestoreRefusal.NOT_BACKUP)
+        refused("format.zip", withManifest(manifestText().replace("receipt-vault-archive", "other-archive")), ImportRefusal.NOT_BACKUP)
     }
 
     @Test
     fun formatVersion_zeroIsDamaged_threeIsNewer_aStringIsDamaged() {
         val manifest = manifestText()
-        refused("v0.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": 0")), RestoreRefusal.DAMAGED)
-        refused("v3.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": 3")), RestoreRefusal.NEWER)
+        refused("v0.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": 0")), ImportRefusal.DAMAGED)
+        refused("v3.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": 3")), ImportRefusal.NEWER)
         refused(
             "v3-fields.zip",
             withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": 3, \"encrypted\": true, \"merchants\": []")),
-            RestoreRefusal.NEWER,
+            ImportRefusal.NEWER,
         )
-        refused("v-string.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": \"2\"")), RestoreRefusal.DAMAGED)
+        refused("v-string.zip", withManifest(manifest.replace("\"format_version\": 2", "\"format_version\": \"2\"")), ImportRefusal.DAMAGED)
     }
 
     private fun String.replaceLast(old: String, new: String) = lastIndexOf(old).let { replaceRange(it, it + old.length, new) }
@@ -162,7 +161,7 @@ class ArchiveRestoreRejectTest {
             text + "{}",
         ).forEachIndexed { i, damaged ->
             assertTrue("case $i must change the text", damaged != text)
-            refused("receipts-$i.zip", withReceiptsJson(damaged), RestoreRefusal.DAMAGED)
+            refused("receipts-$i.zip", withReceiptsJson(damaged), ImportRefusal.DAMAGED)
         }
     }
 
@@ -170,11 +169,11 @@ class ArchiveRestoreRejectTest {
     fun metadataAfterAnImage_isRefused() {
         val items = validItems()
         // An image before manifest.json: not a backup.
-        refused("image-first.zip", zipBytes(listOf(items[0], items[3], items[1], items[2]) + items.drop(4)), RestoreRefusal.NOT_BACKUP)
+        refused("image-first.zip", zipBytes(listOf(items[0], items[3], items[1], items[2]) + items.drop(4)), ImportRefusal.NOT_BACKUP)
         // An image between manifest.json and receipts.json: damaged.
-        refused("image-between.zip", zipBytes(listOf(items[0], items[1], items[3], items[2]) + items.drop(4)), RestoreRefusal.DAMAGED)
+        refused("image-between.zip", zipBytes(listOf(items[0], items[1], items[3], items[2]) + items.drop(4)), ImportRefusal.DAMAGED)
         // receipts.json missing.
-        refused("no-receipts.zip", zipBytes(listOf(items[0], items[1]) + items.drop(3)), RestoreRefusal.DAMAGED)
+        refused("no-receipts.zip", zipBytes(listOf(items[0], items[1]) + items.drop(3)), ImportRefusal.DAMAGED)
     }
 
     @Test
@@ -187,7 +186,7 @@ class ArchiveRestoreRejectTest {
             "\"image_bytes\": " to "\"image_bytes\": 1",
         ).forEachIndexed { i, (from, to) ->
             assertTrue(manifest.contains(from))
-            refused("counts-$i.zip", withManifest(manifest.replace(from, to)), RestoreRefusal.DAMAGED)
+            refused("counts-$i.zip", withManifest(manifest.replace(from, to)), ImportRefusal.DAMAGED)
         }
     }
 
@@ -196,7 +195,7 @@ class ArchiveRestoreRejectTest {
         val needed = receipt.images.sumOf { it.size.toLong() } + other.images.sumOf { it.size.toLong() }
         vault.usableSpace = { ArchiveFormat.FREE_SPACE_HEADROOM_BYTES + needed - 12_345 }
 
-        val e = refused("space.zip", zipBytes(validItems()), RestoreRefusal.NO_SPACE)
+        val e = refused("space.zip", zipBytes(validItems()), ImportRefusal.NO_SPACE)
 
         assertEquals(12_345L, e.bytesToFree)
     }
@@ -206,14 +205,14 @@ class ArchiveRestoreRejectTest {
         val bytes = zipBytes(validItems())
         // The README, the manifest and part of receipts.json (all DEFLATEd and small): cut inside receipts.json.
         val receiptsHeader = String(bytes, Charsets.ISO_8859_1).indexOf("receipts.json")
-        refused("truncated.zip", bytes.copyOf(receiptsHeader + 60), RestoreRefusal.DAMAGED)
+        refused("truncated.zip", bytes.copyOf(receiptsHeader + 60), ImportRefusal.DAMAGED)
     }
 
     @Test
     fun aFileThatCannotBeOpenedOrRead_isUnreadable() {
         val uri = vault.document("unreadable.zip", zipBytes(validItems()))
         vault.docs.readable = false
-        assertRefused(uri, RestoreRefusal.UNREADABLE)
+        assertRefused(uri, ImportRefusal.UNREADABLE)
 
         vault.docs.readable = true
         vault.docs.wrapInput = { input ->
@@ -225,6 +224,6 @@ class ArchiveRestoreRejectTest {
                 }
             }
         }
-        assertRefused(uri, RestoreRefusal.UNREADABLE)
+        assertRefused(uri, ImportRefusal.UNREADABLE)
     }
 }

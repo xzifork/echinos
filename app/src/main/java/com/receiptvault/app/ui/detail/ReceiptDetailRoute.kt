@@ -40,11 +40,10 @@ import java.time.LocalDate
  * [infoStripExpanded] is whether the info strip is expanded; the caller keeps it (one remembered flag for every
  * receipt opened from the list, and a separate one, starting collapsed, for a receipt opened from the trash).
  *
- * Share: when the view model hands over a checked share ([ReceiptDetailViewModel.pendingShare]), this starts Android's
+ * Share: when the view model hands over a checked share ([ReceiptSharing.pendingShare]), this starts Android's
  * share sheet with [startActivity] (the activity's own; replaced only by tests) and reports how it went: no app at all
  * (`ActivityNotFoundException`) shows "Can't share", any other failure "Couldn't open the share sheet.". Every resume
- * of the activity (for example back from the share sheet) lets Share be tapped again. Save to gallery's messages
- * ("Saved to the Receipt Vault folder.", "No images to save.", "Couldn't save to gallery. Try again.") are shown here.
+ * of the activity (for example back from the share sheet) lets Share be tapped again.
  */
 @Composable
 fun ReceiptDetailRoute(
@@ -59,7 +58,8 @@ fun ReceiptDetailRoute(
     startActivity: ((Intent) -> Unit)? = null,
 ) {
     val content by viewModel.content.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
+    val sharing = viewModel.sharing
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sharing.onResumed() }
     val currentOnClose by rememberUpdatedState(onClose)
     val currentOnMovedToTrash by rememberUpdatedState(onMovedToTrash)
     val currentOnRestored by rememberUpdatedState(onRestored)
@@ -93,47 +93,30 @@ fun ReceiptDetailRoute(
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val failure = viewModel.writeFailure
-    if (failure != null) {
-        val message = stringResource(
+    SnackbarOnce(viewModel.writeFailure, snackbarHostState, viewModel::onWriteFailureShown) { failure ->
+        stringResource(
             when (failure) {
                 WriteFailure.MOVE_TO_TRASH -> R.string.detail_move_to_trash_failed
                 WriteFailure.RESTORE -> R.string.restore_failed
                 WriteFailure.DELETE_PERMANENTLY -> R.string.delete_permanently_failed
             },
         )
-        LaunchedEffect(failure) {
-            snackbarHostState.showSnackbar(message)
-            viewModel.onWriteFailureShown()
+    }
+    SnackbarOnce(sharing.shareMessage, snackbarHostState, sharing::onShareMessageShown) { message ->
+        when (message) {
+            ShareMessage.NO_IMAGES -> stringResource(R.string.share_no_images)
+            ShareMessage.FAILED -> stringResource(R.string.share_failed)
         }
     }
-    val shareMessage = viewModel.shareMessage
-    if (shareMessage != null) {
-        val message = stringResource(
-            when (shareMessage) {
-                ShareMessage.NO_IMAGES -> R.string.share_no_images
-                ShareMessage.FAILED -> R.string.share_failed
-            },
-        )
-        LaunchedEffect(shareMessage) {
-            snackbarHostState.showSnackbar(message)
-            viewModel.onShareMessageShown()
-        }
-    }
-    val saveMessage = viewModel.saveMessage
-    if (saveMessage != null) {
-        val message = when (saveMessage) {
+    SnackbarOnce(sharing.saveMessage, snackbarHostState, sharing::onSaveMessageShown) { message ->
+        when (message) {
             SaveMessage.SAVED -> stringResource(R.string.gallery_save_done, stringResource(R.string.gallery_album))
             SaveMessage.NO_IMAGES -> stringResource(R.string.gallery_save_no_images)
             SaveMessage.FAILED -> stringResource(R.string.gallery_save_failed)
         }
-        LaunchedEffect(saveMessage) {
-            snackbarHostState.showSnackbar(message)
-            viewModel.onSaveMessageShown()
-        }
     }
     val context = LocalContext.current
-    val pendingShare = viewModel.pendingShare
+    val pendingShare = sharing.pendingShare
     // Not from a screen that no longer takes input (sliding away after Back while the files were checked): the share
     // sheet would open over the list. Its view model is cleared once it is gone.
     if (pendingShare != null && !LocalScreenInert.current) {
@@ -141,7 +124,7 @@ fun ReceiptDetailRoute(
         val start = startActivity ?: { intent: Intent -> context.startActivity(intent) }
         LaunchedEffect(pendingShare) {
             // The screen may have moved on since the files were checked (a write, the editor): then nothing starts.
-            if (!viewModel.onShareSheetStarting(pendingShare)) return@LaunchedEffect
+            if (!sharing.onShareSheetStarting(pendingShare)) return@LaunchedEffect
             val outcome = try {
                 start(ShareRequest.chooserIntent(context, pendingShare, chooserTitle))
                 ShareSheetOutcome.STARTED
@@ -153,7 +136,7 @@ fun ReceiptDetailRoute(
                 Log.w(TAG, "Could not open the share sheet", e)
                 ShareSheetOutcome.FAILED
             }
-            viewModel.onShareSheetResult(pendingShare, outcome)
+            sharing.onShareSheetResult(pendingShare, outcome)
         }
     }
 
@@ -176,47 +159,77 @@ fun ReceiptDetailRoute(
                 today = viewModel.today,
             )
         },
-        onBack = onBack,
-        onMoveToTrashClick = viewModel::onMoveToTrashClick,
-        onMoveToTrashConfirm = viewModel::onMoveToTrashConfirm,
-        onMoveToTrashDismiss = viewModel::onMoveToTrashDismiss,
-        onRestoreClick = viewModel::onRestoreClick,
-        onDeletePermanentlyClick = viewModel::onDeletePermanentlyClick,
-        onDeletePermanentlyConfirm = viewModel::onDeletePermanentlyConfirm,
-        onDeletePermanentlyDismiss = viewModel::onDeletePermanentlyDismiss,
-        onEditClick = viewModel::onEditClick,
-        editorActions = remember(viewModel) {
-            EditorActions(
-                onTabClick = viewModel::onEditorTabClick,
-                onTextChange = viewModel::onEditorTextChange,
-                onSuggestionClick = viewModel::onSuggestionClick,
-                onKey = viewModel::onEditorKey,
-                onSave = viewModel::onEditSave,
-                onCancel = viewModel::onEditCancel,
-                onCurrencyPicked = viewModel::onCurrencyPicked,
-                onCurrencyListOpen = viewModel::onCurrencyListOpen,
-                onCurrencyListDismiss = viewModel::onCurrencyListDismiss,
+        sharing = SharingUi(
+            showShareUnavailable = sharing.isShareUnavailableOpen,
+            pagesToSave = sharing.pagesToSave,
+            isSavingToGallery = sharing.isSavingToGallery,
+            saveNoSpace = sharing.saveNoSpace,
+        ),
+        infoExpanded = infoStripExpanded,
+        actions = remember(viewModel, context, onBack, onInfoStripExpandedChange) {
+            ReceiptDetailActions(
+                onBack = onBack,
+                onInfoExpandedChange = onInfoStripExpandedChange,
+                onEditClick = viewModel::onEditClick,
+                onReadAgainClick = viewModel::onReadAgainClick,
+                onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
+                onOpenDownloadPageClick = { openDownloadPage(context) },
+                editor = viewModel.editorActions(),
+                trash = viewModel.trashActions(),
+                sharing = sharing.actions(),
             )
         },
-        onReadAgainClick = viewModel::onReadAgainClick,
-        onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
-        onOpenDownloadPageClick = { openDownloadPage(context) },
-        onDiscardKeepEditing = viewModel::onDiscardKeepEditing,
-        onDiscardConfirm = viewModel::onDiscardConfirm,
-        onShareClick = viewModel::onShareClick,
-        showShareUnavailable = viewModel.isShareUnavailableOpen,
-        onShareUnavailableOk = viewModel::onShareUnavailableOk,
-        onSaveToGalleryClick = viewModel::onSaveToGalleryClick,
-        isSavingToGallery = viewModel.isSavingToGallery,
-        saveQuestion = viewModel.saveQuestion,
-        onSaveConfirm = viewModel::onSaveConfirm,
-        onSaveDismiss = viewModel::onSaveDismiss,
-        saveNoSpace = viewModel.saveNoSpace,
-        onSaveNoSpaceOk = viewModel::onSaveNoSpaceOk,
-        infoExpanded = infoStripExpanded,
-        onInfoExpandedChange = onInfoStripExpandedChange,
         snackbarHostState = snackbarHostState,
     )
+}
+
+private fun ReceiptDetailViewModel.editorActions() = EditorActions(
+    onTabClick = ::onEditorTabClick,
+    onTextChange = ::onEditorTextChange,
+    onSuggestionClick = ::onSuggestionClick,
+    onKey = ::onEditorKey,
+    onSave = ::onEditSave,
+    onCancel = ::onEditCancel,
+    onDiscardConfirm = ::onDiscardConfirm,
+    onDiscardKeepEditing = ::onDiscardKeepEditing,
+    onCurrencyPicked = ::onCurrencyPicked,
+    onCurrencyListOpen = ::onCurrencyListOpen,
+    onCurrencyListDismiss = ::onCurrencyListDismiss,
+)
+
+private fun ReceiptDetailViewModel.trashActions() = TrashActions(
+    onMoveToTrashClick = ::onMoveToTrashClick,
+    onMoveToTrashConfirm = ::onMoveToTrashConfirm,
+    onMoveToTrashDismiss = ::onMoveToTrashDismiss,
+    onRestoreClick = ::onRestoreClick,
+    onDeletePermanentlyClick = ::onDeletePermanentlyClick,
+    onDeletePermanentlyConfirm = ::onDeletePermanentlyConfirm,
+    onDeletePermanentlyDismiss = ::onDeletePermanentlyDismiss,
+)
+
+private fun ReceiptSharing.actions() = SharingActions(
+    onShareClick = ::onShareClick,
+    onShareUnavailableOk = ::onShareUnavailableOk,
+    onSaveToGalleryClick = ::onSaveToGalleryClick,
+    onSaveConfirm = ::onSaveConfirm,
+    onSaveDismiss = ::onSaveDismiss,
+    onSaveNoSpaceOk = ::onSaveNoSpaceOk,
+)
+
+/** Shows the snackbar [text] of [message] while there is one, then calls [onShown], which clears it. */
+@Composable
+private fun <T : Any> SnackbarOnce(
+    message: T?,
+    snackbarHostState: SnackbarHostState,
+    onShown: () -> Unit,
+    text: @Composable (T) -> String,
+) {
+    if (message == null) return
+    val shownText = text(message)
+    LaunchedEffect(message) {
+        snackbarHostState.showSnackbar(shownText)
+        onShown()
+    }
 }
 
 private const val TAG = "ReceiptDetailRoute"

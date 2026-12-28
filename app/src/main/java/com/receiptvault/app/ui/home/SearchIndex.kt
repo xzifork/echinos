@@ -3,6 +3,7 @@ package com.receiptvault.app.ui.home
 import androidx.compose.runtime.Immutable
 import com.receiptvault.app.data.PageText
 import com.receiptvault.app.data.StoredValues
+import com.receiptvault.app.ui.ReceiptRow
 import java.math.BigDecimal
 import java.text.Normalizer
 import java.time.LocalDate

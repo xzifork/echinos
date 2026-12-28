@@ -17,9 +17,11 @@ import com.receiptvault.app.data.ReceiptEdit
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.allPages
 import com.receiptvault.app.testutil.allReceipts
 import com.receiptvault.app.testutil.avifBytes
@@ -34,6 +36,8 @@ import com.receiptvault.app.testutil.registerContentUri
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
+import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.IOException
@@ -89,7 +93,7 @@ class HomeViewModelTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
-        files = ReceiptFiles(context.filesDir, context.cacheDir)
+        files = HookedReceiptFiles(context, afterCommit = { saveGate?.await(10, TimeUnit.SECONDS) })
         preferences = AppPreferences(context)
         saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
@@ -119,9 +123,8 @@ class HomeViewModelTest {
     ) = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
-        afterCommitForTest = { saveGate?.await(10, TimeUnit.SECONDS) },
         isDatabaseFailed = isDatabaseFailed,
     )
 
@@ -557,6 +560,24 @@ class HomeViewModelTest {
     }
 
     @Test
+    fun theQuestionKeepsThePickedPhotos_alsoWhenThePickersListChanges() {
+        val vm = viewModel()
+        vm.awaitState { it.receipts != null }
+        val bytes = listOf(pngBytes(width = 53), jpegBytes(width = 54))
+        val picked = mutableListOf(photo("kept-b", bytes[0]), photo("kept-a", bytes[1]))
+        vm.onImagesPicked(picked)
+        picked.clear()
+        assertEquals(2, vm.awaitState { it.importChoiceCount != null }.importChoiceCount)
+
+        vm.onCombineChosen()
+
+        vm.awaitState { !it.isSaving && it.receipts?.size == 1 }
+        val pages = pageBytes(receiptsInCreationOrder().single())
+        assertEquals(2, pages.size)
+        bytes.forEachIndexed { i, b -> assertArrayEquals("page $i", b, pages[i]) }
+    }
+
+    @Test
     fun importSeparately_oneReceiptPerPhoto_oneAfterAnotherInTapOrder() {
         val vm = viewModel()
         vm.awaitState { it.receipts != null }
@@ -715,6 +736,7 @@ class HomeViewModelTest {
         vm.onImagesPicked(emptyList())
         vm.assertNoMessage()
         assertNull(vm.currentState().importChoiceCount)
+        assertFalse(vm.currentState().isSaving)
         assertTrue(vm.onImportClick())
         // Scan and Import have separate guards.
         preferences.scanHintShown = true
@@ -763,7 +785,7 @@ class HomeViewModelTest {
         // No message: the database-error screen is showing.
         vm.assertNoMessage()
 
-        // While FAILED, a picked photo is not read at all.
+        // While Failed, a picked photo is not read at all.
         vm.onImagesPicked(listOf(photo("failed-later")))
         vm.onImagesPicked(listOf(photo("failed-later-0"), photo("failed-later-1")))
         assertFalse(vm.currentState().isSaving)
@@ -835,7 +857,7 @@ class HomeViewModelTest {
         assertTrue(items.single { it.row.uuid == uuid }.row.isNew)
         assertEquals(state.receipts, items.map { it.row })
         // The scan stands under "Last added", above the older one's month.
-        assertEquals(HomeListItem.LastAddedHeader, state.listItems!!.first())
+        assertEquals(HomeListItem.LastAddedHeader, state.listItems.first())
         assertEquals(uuid, items.first().row.uuid)
     }
 
@@ -933,14 +955,14 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun receiptsAddedOutsideASave_asByABackupRestore_leaveTheBatch() {
+    fun receiptsAddedOutsideASave_asByABackupImport_leaveTheBatch() {
         preferences.scanHintShown = true
         val repo = repository()
         val vm = viewModel(repo)
         vm.awaitState { it.receipts != null }
-        val marked = vm.scan("before-backup-restore")
+        val marked = vm.scan("before-backup-import")
 
-        // A backup restore writes through the repository and the database, never through this view model.
+        // A backup import writes through the repository and the database, never through this view model.
         runBlocking { repo.createReceipt(listOf(page("from-backup.jpg")), ReceiptSource.SCAN) }
 
         assertEquals(listOf(marked), vm.awaitState { it.receipts?.size == 2 }.marked())
@@ -969,7 +991,7 @@ class HomeViewModelTest {
             ReceiptRepository(
                 dao = database.receiptDao(),
                 files = files,
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(files, context.contentResolver),
                 clock = Clock.fixed(Instant.parse("2026-10-31T23:30:00Z"), ZoneOffset.UTC),
             ).createReceipt(listOf(page("zone.jpg")), ReceiptSource.SCAN)
         }
@@ -1111,7 +1133,7 @@ class HomeViewModelTest {
                 .onStart { subscriptions.incrementAndGet() }
                 .onCompletion { subscriptions.decrementAndGet() }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         read(runBlocking { repo.createReceipt(listOf(page("quiet.jpg")), ReceiptSource.SCAN) }, "FRESH MARKET", "2026-10-03", "EGGS")
         runBlocking { repo.createReceipt(listOf(page("unread.jpg")), ReceiptSource.SCAN) }
         val before = Triple(database.allReceipts(), database.allPages(), filesBelow(context.filesDir))
@@ -1146,7 +1168,7 @@ class HomeViewModelTest {
         val dao = object : DelegatingReceiptDao(database.receiptDao()) {
             override fun observePageTexts() = real.observePageTexts().onStart { gate.await() }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         val uuid = runBlocking { repo.createReceipt(listOf(page("slow.jpg")), ReceiptSource.SCAN) }
         read(uuid, "FRESH MARKET", text = "EGGS")
         val vm = searching(viewModel(repo), "fresh")
@@ -1162,7 +1184,7 @@ class HomeViewModelTest {
         val dao = object : DelegatingReceiptDao(database.receiptDao()) {
             override fun observePageTexts(): Flow<List<PageText>> = flow { throw IOException("forced") }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         val failures = AtomicInteger(0)
         val vm = observe(HomeViewModel(repo, files, preferences, saveScope, onListLoadFailed = { failures.incrementAndGet() }))
         searching(vm, "market")
@@ -1184,7 +1206,7 @@ class HomeViewModelTest {
         vm.awaitFound("the receipt") { it.uuids() == listOf(uuid) }
         screen.cancel()
         // The search's query runs on for one timeout, and the list's, which it reads, for another.
-        mainLooper.idleFor(3 * HomeViewModel.STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        mainLooper.idleFor(3 * STOP_TIMEOUT_MS, TimeUnit.MILLISECONDS)
         read(uuid, "NIGHT MARKET")
 
         val lists = mutableListOf<String?>()

@@ -5,28 +5,23 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
-import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
-import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
@@ -71,27 +66,15 @@ class HomeScreenScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     private fun setScreen(content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap().asImage()
+        val receiptImage = fakeReceiptBitmap()
         // The ring of "Reading…" turns forever, and only while the clock is paused.
         composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { receiptImage },
-            ) {
-                ReceiptVaultTheme(content = content)
-            }
-        }
+        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.mainClock.advanceTimeBy(1_000)
     }
 
     private fun capture(name: String) = captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
-
-    /** Captures every window, so dialogs and sheets are included. */
-    @OptIn(ExperimentalRoborazziApi::class)
-    private fun captureScreen(name: String) = captureNotBlank(name) { captureScreenRoboImage(it) }
 
     private fun suffix(night: Boolean) = if (night) "_dark" else "_light"
 
@@ -133,13 +116,10 @@ class HomeScreenScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                state = HomeUiState(
+                    listItems = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(SAMPLE_ZONE)),
+                ),
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             // As HomeRoute shows it: it stays until its ✕ is tapped.
@@ -311,13 +291,10 @@ class HomeScreenScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(ScreenshotSamples.homeRows, emptyList(), ZoneId.of(SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                state = HomeUiState(
+                    listItems = receiptListItems(ScreenshotSamples.homeRows, emptyList(), ZoneId.of(SAMPLE_ZONE)),
+                ),
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             LaunchedEffect(Unit) { snackbarHostState.showSnackbar(text) }
@@ -358,17 +335,16 @@ class HomeScreenScreenshotTest {
         lastAdded: List<String> = ScreenshotSamples.lastAdded,
     ) = setScreen {
         HomeScreen(
-            items = receiptListItems(receipts, lastAdded, ZoneId.of(SAMPLE_ZONE)),
-            isSaving = isSaving,
-            showScanHint = showScanHint,
-            onScanClick = {},
-            onImportClick = {},
-            onScanHintConfirm = {},
-            onScanHintDismiss = {},
-            importChoiceCount = importChoiceCount,
-            blockingProblem = blockingProblem,
+            state = HomeUiState(
+                listItems = receiptListItems(receipts, lastAdded, ZoneId.of(SAMPLE_ZONE)),
+                isSaving = isSaving,
+                showScanHint = showScanHint,
+                importChoiceCount = importChoiceCount,
+                blockingProblem = blockingProblem,
+                readingNotice = readingNotice,
+            ),
+            actions = homeActions(),
             initialMenuOpen = menuOpen,
-            readingNotice = readingNotice,
             listState = remember { listState ?: LazyListState() },
         )
     }

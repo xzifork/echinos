@@ -66,7 +66,7 @@ class ArchiveZipSlipTest {
         val dataDir = context.dataDir.canonicalFile
         val before = filesBelow(dataDir).toSet()
 
-        val summary = vault.restore(uri)
+        val summary = vault.importBackup(uri)
 
         assertEquals(1, summary.added)
         val created = filesBelow(dataDir).toSet() - before

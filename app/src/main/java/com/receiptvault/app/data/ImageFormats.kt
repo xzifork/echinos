@@ -4,14 +4,23 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * The image formats a page may have, each with the file extension its page file gets. Once released, an extension is
- * never removed: stored files and archives use it.
+ * The image formats a page may have, each with the file extension its page file gets and the MIME type other apps see.
+ * Once released, an extension is never removed: stored files and archives use it.
  */
-enum class ImageFormat(val extension: String) {
-    JPEG(ReceiptFiles.EXTENSION_JPG),
-    PNG(ReceiptFiles.EXTENSION_PNG),
-    WEBP(ReceiptFiles.EXTENSION_WEBP),
-    HEIC(ReceiptFiles.EXTENSION_HEIC),
+enum class ImageFormat(val extension: String, val mimeType: String) {
+    JPEG("jpg", "image/jpeg"),
+    PNG("png", "image/png"),
+    WEBP("webp", "image/webp"),
+    HEIC("heic", "image/heic"),
+    ;
+
+    companion object {
+        /** The format of a page file called [fileName], by its extension alone; null when no page file has it. */
+        fun ofFileName(fileName: String): ImageFormat? {
+            val extension = fileName.substringAfterLast('.', missingDelimiterValue = "")
+            return entries.find { it.extension == extension }
+        }
+    }
 }
 
 /**

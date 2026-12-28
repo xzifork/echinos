@@ -2,8 +2,6 @@ package com.receiptvault.app
 
 import android.app.Activity
 import android.content.Intent
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
@@ -23,24 +21,23 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.testutil.BackupTestApp
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.jpegBytes
+import com.receiptvault.app.testutil.keepsScreenOn
 import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.ui.backup.BackupTestTags
-import com.receiptvault.app.ui.backup.RESTORE_MIME_TYPES
+import com.receiptvault.app.ui.backup.IMPORT_MIME_TYPES
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.SearchTestTags
-import java.io.FilterOutputStream
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -85,11 +82,6 @@ class MainActivityBackupTest {
     }
 
     private fun string(id: Int) = composeRule.activity.getString(id)
-
-    private fun awaitHome() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } } }
-    }
 
     private fun saveReceipt(vararg pages: ByteArray): String = runBlocking {
         val uris = pages.mapIndexed { i, bytes -> scannerOutputFile(composeRule.activity, "backup_flow_${System.nanoTime()}_$i.jpg", bytes) }
@@ -146,23 +138,10 @@ class MainActivityBackupTest {
     }
 
     /** Whether any view of the activity keeps the screen on. */
-    private fun screenKeptOn(): Boolean {
-        fun any(view: View): Boolean =
-            view.keepScreenOn || (view is ViewGroup && (0 until view.childCount).any { any(view.getChildAt(it)) })
-        return any(composeRule.activity.window.decorView)
-    }
+    private fun screenKeptOn() = composeRule.activity.window.decorView.keepsScreenOn()
 
     /** Holds every export in its write step until [release]. */
-    private fun holdExports() {
-        app.docs.wrapOutput = { out ->
-            object : FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    release.await(20, TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
-    }
+    private fun holdExports() = app.docs.holdWrites(release)
 
     /** Starts a held export directly and waits until the surface shows its progress. */
     private fun startHeldExport() {
@@ -198,7 +177,7 @@ class MainActivityBackupTest {
 
     @Test
     fun export_saveScreen_progress_saved_done_andARotationKeepsEachState() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(noisyJpegBytes(), noisyJpegBytes())
         // Hold the export in its write step so its progress can be seen.
         holdExports()
@@ -234,7 +213,7 @@ class MainActivityBackupTest {
 
     @Test
     fun anExportDuringASearch_holdsEveryReceipt() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes(width = 40))
         saveReceipt(jpegBytes(width = 41))
         composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
@@ -250,7 +229,7 @@ class MainActivityBackupTest {
 
     @Test
     fun import_openScreen_preview_import_summary_andTheReceiptsAreInTheList() {
-        awaitHome()
+        composeRule.awaitTheList()
         val kept = saveReceipt(jpegBytes(width = 40))
         val deleted = saveReceipt(jpegBytes(width = 41), jpegBytes(width = 42))
         val deletedBytes = runBlocking {
@@ -277,43 +256,43 @@ class MainActivityBackupTest {
         val intent = menu(HomeTestTags.MENU_IMPORT)
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
-        assertArrayEquals(RESTORE_MIME_TYPES, intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+        assertArrayEquals(IMPORT_MIME_TYPES, intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
         deliver(intent, "backup.zip")
 
         // The preview: nothing is added before Import.
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         awaitText("Adds 1 receipt. 1 is already on this phone.")
         recreate()
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         assertEquals(listOf(kept), runBlocking { container.receiptRepository.observeReceiptList().first() }.map { it.uuid })
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.onNodeWithTag(BackupTestTags.IMPORT).performClick()
 
-        awaitText(string(R.string.restore_done_title))
+        awaitText(string(R.string.backup_import_done_title))
         awaitRow(string(R.string.stat_added), "1")
         awaitRow(string(R.string.stat_present), "1")
         recreate()
-        awaitText(string(R.string.restore_done_title))
+        awaitText(string(R.string.backup_import_done_title))
         composeRule.onNodeWithTag(BackupTestTags.OK).performClick()
 
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == 2
         }
         composeRule.onAllNodesWithTag(BackupTestTags.SURFACE).assertCountEquals(0)
-        val restored = runBlocking { container.receiptRepository.observeReceiptList().first() }
-        assertEquals(setOf(kept, deleted), restored.map { it.uuid }.toSet())
-        val row = restored.single { it.uuid == deleted }
+        val imported = runBlocking { container.receiptRepository.observeReceiptList().first() }
+        assertEquals(setOf(kept, deleted), imported.map { it.uuid }.toSet())
+        val row = imported.single { it.uuid == deleted }
         assertEquals(2, row.pageCount)
-        val restoredBytes = runBlocking {
+        val importedBytes = runBlocking {
             container.database.receiptDao().observeReceiptWithPages(row.id).first()!!.pages.sortedBy { it.pageIndex }
                 .map { container.receiptFiles.pageFile(deleted, it.fileName).readBytes() }
         }
-        deletedBytes.zip(restoredBytes).forEach { (before, after) -> assertArrayEquals(before, after) }
+        deletedBytes.zip(importedBytes).forEach { (before, after) -> assertArrayEquals(before, after) }
     }
 
     @Test
     fun cancelOnThePreview_closesIt_andAddsNothing() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         assertTrue(container.archiveJobs.startExport(app.docs.uri("backup.zip")))
         runBlocking { withTimeout(20_000) { container.archiveJobs.state.first { it is ArchiveJobState.ExportFinished } } }
@@ -331,7 +310,7 @@ class MainActivityBackupTest {
         }
 
         deliver(menu(HomeTestTags.MENU_IMPORT), "backup.zip")
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.onNodeWithTag(BackupTestTags.CANCEL).performClick()
 
@@ -342,17 +321,17 @@ class MainActivityBackupTest {
 
     @Test
     fun aForeignFile_showsTheErrorDialog_andNothingChanges() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         app.docs.file(app.docs.uri("photos.zip")).writeBytes(ByteArray(500) { it.toByte() })
 
         val intent = menu(HomeTestTags.MENU_IMPORT)
         deliver(intent, "photos.zip")
 
-        awaitText(string(R.string.restore_error_title))
-        awaitText(string(R.string.restore_error_not_backup))
+        awaitText(string(R.string.backup_import_error_title))
+        awaitText(string(R.string.backup_import_error_not_backup))
         recreate()
-        awaitText(string(R.string.restore_error_not_backup))
+        awaitText(string(R.string.backup_import_error_not_backup))
         composeRule.onNodeWithTag(BackupTestTags.PROBLEM_CODE).assertTextEquals("Problem code restore-not-backup")
         composeRule.onNodeWithTag(BackupTestTags.OK).performClick()
         awaitSurfaceGone()
@@ -361,7 +340,7 @@ class MainActivityBackupTest {
 
     @Test
     fun noAppToSaveOrOpenFiles_isADialogWithOk_thatSurvivesRecreation() {
-        awaitHome()
+        composeRule.awaitTheList()
         // Strict like a real phone: an intent that no app resolves throws ActivityNotFoundException.
         shadowOf(composeRule.activity.application).checkActivities(true)
 
@@ -381,19 +360,19 @@ class MainActivityBackupTest {
 
         composeRule.tapMenuEntry(HomeTestTags.MENU_IMPORT)
         composeRule.waitUntilExactlyOneExists(hasTestTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE), timeoutMillis = 10_000)
-        awaitText(string(R.string.restore_picker_unavailable_title))
+        awaitText(string(R.string.backup_import_picker_unavailable_title))
         recreate()
         composeRule.waitUntilExactlyOneExists(hasTestTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(DialogTestTags.OK).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE).fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onAllNodesWithText(string(R.string.restore_picker_unavailable_title)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(string(R.string.backup_import_picker_unavailable_title)).assertCountEquals(0)
     }
 
     @Test
     fun whileAJobRuns_touchesAndTalkBackDoNotReachTheList_andBackStaysInTheApp() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         val scan = boundsOf(HomeTestTags.SCAN_FAB)
@@ -418,7 +397,7 @@ class MainActivityBackupTest {
         composeRule.onAllNodesWithText(string(R.string.scan_unavailable_title)).assertCountEquals(0)
         composeRule.onAllNodesWithTag(HomeTestTags.MENU).assertCountEquals(0)
         assertNull(shadowOf(composeRule.activity).nextStartedActivityForResult)
-        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Exporting)
+        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Running)
         // The list is not in the accessibility tree while the surface covers it (the merged tree, like TalkBack's,
         // leaves out what clearAndSetSemantics replaced).
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)
@@ -430,7 +409,7 @@ class MainActivityBackupTest {
         dispatchBack()
         assertStillInTheApp()
         composeRule.onNodeWithTag(BackupTestTags.SURFACE).assertIsDisplayed()
-        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Exporting)
+        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Running)
 
         // And on its result.
         finishHeldExport()
@@ -457,7 +436,7 @@ class MainActivityBackupTest {
 
     @Test
     fun cancelDuringAnExport_showsExportCancelled_untilOk() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         startHeldExport()
 
@@ -476,7 +455,7 @@ class MainActivityBackupTest {
 
     @Test
     fun overAReceiptScreen_backDoesNotPopIt() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(HomeTestTags.RECEIPT_ROW).performClick()

@@ -56,7 +56,7 @@ class ReceiptRepositoryImportTest {
 
     /** Robolectric cannot read HEIC headers; everything else goes through the real BitmapFactory check. */
     private val headerCheckAcceptingHeic: (File) -> Boolean =
-        { file -> file.extension == ReceiptFiles.EXTENSION_HEIC || ReceiptRepository.hasImageBounds(file) }
+        { file -> file.extension == ImageFormat.HEIC.extension || ReceiptStager.hasImageBounds(file) }
 
     @Before
     fun setUp() {
@@ -72,9 +72,8 @@ class ReceiptRepositoryImportTest {
     private fun repository() = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver, headerCheckAcceptingHeic),
         clock = Clock.fixed(importInstant, zone),
-        hasReadableImageHeader = headerCheckAcceptingHeic,
     )
 
     private fun pageFiles(uuid: String): List<File> {

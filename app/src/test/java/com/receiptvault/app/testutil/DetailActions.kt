@@ -1,0 +1,84 @@
+package com.receiptvault.app.testutil
+
+import com.receiptvault.app.data.ShownCurrency
+import com.receiptvault.app.ui.detail.EditorActions
+import com.receiptvault.app.ui.detail.EditorTab
+import com.receiptvault.app.ui.detail.ReceiptDetailActions
+import com.receiptvault.app.ui.detail.SharingActions
+import com.receiptvault.app.ui.detail.TrashActions
+
+/** The receipt screen's events, of which a test names only those it needs. */
+fun detailActions(
+    onBack: () -> Unit = {},
+    onInfoExpandedChange: (Boolean) -> Unit = {},
+    onEditClick: (EditorTab?) -> Unit = {},
+    onReadAgainClick: () -> Unit = {},
+    onUpdatePlayServicesClick: () -> Unit = {},
+    onOpenDownloadPageClick: () -> Unit = {},
+    editor: EditorActions = editorActions(),
+    onMoveToTrashClick: () -> Unit = {},
+    onMoveToTrashConfirm: () -> Unit = {},
+    onMoveToTrashDismiss: () -> Unit = {},
+    onRestoreClick: () -> Unit = {},
+    onDeletePermanentlyClick: () -> Unit = {},
+    onDeletePermanentlyConfirm: () -> Unit = {},
+    onDeletePermanentlyDismiss: () -> Unit = {},
+    onShareClick: () -> Unit = {},
+    onShareUnavailableOk: () -> Unit = {},
+    onSaveToGalleryClick: () -> Unit = {},
+    onSaveConfirm: () -> Unit = {},
+    onSaveDismiss: () -> Unit = {},
+    onSaveNoSpaceOk: () -> Unit = {},
+) = ReceiptDetailActions(
+    onBack = onBack,
+    onInfoExpandedChange = onInfoExpandedChange,
+    onEditClick = onEditClick,
+    onReadAgainClick = onReadAgainClick,
+    onUpdatePlayServicesClick = onUpdatePlayServicesClick,
+    onOpenDownloadPageClick = onOpenDownloadPageClick,
+    editor = editor,
+    trash = TrashActions(
+        onMoveToTrashClick = onMoveToTrashClick,
+        onMoveToTrashConfirm = onMoveToTrashConfirm,
+        onMoveToTrashDismiss = onMoveToTrashDismiss,
+        onRestoreClick = onRestoreClick,
+        onDeletePermanentlyClick = onDeletePermanentlyClick,
+        onDeletePermanentlyConfirm = onDeletePermanentlyConfirm,
+        onDeletePermanentlyDismiss = onDeletePermanentlyDismiss,
+    ),
+    sharing = SharingActions(
+        onShareClick = onShareClick,
+        onShareUnavailableOk = onShareUnavailableOk,
+        onSaveToGalleryClick = onSaveToGalleryClick,
+        onSaveConfirm = onSaveConfirm,
+        onSaveDismiss = onSaveDismiss,
+        onSaveNoSpaceOk = onSaveNoSpaceOk,
+    ),
+)
+
+/** The editor's events, of which a test names only those it needs. */
+fun editorActions(
+    onTabClick: (EditorTab) -> Unit = {},
+    onTextChange: (String) -> Unit = {},
+    onSuggestionClick: (value: String) -> Unit = {},
+    onKey: () -> Unit = {},
+    onSave: () -> Unit = {},
+    onCancel: () -> Unit = {},
+    onDiscardConfirm: () -> Unit = {},
+    onDiscardKeepEditing: () -> Unit = {},
+    onCurrencyPicked: (ShownCurrency) -> Unit = {},
+    onCurrencyListOpen: () -> Unit = {},
+    onCurrencyListDismiss: () -> Unit = {},
+) = EditorActions(
+    onTabClick = onTabClick,
+    onTextChange = onTextChange,
+    onSuggestionClick = onSuggestionClick,
+    onKey = onKey,
+    onSave = onSave,
+    onCancel = onCancel,
+    onDiscardConfirm = onDiscardConfirm,
+    onDiscardKeepEditing = onDiscardKeepEditing,
+    onCurrencyPicked = onCurrencyPicked,
+    onCurrencyListOpen = onCurrencyListOpen,
+    onCurrencyListDismiss = onCurrencyListDismiss,
+)

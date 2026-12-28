@@ -11,16 +11,17 @@ import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveExporter
 import com.receiptvault.app.data.archive.ArchiveFormat
+import com.receiptvault.app.data.archive.ArchiveImporter
+import com.receiptvault.app.data.archive.ArchiveProgress
 import com.receiptvault.app.data.archive.ArchiveReader
-import com.receiptvault.app.data.archive.ArchiveRestorer
 import com.receiptvault.app.data.archive.CancelSignal
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestorePreview
-import com.receiptvault.app.data.archive.RestoreProgress
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportPreview
+import com.receiptvault.app.data.archive.ImportSummary
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.first
@@ -28,7 +29,7 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * A vault for archive tests: a Room database, the app's file layout below filesDir, the real [ReceiptRepository],
- * exporter and restorer, documents in [docs], and every test seam as a replaceable property. Tests run in an
+ * exporter and importer, documents in [docs], and every test seam as a replaceable property. Tests run in an
  * `Application` (not ReceiptVaultApp), so no other container touches filesDir.
  */
 class ArchiveTestVault(
@@ -36,13 +37,13 @@ class ArchiveTestVault(
     val clock: MutableClock,
     val docs: TempDocuments = TempDocuments(),
 ) {
-    /** Stands in for AppContainer's check: true for FAILED and BACKUP_FAILED. */
+    /** Stands in for AppContainer's check: true for Failed and BackupFailed. */
     val failed = AtomicBoolean(false)
-    val files = ReceiptFiles(context.filesDir, context.cacheDir)
+    val files: ReceiptFiles = HookedReceiptFiles(context, afterCommit = { afterCommit(it) })
 
-    lateinit var database: ReceiptDatabase
+    var database: ReceiptDatabase
         private set
-    lateinit var repository: ReceiptRepository
+    var repository: ReceiptRepository
         private set
 
     /** Wraps the DAO of every new repository (counting or failing calls). */
@@ -59,7 +60,7 @@ class ArchiveTestVault(
 
     /** Robolectric cannot read HEIC headers: accept a `.heic` page, check every other one as the app does. */
     private val headerCheck: (File) -> Boolean = { file ->
-        file.name.endsWith(".heic") || ReceiptRepository.hasImageBounds(file)
+        file.name.endsWith(".heic") || ReceiptStager.hasImageBounds(file)
     }
 
     private var counter = 0
@@ -75,11 +76,9 @@ class ArchiveTestVault(
     fun newRepository(): ReceiptRepository = ReceiptRepository(
         dao = wrapDao(database.receiptDao()),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver, headerCheck),
         clock = clock,
         isDatabaseFailed = failed::get,
-        hasReadableImageHeader = headerCheck,
-        afterCommitForTest = { afterCommit(it) },
     ).also { repository = it }
 
     fun exporter(
@@ -97,11 +96,11 @@ class ArchiveTestVault(
         recognitionWaitMs = recognitionWaitMs,
     )
 
-    fun restorer(
+    fun importer(
         limits: ArchiveReader.Limits = ArchiveReader.Limits(),
         awaitRecognitionIdle: suspend () -> Unit = {},
         recognitionWaitMs: Long = PageRecognition.ARCHIVE_JOB_WAIT_MS,
-    ) = ArchiveRestorer(
+    ) = ArchiveImporter(
         repository = repository,
         files = files,
         documents = docs.documents,
@@ -159,15 +158,15 @@ class ArchiveTestVault(
     }
 
     /** The import's preview of [uri]; it writes nothing. */
-    fun check(uri: Uri, cancel: CancelSignal = CancelSignal()): RestorePreview =
-        runBlocking { restorer().check(uri, cancel) }
+    fun check(uri: Uri, cancel: CancelSignal = CancelSignal()): ImportPreview =
+        runBlocking { importer().check(uri, cancel) }
 
-    fun restore(
+    fun importBackup(
         uri: Uri,
         cancel: CancelSignal = CancelSignal(),
         limits: ArchiveReader.Limits = ArchiveReader.Limits(),
-        onProgress: (RestoreProgress) -> Unit = {},
-    ): RestoreSummary = runBlocking { restorer(limits).restore(uri, cancel, onProgress) }
+        onProgress: (ArchiveProgress) -> Unit = {},
+    ): ImportSummary = runBlocking { importer(limits).import(uri, cancel, onProgress) }
 
     /** Writes [bytes] as the document [name] and returns its URI. */
     fun document(name: String, bytes: ByteArray): Uri = docs.uri(name).also { docs.file(it).writeBytes(bytes) }

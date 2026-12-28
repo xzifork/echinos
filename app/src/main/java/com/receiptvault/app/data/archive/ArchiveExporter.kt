@@ -5,8 +5,10 @@ import android.util.Log
 import com.receiptvault.app.data.FileTrees
 import com.receiptvault.app.data.PageRecognition
 import com.receiptvault.app.data.ReceiptFiles
+import com.receiptvault.app.data.ReceiptPageEntity
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptWithPages
+import com.receiptvault.app.data.Utf16
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -25,12 +27,6 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
-
-/** What an export does right now, for its progress dialog. */
-enum class ExportPhase { READING, WRITING, VERIFYING }
-
-/** Progress of the current [phase]: image bytes done of the phase's total. */
-data class ExportProgress(val phase: ExportPhase, val bytesDone: Long, val bytesTotal: Long)
 
 /** How an export ended. */
 sealed interface ExportResult {
@@ -84,7 +80,7 @@ sealed interface ExportResult {
  * 3. Write: first it waits until text recognition reads no page ([awaitRecognitionIdle]; a crash there would leave
  *    neither the earlier backup nor this one); then README.txt, manifest.json, receipts.json (streamed), then each image
  *    STORED; each copy's SHA-256 must equal the first read's. Permanent deletes resume after the last image.
- * 4. Check: the whole document is read back: the same length and SHA-256 as written, and the restore reader (strict)
+ * 4. Check: the whole document is read back: the same length and SHA-256 as written, and the import's reader (strict)
  *    finds exactly the written index and images.
  *
  * Any failure or Cancel deletes the unfinished document (best effort) and reports [ExportResult.Failed]. A document that
@@ -103,7 +99,7 @@ class ArchiveExporter(
     /** The README copied into every archive ([ArchiveFormat.README_ASSET]). */
     private val readme: () -> ByteArray,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    /** receipts.json above this fails the export (restore would refuse it); lowered only by tests. */
+    /** receipts.json above this fails the export (import would refuse it); lowered only by tests. */
     private val receiptsJsonMaxBytes: Long = ArchiveFormat.RECEIPTS_JSON_MAX_BYTES,
     /** Opens a page file for the copy into the archive (its second read); replaceable only by tests. */
     private val openForCopy: (File) -> InputStream = ::FileInputStream,
@@ -121,9 +117,13 @@ class ArchiveExporter(
 
     private class PreparedReceipt(val archive: ArchiveReceipt, val pages: List<PreparedPage>)
 
-    private class Prepared(val receipts: List<PreparedReceipt>, val unreadablePages: Int, val skippedReceipts: Int) {
-        val imageBytes: Long get() = receipts.sumOf { r -> r.pages.sumOf { it.page.bytes } }
-    }
+    /** What the archive will hold, and how much had to be left out. */
+    private class Prepared(
+        val index: ArchiveIndex,
+        val receipts: List<PreparedReceipt>,
+        val unreadablePages: Int,
+        val skippedReceipts: Int,
+    )
 
     /** The open document, while it is written. Every entry's time is [entryTimeMillis]. */
     private class Output(val raw: OutputStream, entryTimeMillis: Long) {
@@ -131,20 +131,11 @@ class ArchiveExporter(
         val writer = ArchiveWriter(BufferedOutputStream(hashing, BUFFER_BYTES), entryTimeMillis)
     }
 
-    private class Written(val manifest: ArchiveManifest, val receipts: List<ArchiveReceipt>)
-
-    /** Mutable state shared by the steps of one export. */
-    private class Run {
-        var output: Output? = null
-    }
-
-    suspend fun export(uri: Uri, cancel: CancelSignal, onProgress: (ExportProgress) -> Unit): ExportResult =
+    suspend fun export(uri: Uri, cancel: CancelSignal, onProgress: (ArchiveProgress) -> Unit): ExportResult =
         withContext(ioDispatcher) {
-            val run = Run()
-            val throttle = ProgressThrottle()
-            val report: (ExportProgress, Boolean) -> Unit = { progress, force ->
-                if (throttle.shouldReport(force)) onProgress(progress)
-            }
+            // Set once the document is open for writing: a failure from then on deletes it.
+            var output: Output? = null
+            val progress = ProgressReports(onProgress)
             try {
                 val started = clock.instant()
                 val exportedAt = TimeCodec.ParsedTime(
@@ -161,15 +152,25 @@ class ArchiveExporter(
                     } catch (e: Exception) {
                         throw ExportFailure(ExportResult.CODE_READ, "Could not read the receipts", e)
                     }
-                    val prepared = preRead(snapshot, cancel, report)
+                    val prepared = preRead(snapshot, exportedAt, cancel, progress)
                     if (!cancel.waitAtMost(recognitionWaitMs, awaitRecognitionIdle)) {
                         throw ExportFailure(ExportResult.CODE_RECOGNITION_STUCK, "Text recognition did not finish its page")
                     }
-                    prepared to write(uri, run, prepared, exportedAt, cancel, report)
+                    cancel.check()
+                    val readmeBytes = readme()
+                    // A dry run that only counts bytes: receipts.json's size limit is checked before the document is
+                    // opened (and so truncated).
+                    writeReceipts(DiscardingOutputStream, prepared.index.receipts)
+                    cancel.check()
+                    progress.start(ArchivePhase.WRITING, prepared.index.manifest.imageBytes)
+                    val opened = destination { Output(documents.openOutput(uri), exportedAt.epochMillis) }
+                    output = opened
+                    write(opened.writer, readmeBytes, prepared, cancel, progress)
+                    prepared to opened
                 }
-                val (length, sha256) = finishAndClose(run.output!!)
-                verify(uri, written, length, sha256, prepared.imageBytes, cancel, report)
-                val manifest = written.manifest
+                val (length, sha256) = finishAndClose(written)
+                verify(uri, prepared.index, length, sha256, cancel, progress)
+                val manifest = prepared.index.manifest
                 Log.i(TAG, "Backup saved: ${manifest.receiptCount} receipts, $length bytes")
                 ExportResult.Saved(
                     receiptCount = manifest.receiptCount,
@@ -181,39 +182,32 @@ class ArchiveExporter(
                 )
             } catch (e: JobCancelledException) {
                 Log.i(TAG, "Export cancelled")
-                cleanUp(uri, run, code = null, cancelled = true)
+                cleanUp(uri, output, code = null, cancelled = true)
             } catch (e: ExportFailure) {
                 Log.e(TAG, "Export failed (${e.code})", e)
-                cleanUp(uri, run, e.code, cancelled = false)
+                cleanUp(uri, output, e.code, cancelled = false)
             } catch (e: CancellationException) {
-                withContext(NonCancellable) { cleanUp(uri, run, code = null, cancelled = true) }
+                cleanUp(uri, output, code = null, cancelled = true)
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Export failed (${ExportResult.CODE_OTHER})", e)
-                cleanUp(uri, run, ExportResult.CODE_OTHER, cancelled = false)
+                cleanUp(uri, output, ExportResult.CODE_OTHER, cancelled = false)
             }
         }
 
     /** Step 2: reads every page file once (size, CRC-32, SHA-256), in snapshot order. */
     private fun preRead(
         snapshot: List<ReceiptWithPages>,
+        exportedAt: TimeCodec.ParsedTime,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
+        progress: ProgressReports,
     ): Prepared {
         var unreadable = 0
         var skipped = 0
         // The phase's total from the file sizes now (a stat each), so the bar is determinate from the start.
-        val total = snapshot.sumOf { row ->
-            row.pages.sumOf { page ->
-                try {
-                    if (ReceiptFiles.isValidPageFileName(page.fileName)) files.pageFile(row.receipt.uuid, page.fileName).length() else 0L
-                } catch (e: IllegalArgumentException) {
-                    0L
-                }
-            }
-        }
+        val total = snapshot.sumOf { row -> row.pages.sumOf { page -> pageFileOf(row, page)?.length() ?: 0L } }
         var done = 0L
-        report(ExportProgress(ExportPhase.READING, 0, total), true)
+        progress.start(ArchivePhase.READING, total)
         val receipts = mutableListOf<PreparedReceipt>()
         for (row in snapshot) {
             cancel.check()
@@ -228,7 +222,7 @@ class ArchiveExporter(
                 deletedAtMillis = r.deletedAt,
                 note = r.note?.let { note ->
                     // UTF-8 cannot encode a lone surrogate: the backup gets U+FFFD in its place; the phone's note stays.
-                    ArchiveJson.replaceLoneSurrogates(note).also {
+                    Utf16.replaceLoneSurrogates(note).also {
                         if (it != note) Log.w(TAG, "Receipt ${r.uuid}: its note has an unpaired surrogate; exported with U+FFFD")
                     }
                 },
@@ -242,14 +236,9 @@ class ArchiveExporter(
             }
             val pages = mutableListOf<PreparedPage>()
             val ids = HashSet<String>()
-            // @Relation returns the pages in no particular order.
-            for (page in row.pages.sortedBy { it.pageIndex }) {
+            for (page in row.orderedPages()) {
                 val name = page.fileName
-                val file = try {
-                    if (!ReceiptFiles.isValidPageFileName(name)) null else files.pageFile(r.uuid, name)
-                } catch (e: IllegalArgumentException) {
-                    null
-                }
+                val file = pageFileOf(row, page)
                 val id = name.substringBeforeLast('.')
                 if (file == null || !ids.add(id)) {
                     Log.w(TAG, "Page row ${page.id} of receipt row ${r.id} has an invalid or repeated file name; leaving it out")
@@ -258,7 +247,7 @@ class ArchiveExporter(
                 }
                 val read = readOnce(file, cancel) { n ->
                     done += n
-                    report(ExportProgress(ExportPhase.READING, done, total), false)
+                    progress.update(ArchivePhase.READING, done, total)
                 }
                 if (read == null) {
                     Log.w(TAG, "Page row ${page.id} of receipt row ${r.id} is missing, empty or unreadable; leaving it out")
@@ -273,7 +262,16 @@ class ArchiveExporter(
             }
             receipts += PreparedReceipt(base.copy(pages = pages.map { it.page }), pages)
         }
-        return Prepared(receipts, unreadable, skipped)
+        val archived = receipts.map { it.archive }
+        val manifest = ArchiveManifest.of(archived, exportedAt, appVersionName, appVersionCode)
+        return Prepared(ArchiveIndex(manifest, archived), receipts, unreadable, skipped)
+    }
+
+    /** The file of [page] of [row], or null when a stored name is not a valid one. */
+    private fun pageFileOf(row: ReceiptWithPages, page: ReceiptPageEntity): File? = try {
+        files.pageFile(row.receipt.uuid, page.fileName)
+    } catch (e: IllegalArgumentException) {
+        null
     }
 
     private class FileRead(val size: Long, val crc: Long, val sha256: String)
@@ -305,61 +303,44 @@ class ArchiveExporter(
         return FileRead(size, crc.value, FileTrees.sha256Hex(digest))
     }
 
-    /** Step 3: opens the document and writes every entry (the central directory comes in [finishAndClose]). */
+    /** Writes receipts.json. Above its size limit the export fails, because import would refuse the file. */
+    private fun writeReceipts(out: OutputStream, receipts: List<ArchiveReceipt>) = try {
+        ArchiveJson.writeReceipts(CappedOutputStream(out, receiptsJsonMaxBytes), receipts)
+    } catch (e: CappedOutputStream.TooLargeException) {
+        throw ExportFailure(ExportResult.CODE_TOO_LARGE, "receipts.json would exceed $receiptsJsonMaxBytes bytes", e)
+    }
+
+    /** Step 3: writes every entry (the central directory comes in [finishAndClose]). */
     private fun write(
-        uri: Uri,
-        run: Run,
+        writer: ArchiveWriter,
+        readmeBytes: ByteArray,
         prepared: Prepared,
-        exportedAt: TimeCodec.ParsedTime,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
-    ): Written {
-        cancel.check()
-        val receipts = prepared.receipts.map { it.archive }
-        val manifest = ArchiveManifest.of(receipts, exportedAt, appVersionName, appVersionCode)
-        val readmeBytes = readme()
-        // receipts.json's size limit is checked before the document is opened (and so truncated): a dry run that only
-        // counts bytes.
-        try {
-            ArchiveJson.writeReceipts(CappedOutputStream(DiscardingOutputStream, receiptsJsonMaxBytes), receipts)
-        } catch (e: CappedOutputStream.TooLargeException) {
-            throw ExportFailure(ExportResult.CODE_TOO_LARGE, "receipts.json would exceed $receiptsJsonMaxBytes bytes", e)
-        }
-        cancel.check()
-        val total = prepared.imageBytes
+        progress: ProgressReports,
+    ) {
+        val index = prepared.index
+        val total = index.manifest.imageBytes
         var done = 0L
-        report(ExportProgress(ExportPhase.WRITING, 0, total), true)
-        destination {
-            run.output = Output(documents.openOutput(uri), exportedAt.epochMillis)
-        }
-        val writer = run.output!!.writer
         destination {
             writer.writeTextEntry(ArchiveFormat.README_ENTRY) { it.write(readmeBytes) }
-            writer.writeTextEntry(ArchiveFormat.MANIFEST_ENTRY) { ArchiveJson.writeManifest(it, manifest) }
-            try {
-                writer.writeTextEntry(ArchiveFormat.RECEIPTS_ENTRY) {
-                    ArchiveJson.writeReceipts(CappedOutputStream(it, receiptsJsonMaxBytes), receipts)
-                }
-            } catch (e: CappedOutputStream.TooLargeException) {
-                throw ExportFailure(ExportResult.CODE_TOO_LARGE, "receipts.json would exceed $receiptsJsonMaxBytes bytes", e)
-            }
+            writer.writeTextEntry(ArchiveFormat.MANIFEST_ENTRY) { ArchiveJson.writeManifest(it, index.manifest) }
+            writer.writeTextEntry(ArchiveFormat.RECEIPTS_ENTRY) { writeReceipts(it, index.receipts) }
         }
         for (receipt in prepared.receipts) {
-            receipt.pages.forEachIndexed { position, prepared ->
+            receipt.pages.forEachIndexed { position, preparedPage ->
                 cancel.check()
-                val page = prepared.page
+                val page = preparedPage.page
                 val name = ArchiveFormat.pageEntryName(receipt.archive.uuid, position, page.extension)
                 destination {
-                    writer.writeStoredEntry(name, page.bytes, prepared.crc) { out ->
-                        copyPage(prepared, out, cancel) { n ->
+                    writer.writeStoredEntry(name, page.bytes, preparedPage.crc) { out ->
+                        copyPage(preparedPage, out, cancel) { n ->
                             done += n
-                            report(ExportProgress(ExportPhase.WRITING, done, total), false)
+                            progress.update(ArchivePhase.WRITING, done, total)
                         }
                     }
                 }
             }
         }
-        return Written(manifest, receipts)
     }
 
     /**
@@ -414,14 +395,14 @@ class ArchiveExporter(
     /** Step 4: reads the whole document back and compares it with what was written. */
     private fun verify(
         uri: Uri,
-        written: Written,
+        written: ArchiveIndex,
         length: Long,
         sha256: String,
-        imageBytes: Long,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
+        progress: ProgressReports,
     ) {
-        report(ExportProgress(ExportPhase.VERIFYING, 0, imageBytes), true)
+        val imageBytes = written.manifest.imageBytes
+        progress.start(ArchivePhase.VERIFYING, imageBytes)
         try {
             ArchiveReader().open(documents.openInput(uri), strict = true).use { session ->
                 if (session.index.manifest != written.manifest) throw IOException("manifest.json differs")
@@ -431,9 +412,10 @@ class ArchiveExporter(
                     val entry = session.nextImage() ?: break
                     val result = entry.read(null)
                     if (result != PageReadResult.OK) throw IOException("${entry.page.fileName}: $result")
-                    report(ExportProgress(ExportPhase.VERIFYING, session.imageBytesRead, imageBytes), false)
+                    progress.update(ArchivePhase.VERIFYING, session.imageBytesRead, imageBytes)
                 }
-                if (session.missingEntries().isNotEmpty()) throw IOException("Missing entries: ${session.missingEntries()}")
+                val missing = session.missingEntries()
+                if (missing.isNotEmpty()) throw IOException("Missing entries: $missing")
                 val (readLength, readSha256) = session.drainSource()
                 if (readLength != length || readSha256 != sha256) {
                     throw IOException("The saved file differs: $readLength bytes read, $length written")
@@ -452,9 +434,8 @@ class ArchiveExporter(
      * After a failure or Cancel (not cancellable): close, then delete the document (best effort), report. A document
      * that was never opened for writing is deleted only when it is empty; otherwise it is left exactly as it was.
      */
-    private suspend fun cleanUp(uri: Uri, run: Run, code: String?, cancelled: Boolean): ExportResult.Failed =
+    private suspend fun cleanUp(uri: Uri, output: Output?, code: String?, cancelled: Boolean): ExportResult.Failed =
         withContext(NonCancellable) {
-            val output = run.output
             if (output != null) {
                 // Close the document itself first, so the ZIP writer's close below (which would write its central
                 // directory) cannot reach it; that close only releases the writer's Deflater.

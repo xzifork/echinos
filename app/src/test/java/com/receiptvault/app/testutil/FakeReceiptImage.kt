@@ -3,6 +3,26 @@ package com.receiptvault.app.testutil
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalInspectionMode
+import coil3.annotation.ExperimentalCoilApi
+import coil3.asImage
+import coil3.compose.AsyncImagePreviewHandler
+import coil3.compose.LocalAsyncImagePreviewHandler
+import com.receiptvault.app.ui.theme.ReceiptVaultTheme
+
+/** The app's theme around [content], in which every receipt image shows [image] and no file is read. */
+@OptIn(ExperimentalCoilApi::class)
+@Composable
+fun ThemeWithFakeImages(image: Bitmap, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalInspectionMode provides true,
+        LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { image.asImage() },
+    ) {
+        ReceiptVaultTheme(content = content)
+    }
+}
 
 /** A white paper receipt with grey text lines, standing in for a scanned page in screenshots. */
 fun fakeReceiptBitmap(width: Int = 240, height: Int = 320): Bitmap {

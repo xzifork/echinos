@@ -7,8 +7,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.AppContainer
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.MutableClock
-import com.receiptvault.app.testutil.filesBelow
+import com.receiptvault.app.testutil.assertSameBytes
+import com.receiptvault.app.testutil.bytesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pagesOfReceipt
@@ -23,7 +25,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -74,18 +75,13 @@ class ReceiptDeleteTest {
 
     private fun repository(
         dao: ReceiptDao = database.receiptDao(),
-        beforeRowDelete: () -> Unit = {},
-        afterRowDelete: () -> Unit = {},
-        deleteReceiptDir: (String) -> Boolean = files::deleteReceiptDir,
+        files: ReceiptFiles = this.files,
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
-        beforeRowDeleteForTest = beforeRowDelete,
-        afterRowDeleteForTest = afterRowDelete,
-        deleteReceiptDir = deleteReceiptDir,
     )
 
     /** A saved receipt, with its row id, uuid and page files. */
@@ -109,14 +105,6 @@ class ReceiptDeleteTest {
     }
 
     private suspend fun savedInTrash(pages: Int): Pair<Saved, TrashedRef> = saveReceipt(pages).let { it to trash(it) }
-
-    private fun bytesBelow(dir: File): Map<String, ByteArray> =
-        filesBelow(dir).associateWith { File(dir, it).readBytes() }
-
-    private fun assertSameBytes(expected: Map<String, ByteArray>, dir: File) {
-        assertEquals(expected.keys, filesBelow(dir).toSet())
-        expected.forEach { (name, bytes) -> assertArrayEquals(name, bytes, File(dir, name).readBytes()) }
-    }
 
     /** The receipt's row and page rows are gone, and so is every one of its files and its directory. */
     private fun assertCompletelyGone(saved: Saved) {
@@ -142,12 +130,12 @@ class ReceiptDeleteTest {
 
     private suspend fun trashIds() = database.receiptDao().observeTrash().first().map { it.id }
 
-    /** A new app start on the same database: the container opens it, reaches READY and finishes deletes. */
+    /** A new app start on the same database: the container opens it, reaches Ready and finishes deletes. */
     private suspend fun startApp(): AppContainer {
         database.close()
         val container = AppContainer(context, databaseName, clock).also { containers += it }
         container.openDatabase()!!.join()
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         database = ReceiptDatabase.build(context, databaseName)
         return container
     }
@@ -221,7 +209,7 @@ class ReceiptDeleteTest {
         val bytes = bytesBelow(files.receiptDir(saved.uuid))
 
         try {
-            repository(beforeRowDelete = { failed.set(true) }).deletePermanently(listOf(ref))
+            repository(files = HookedReceiptFiles(context, afterDeleteMarker = { failed.set(true) })).deletePermanently(listOf(ref))
             fail("The delete must stop once the database is failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
@@ -230,7 +218,7 @@ class ReceiptDeleteTest {
         assertIntact(saved)
         assertTrue("The marker stays", hasMarker(saved.uuid))
 
-        // The next start that reaches READY finds the row: it removes the marker and keeps the receipt in the trash.
+        // The next start that reaches Ready finds the row: it removes the marker and keeps the receipt in the trash.
         failed.set(false)
         startApp()
         assertFalse(hasMarker(saved.uuid))
@@ -304,8 +292,12 @@ class ReceiptDeleteTest {
         val (saved, ref) = savedInTrash(pages = 2)
         val kept = saveReceipt(pages = 1)
 
-        // The row is gone, so the delete counts as done; the files wait for a READY start.
-        assertEquals(oneDeleted, repository(afterRowDelete = { failed.set(true) }).deletePermanently(listOf(ref)))
+        // The row is gone, so the delete counts as done; the files wait for a Ready start.
+        val dao = object : DelegatingReceiptDao(database.receiptDao()) {
+            override suspend fun deleteIfTrashedAt(id: Long, deletedAt: Long): Int =
+                super.deleteIfTrashedAt(id, deletedAt).also { failed.set(true) }
+        }
+        assertEquals(oneDeleted, repository(dao).deletePermanently(listOf(ref)))
 
         assertNull(database.findReceiptByUuid(saved.uuid))
         assertTrue(saved.pageFiles.all { it.isFile })
@@ -322,7 +314,7 @@ class ReceiptDeleteTest {
     fun directoryDeleteFails_rowGoneAndMarkerKept_thenAFreshStartDeletesDirectoryAndMarker() = runTest {
         val (saved, ref) = savedInTrash(pages = 2)
 
-        assertEquals(oneDeleted, repository(deleteReceiptDir = { false }).deletePermanently(listOf(ref)))
+        assertEquals(oneDeleted, repository(files = HookedReceiptFiles(context, canDeleteReceiptDir = { false })).deletePermanently(listOf(ref)))
 
         assertNull(database.findReceiptByUuid(saved.uuid))
         assertTrue(saved.pageFiles.all { it.isFile })
@@ -337,7 +329,7 @@ class ReceiptDeleteTest {
     fun directoryDeleteThrows_rowGoneAndMarkerKept() = runTest {
         val (saved, ref) = savedInTrash(pages = 1)
 
-        repository(deleteReceiptDir = { throw IllegalArgumentException("forced invalid path") })
+        repository(files = HookedReceiptFiles(context, canDeleteReceiptDir = { throw IllegalArgumentException("forced invalid path") }))
             .deletePermanently(listOf(ref))
 
         assertNull(database.findReceiptByUuid(saved.uuid))
@@ -407,7 +399,13 @@ class ReceiptDeleteTest {
         val bytes = bytesBelow(files.receiptDir(saved.uuid))
         val restoringRepo = repository()
         val repo = repository(
-            beforeRowDelete = { runBlocking { assertEquals(ReceiptRepository.RestoreResult.RESTORED, restoringRepo.restoreFromTrash(saved.id)) } },
+            files = HookedReceiptFiles(
+                context,
+                afterDeleteMarker = {
+                    val restored = runBlocking { restoringRepo.restoreFromTrash(saved.id) }
+                    assertEquals(ReceiptRepository.RestoreResult.RESTORED, restored)
+                },
+            ),
         )
 
         assertEquals(noChange, repo.deletePermanently(listOf(ref)))
@@ -440,13 +438,16 @@ class ReceiptDeleteTest {
         val (saved, ref) = savedInTrash(pages = 1)
         val other = repository()
         val repo = repository(
-            beforeRowDelete = {
-                runBlocking {
-                    other.restoreFromTrash(saved.id)
-                    clock.advance(Duration.ofHours(1))
-                    other.moveToTrash(saved.id)
-                }
-            },
+            files = HookedReceiptFiles(
+                context,
+                afterDeleteMarker = {
+                    runBlocking {
+                        other.restoreFromTrash(saved.id)
+                        clock.advance(Duration.ofHours(1))
+                        other.moveToTrash(saved.id)
+                    }
+                },
+            ),
         )
 
         assertEquals(noChange, repo.deletePermanently(listOf(ref)))

@@ -27,7 +27,7 @@ import java.util.UUID
  * left alone, because a sweep would delete every image if the database were ever empty or unreadable ("leak rather than
  * lose"). A receipt directory is only ever deleted by a running delete, by the cleanup of a failed save, when finishing
  * a delete the user confirmed (a marker exists), or by an import's leftover rule for the one uuid it commits, when
- * every file in it is byte-identical to a page it commits ([ReceiptRepository.commitRestoredReceipt]).
+ * every file in it is byte-identical to a page it commits ([ReceiptRepository.commitImportedReceipt]).
  *
  * Every recursive delete goes through one walk that never follows symbolic links ([FileTrees.deleteTree]): a link
  * is deleted as a link, never its target.
@@ -36,11 +36,6 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
 
     private val filesRoot: File = filesDir.canonicalFile
     private val cacheRoot: File = cacheDir.canonicalFile
-
-    // Canonical forms, resolved once on first use (not per call); symlinks are still followed when resolved.
-    private val canonicalReceiptsRoot: File by lazy { receiptsRoot.canonicalFile }
-    private val canonicalStagingRoot: File by lazy { stagingRoot.canonicalFile }
-    private val canonicalPendingDeletesRoot: File by lazy { pendingDeletesRoot.canonicalFile }
 
     /** filesDir/receipts: committed receipt directories. */
     val receiptsRoot: File = File(filesRoot, RECEIPTS_DIR)
@@ -57,9 +52,6 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
     /** A new receipt identity: random UUID v4, canonical lowercase. */
     fun newReceiptUuid(): String = UUID.randomUUID().toString()
 
-    /** A new random page file name, `<lowercase-uuid>.<extension>`. */
-    fun newPageFileName(extension: String = EXTENSION_JPG): String = pageFileName(newPageUuid(), extension)
-
     /** A new page identity (random UUID v4, canonical lowercase): the base of its staged and final file names. */
     fun newPageUuid(): String = UUID.randomUUID().toString()
 
@@ -69,21 +61,31 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         return requirePageFileName("${requireUuid(pageUuid, "page")}.$extension")
     }
 
-    /** filesDir/receipts/<uuid>. */
     fun receiptDir(uuid: String): File =
         requireInside(receiptsRoot, File(receiptsRoot, requireReceiptUuid(uuid)))
 
-    /** filesDir/receipts/<uuid>/<fileName>. */
     open fun pageFile(uuid: String, fileName: String): File {
         val dir = receiptDir(uuid)
         return requireInside(dir, File(dir, requirePageFileName(fileName)))
     }
 
-    /** filesDir/staging/<uuid>. */
+    /**
+     * [pageFile], or null (logged) when its stored name is invalid or its path cannot be resolved (canonicalFile can fail
+     * on a broken filesystem): a page that cannot be shown, not a failed database.
+     */
+    fun pageFileOrNull(uuid: String, fileName: String): File? = try {
+        pageFile(uuid, fileName)
+    } catch (e: IllegalArgumentException) {
+        Log.w(TAG, "Invalid page file name in receipt $uuid", e)
+        null
+    } catch (e: IOException) {
+        Log.w(TAG, "Could not resolve a page file of receipt $uuid", e)
+        null
+    }
+
     fun stagingDir(uuid: String): File =
         requireInside(stagingRoot, File(stagingRoot, requireReceiptUuid(uuid)))
 
-    /** filesDir/staging/<uuid>/<fileName>. */
     fun stagingPageFile(uuid: String, fileName: String): File {
         val dir = stagingDir(uuid)
         return requireInside(dir, File(dir, requirePageFileName(fileName)))
@@ -129,7 +131,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * power loss. Returns true when the directory is gone afterwards; a directory that does not exist counts as
      * already gone. Throws (before anything is deleted) if [uuid] or the path is invalid.
      */
-    fun deleteReceiptDir(uuid: String): Boolean {
+    open fun deleteReceiptDir(uuid: String): Boolean {
         val dir = receiptDir(uuid)
         if (!Files.exists(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return true
         val gone = FileTrees.deleteTree(dir)
@@ -144,12 +146,10 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * Writes the delete marker of [uuid] (keeps it if it already exists), then syncs filesDir/pending-deletes so it
      * survives a power loss. Throws if the marker cannot be written; nothing has been deleted then.
      */
-    fun writeDeleteMarker(uuid: String) {
+    open fun writeDeleteMarker(uuid: String) {
         val marker = deleteMarker(uuid)
         if (!pendingDeletesRoot.isDirectory) {
-            if (!pendingDeletesRoot.mkdirs() && !pendingDeletesRoot.isDirectory) {
-                throw IOException("Could not create $pendingDeletesRoot")
-            }
+            Files.createDirectories(pendingDeletesRoot.toPath())
             FileTrees.syncDirectory(filesRoot)
         }
         if (!marker.createNewFile() && !marker.isFile) throw IOException("Could not write the delete marker of $uuid")
@@ -182,14 +182,12 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * Atomically moves filesDir/staging/<uuid> to filesDir/receipts/<uuid> (a rename within filesDir), then
      * syncs filesDir/receipts so the rename survives a power loss.
      */
-    fun commitStaging(uuid: String) {
+    open fun commitStaging(uuid: String) {
         val from = stagingDir(uuid)
         val to = receiptDir(uuid)
         if (!from.isDirectory) throw IOException("Nothing staged for $uuid")
         if (to.exists()) throw IOException("Receipt directory already exists: $uuid")
-        if (!receiptsRoot.isDirectory && !receiptsRoot.mkdirs() && !receiptsRoot.isDirectory) {
-            throw IOException("Could not create $receiptsRoot")
-        }
+        Files.createDirectories(receiptsRoot.toPath())
         Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
         FileTrees.syncDirectory(receiptsRoot)
     }
@@ -207,19 +205,14 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         return file.isFile && file.delete()
     }
 
+    /**
+     * [candidate], once it resolves inside [parent] (one of the roots above, or a receipt directory checked against its
+     * root) and [parent] inside filesDir. Compares canonical paths, so neither a symlink nor ".." can escape.
+     */
     private fun requireInside(parent: File, candidate: File): File {
-        // Every receipt path must resolve inside filesDir/receipts, filesDir/staging or filesDir/pending-deletes,
-        // which themselves must resolve inside filesDir (canonical paths, so symlinks and ".." cannot escape).
-        val parentCanonical = parent.canonicalFile
-        val root = when {
-            isSameOrInside(canonicalReceiptsRoot, parentCanonical) -> canonicalReceiptsRoot
-            isSameOrInside(canonicalStagingRoot, parentCanonical) -> canonicalStagingRoot
-            isSameOrInside(canonicalPendingDeletesRoot, parentCanonical) -> canonicalPendingDeletesRoot
-            else -> throw IllegalArgumentException("Not a receipt path: $parent")
-        }
-        require(isStrictlyInside(filesRoot, root)) { "$root resolves outside filesDir" }
-        val canonical = candidate.canonicalFile
-        require(isStrictlyInside(parentCanonical, canonical)) { "$candidate resolves outside $parent" }
+        val canonicalParent = parent.canonicalFile
+        require(isStrictlyInside(filesRoot, canonicalParent)) { "$parent resolves outside filesDir" }
+        require(isStrictlyInside(canonicalParent, candidate.canonicalFile)) { "$candidate resolves outside $parent" }
         return candidate
     }
 
@@ -228,19 +221,12 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         const val RECEIPTS_DIR = "receipts"
         const val STAGING_DIR = "staging"
         const val PENDING_DELETES_DIR = "pending-deletes"
-        const val EXTENSION_JPG = "jpg"
-        const val EXTENSION_PNG = "png"
-        const val EXTENSION_WEBP = "webp"
-        const val EXTENSION_HEIC = "heic"
 
         /** A page being copied into staging; never a valid page name. */
         private const val PART_EXTENSION = "part"
 
-        /**
-         * Extensions a page file may have (lowercase). An extension is never removed once released, because stored
-         * files and backup archives use it.
-         */
-        val KNOWN_EXTENSIONS: Set<String> = setOf(EXTENSION_JPG, EXTENSION_PNG, EXTENSION_WEBP, EXTENSION_HEIC)
+        /** Extensions a page file may have (lowercase): those of [ImageFormat]. */
+        val KNOWN_EXTENSIONS: Set<String> = ImageFormat.entries.mapTo(LinkedHashSet()) { it.extension }
 
         /** True if [value] is a canonical lowercase UUID string. */
         fun isCanonicalUuid(value: String): Boolean =
@@ -269,11 +255,8 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
             return name
         }
 
+        /** Both arguments must already be canonical. */
         private fun isStrictlyInside(parent: File, child: File): Boolean =
             child.path.startsWith(parent.path + File.separator)
-
-        /** Both arguments must already be canonical. */
-        private fun isSameOrInside(parent: File, child: File): Boolean =
-            child.path == parent.path || isStrictlyInside(parent, child)
     }
 }

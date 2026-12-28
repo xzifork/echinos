@@ -23,8 +23,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The committed archive of format_version 1 (app/src/test/resources/archives/format-v1.zip, synthetic content,
- * generated once by the version-1 code) restores with every value exactly as written here. This test stays forever:
- * every later app version must keep restoring version-1 backups. Never regenerate the file; a new format version gets
+ * generated once by the version-1 code) is imported with every value exactly as written here. This test stays forever:
+ * every later app version must keep importing version-1 backups. Never regenerate the file; a new format version gets
  * its own fixture and test.
  */
 @RunWith(AndroidJUnit4::class)
@@ -139,10 +139,10 @@ class ArchiveFormatV1FixtureTest {
     }
 
     @Test
-    fun restoresEveryValueAsWritten() {
-        val summary = vault.restore(vault.document("format-v1.zip", fixture))
+    fun importsEveryValueAsWritten() {
+        val summary = vault.importBackup(vault.document("format-v1.zip", fixture))
 
-        assertEquals(RestoreSummary(added = 5, addedToTrash = 1), summary)
+        assertEquals(ImportSummary(added = 5, addedToTrash = 1), summary)
         assertEquals(1, vault.trashUuids().size)
         val rows = vault.database.allReceipts()
         assertEquals(expectedRows, rows.map { it.copy(id = 0) })

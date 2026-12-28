@@ -22,6 +22,7 @@ import com.receiptvault.app.data.DatabaseBackup
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.installV1Fixture
 import com.receiptvault.app.testutil.jpegBytes
@@ -29,6 +30,7 @@ import com.receiptvault.app.testutil.pagesOfReceipt
 import com.receiptvault.app.testutil.pngBytes
 import com.receiptvault.app.testutil.readOnlyUserVersion
 import com.receiptvault.app.testutil.registerContentUri
+import com.receiptvault.app.testutil.saveScan
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.error.DatabaseErrorTestTags
@@ -63,21 +65,17 @@ class MainActivityTest {
 
     private fun string(id: Int) = composeRule.activity.getString(id)
 
-    private fun awaitHome() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-    }
-
     @Test
     fun opensDatabaseAndShowsEmptyHome() {
-        awaitHome()
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        composeRule.awaitTheList()
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(string(R.string.home_title)).assertIsDisplayed()
     }
 
     @Test
     fun scanTap_withoutGooglePlayServices_showsTheScannerDialog_withoutTheFirstScanHint() {
-        awaitHome()
+        composeRule.awaitTheList()
         assertTrue(!container.preferences.scanHintShown)
 
         // Robolectric has no Google Play services: the hint (about their download) is skipped and the scanner cannot
@@ -98,12 +96,8 @@ class MainActivityTest {
 
     @Test
     fun savedReceiptAppearsInTheList() {
-        awaitHome()
-        val pages = listOf(
-            scannerOutputFile(composeRule.activity, "p0.jpg", jpegBytes()),
-            scannerOutputFile(composeRule.activity, "p1.jpg", jpegBytes()),
-        )
-        runBlocking { container.receiptRepository.createReceipt(pages, ReceiptSource.SCAN) }
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan(pages = 2) }
 
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         composeRule.onNodeWithText("2 pages").assertIsDisplayed()
@@ -114,7 +108,7 @@ class MainActivityTest {
 
     @Test
     fun importTwoPhotos_theQuestionSurvivesRecreation_andCombineSavesOneReceiptWithBothPages() {
-        awaitHome()
+        composeRule.awaitTheList()
         val app = composeRule.activity.application
         val firstBytes = pngBytes(width = 41)
         val secondBytes = jpegBytes(width = 42)
@@ -159,7 +153,7 @@ class MainActivityTest {
 
     @Test
     fun noPickerApp_showsTheNoPhotoPickerDialog_andAfterOkASecondTapTriesAgain() {
-        awaitHome()
+        composeRule.awaitTheList()
         // Strict like a real phone: an intent that no app resolves throws ActivityNotFoundException.
         shadowOf(composeRule.activity.application).checkActivities(true)
         val title = string(R.string.import_picker_unavailable_title)
@@ -229,7 +223,7 @@ class MainActivityTest {
 
     private fun awaitErrorScreenAfterAFailedCopy() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(DatabaseErrorTestTags.SCREEN), timeoutMillis = 10_000)
-        assertEquals(DatabaseStatus.BACKUP_FAILED, container.databaseStatus.value)
+        assertTrue(container.databaseStatus.value is DatabaseStatus.BackupFailed)
         composeRule.onNodeWithText(string(R.string.database_error_title)).assertIsDisplayed()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.CLOSE).assertIsDisplayed()
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)

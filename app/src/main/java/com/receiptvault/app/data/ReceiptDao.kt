@@ -51,12 +51,15 @@ data class PageText(
     @ColumnInfo(name = "ocr_text") val text: String?,
 )
 
-/** One receipt with all its pages, read in one transaction. The pages are in no particular order. */
+/** One receipt with all its pages, read in one transaction. */
 data class ReceiptWithPages(
     @Embedded val receipt: ReceiptEntity,
+    /** In no particular order; see [orderedPages]. */
     @Relation(parentColumn = "id", entityColumn = "receipt_id")
     val pages: List<ReceiptPageEntity>,
-)
+) {
+    fun orderedPages(): List<ReceiptPageEntity> = pages.sortedBy { it.pageIndex }
+}
 
 /**
  * Queries only: adding or changing a query does not change the schema or its identity hash (entities do; see
@@ -94,15 +97,14 @@ abstract class ReceiptDao {
 
     /**
      * Every receipt (trash included) with all its pages, in local row-id order (the order they were added to this
-     * phone), read in one transaction, so all rows come from one point in time: the backup export's snapshot and the
-     * import's plan. The pages of each receipt are in no particular order.
+     * phone), read in one transaction, so all rows come from one point in time: the backup export's snapshot.
      */
     @Transaction
     @Query("SELECT * FROM receipts ORDER BY id")
     abstract suspend fun allReceiptsWithPages(): List<ReceiptWithPages>
 
     /**
-     * Inserts the receipt and all its pages (in [pageFileNames] order) in one transaction; returns the row id. A restored
+     * Inserts the receipt and all its pages (in [pageFileNames] order) in one transaction; returns the row id. An imported
      * receipt may have no pages (its backup listed none); a new save always has at least one, which
      * [ReceiptRepository.createReceipt] requires.
      */
@@ -116,6 +118,10 @@ abstract class ReceiptDao {
         )
         return receiptId
     }
+
+    /** The uuids of all receipts, trash included. */
+    @Query("SELECT uuid FROM receipts")
+    abstract suspend fun receiptUuids(): List<String>
 
     @Query("SELECT COUNT(*) FROM receipts WHERE uuid = :uuid")
     abstract suspend fun countByUuid(uuid: String): Int
@@ -133,9 +139,9 @@ abstract class ReceiptDao {
 
     /**
      * The editor's Save, in one statement: the user's values and the note, each only when it was changed (a null
-     * parameter, or false for [setNote], [setSign] and [setCurrency], leaves the column as it is), and `updated_at`.
-     * Nothing can change in the trash. Returns the number of updated rows: 0 when the receipt does not exist or is in the
-     * trash.
+     * parameter, or false for [setCurrency], leaves the column as it is), and `updated_at`. The [sign] belongs to the
+     * [total] and is written with it. An empty [note] becomes NULL. Nothing can change in the trash. Returns the number
+     * of updated rows: 0 when the receipt does not exist or is in the trash.
      */
     @Query(
         """
@@ -143,9 +149,9 @@ abstract class ReceiptDao {
             manual_merchant = COALESCE(:merchant, manual_merchant),
             manual_date = COALESCE(:date, manual_date),
             manual_total = COALESCE(:total, manual_total),
-            manual_sign = CASE WHEN :setSign THEN :sign ELSE manual_sign END,
+            manual_sign = CASE WHEN :total IS NULL THEN manual_sign ELSE :sign END,
             manual_currency = CASE WHEN :setCurrency THEN :currency ELSE manual_currency END,
-            note = CASE WHEN :setNote THEN :note ELSE note END,
+            note = CASE WHEN :note IS NULL THEN note ELSE NULLIF(:note, '') END,
             updated_at = :updatedAt
         WHERE id = :id AND deleted_at IS NULL
         """,
@@ -155,29 +161,29 @@ abstract class ReceiptDao {
         merchant: String?,
         date: String?,
         total: String?,
-        setSign: Boolean,
         sign: String?,
         setCurrency: Boolean,
         currency: String?,
-        setNote: Boolean,
         note: String?,
         updatedAt: Long,
     ): Int
 
-    /** Stores [edit] ([updateUserValues]); a blank note becomes NULL. */
-    open suspend fun saveEdit(id: Long, edit: ReceiptEdit, updatedAt: Long): Int = updateUserValues(
-        id = id,
-        merchant = edit.merchant,
-        date = edit.date,
-        total = edit.total?.amount,
-        setSign = edit.total != null,
-        sign = (edit.total?.currency as? ShownCurrency.Printed)?.sign,
-        setCurrency = edit.total?.let { it.amount.isNotEmpty() || it.currency != null } ?: (edit.currency != null),
-        currency = ((if (edit.total != null) edit.total.currency else edit.currency) as? ShownCurrency.Code)?.code,
-        setNote = edit.note != null,
-        note = edit.note?.ifEmpty { null },
-        updatedAt = updatedAt,
-    )
+    /** Stores [edit] ([updateUserValues]). An emptied total without a currency leaves the one picked before. */
+    open suspend fun saveEdit(id: Long, edit: ReceiptEdit, updatedAt: Long): Int {
+        val total = edit.total
+        val currency = if (total == null) edit.currency else total.currency
+        return updateUserValues(
+            id = id,
+            merchant = edit.merchant,
+            date = edit.date,
+            total = total?.amount,
+            sign = (total?.currency as? ShownCurrency.Printed)?.sign,
+            setCurrency = currency != null || !total?.amount.isNullOrEmpty(),
+            currency = (currency as? ShownCurrency.Code)?.code,
+            note = edit.note,
+            updatedAt = updatedAt,
+        )
+    }
 
     /**
      * Moves the receipt to the trash at [now], the phone's current time as it is (a clock set back is the user's own

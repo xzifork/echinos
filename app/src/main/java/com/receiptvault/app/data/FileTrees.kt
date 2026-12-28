@@ -140,16 +140,5 @@ object FileTrees {
      * The SHA-256 that [digest] has taken so far (which resets it), as 64 lowercase hex digits: for a hash taken while
      * the bytes stream past.
      */
-    fun sha256Hex(digest: MessageDigest): String {
-        val bytes = digest.digest()
-        val chars = CharArray(bytes.size * 2)
-        bytes.forEachIndexed { i, b ->
-            val v = b.toInt() and 0xFF
-            chars[i * 2] = HEX[v ushr 4]
-            chars[i * 2 + 1] = HEX[v and 0x0F]
-        }
-        return String(chars)
-    }
-
-    private val HEX = "0123456789abcdef".toCharArray()
+    fun sha256Hex(digest: MessageDigest): String = digest.digest().toHexString()
 }

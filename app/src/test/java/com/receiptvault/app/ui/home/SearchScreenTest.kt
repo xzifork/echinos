@@ -43,6 +43,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.applyInsets
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.components.AppBarTestTags
 import com.receiptvault.app.ui.components.CaptureBarTestTags
 import com.receiptvault.app.ui.dayAdded
@@ -80,22 +81,20 @@ class SearchScreenTest {
     @Composable
     private fun Home() = ReceiptVaultTheme {
         HomeScreen(
-            items = if (isListLoaded) receiptListItems(rows, emptyList(), ZoneId.of("America/Los_Angeles")) else null,
-            isSaving = false,
-            showScanHint = false,
-            onScanClick = {},
-            onImportClick = {},
-            onScanHintConfirm = {},
-            onScanHintDismiss = {},
-            onReceiptClick = { opened += it },
+            state = HomeUiState(
+                listItems = if (isListLoaded) receiptListItems(rows, emptyList(), ZoneId.of("America/Los_Angeles")) else null,
+                readingNotice = ReadingState.PLAY_SERVICES_OUTDATED,
+                scrollToReceiptUuid = scrollTarget,
+            ),
+            actions = homeActions(
+                onReceiptClick = { opened += it },
+                onSearchOpen = { search = Search() },
+                onSearchChange = { edit -> search = search?.let(edit) },
+                onSearchClose = { search = null },
+                onScrolledToReceipt = { scrollTarget = null },
+            ),
             search = search,
             searchResults = search?.takeIf { hasResults }?.let { remember(it, rows) { ScreenshotSamples.searchResults(it, rows) } },
-            onSearchClick = { search = Search() },
-            onSearchChange = { edit -> search = search?.let(edit) },
-            onSearchClose = { search = null },
-            readingNotice = ReadingState.PLAY_SERVICES_OUTDATED,
-            scrollToReceiptUuid = scrollTarget,
-            onScrolledToReceipt = { scrollTarget = null },
             listState = listState,
         )
     }
