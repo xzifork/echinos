@@ -118,7 +118,7 @@ internal object TotalRule {
         val tips = last(tipRows)
 
         /** The one tip that was given, not suggested; null when there are several, which can be a list to choose from. */
-        val givenTip = tipRows.filterNot { SUGGESTED.containsMatchIn(rows[it]) }.flatMap(::near).distinct().singleOrNull()
+        val givenTip = all(tipRows.filterNot { SUGGESTED.containsMatchIn(rows[it]) }).distinct().singleOrNull()
 
         /** The rows that name the total, not a part of it nor what is left of it after a payment. */
         val totalRows: List<Int> = run {
@@ -441,11 +441,14 @@ internal object TotalRule {
             return Candidate(if (isRefund) "-$text" else text, row)
         }
 
-        /** Whether the paper gives money back: at least half of its other amounts have a minus, or it says so and so has the total. */
+        /**
+         * Whether the paper gives money back: at least half of its other amounts have a minus, or the total has one and the
+         * paper says so or shows no other amount.
+         */
         private fun isRefund(value: Long): Boolean {
             val others = amounts.flatten().filter { it.cents != value && it.cents != 0L }
             if (others.isNotEmpty() && others.count(::isMinus) * 2 >= others.size) return true
-            return rows.any(REFUND::containsMatchIn) &&
+            return (others.isEmpty() || rows.any(REFUND::containsMatchIn)) &&
                 (totalRows - paymentRows.toSet()).any { i -> !isBalance(rows[i]) && amounts[i].any { it.cents == value && isMinus(it) } }
         }
     }

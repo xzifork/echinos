@@ -59,6 +59,8 @@ class TotalRuleTest {
         assertEquals("60.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTIP 10.00\nVISA 60.00"))
         // A second total after the tip row.
         assertEquals("60.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTIP 10.00\nTOTAL 60.00"))
+        // None was given.
+        assertEquals("50.00", total("PIER CAFE\nTea 50.00\nTOTAL 50.00\nVISA 50.00\nTIP 0.00"))
         // Suggested tips are no tip.
         assertEquals("50.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nAMOUNT DUE 50.00\nGratuity\n18% 9.00\nTotal: 59.00")?.removeSuffix("?"))
         assertEquals("50.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTip 18% 9.00\nTip 20% 10.00"))
@@ -112,6 +114,7 @@ class TotalRuleTest {
     @Test
     fun amountsAreReadAsPrinted() {
         assertEquals("12.50", total("FOURNIL\nPain 12,50\nTOTAL 12,50 €")?.removeSuffix("?"))
+        assertEquals("12.50", total("FOURNIL\nPain 12,50\nTOTAL 12,50"))
         assertEquals("1234.50", total("MOBEL\nTOTAL 1.234,50")?.removeSuffix("?"))
         assertEquals("1234.50", total("FURNITURE\nTOTAL $1,234.50")?.removeSuffix("?"))
         assertEquals("1200", total("NOODLES\nTOTAL ¥1200")?.removeSuffix("?"))
@@ -126,6 +129,9 @@ class TotalRuleTest {
         for (printed in listOf("-42.85", "$-42.85", "-$42.85", "− 42.85".replace(" ", ""), "42.85-")) {
             assertEquals(printed, "-42.85", total("CITY HARDWARE\nRETURN\nTOTAL $printed")?.removeSuffix("?"))
         }
+        // Without the word, when nothing else is on the paper; but not a payment's.
+        assertEquals("-42.85", total("CITY HARDWARE\nLamp -42.85\nTOTAL -42.85\nVISA -42.85"))
+        assertEquals("42.85", total("PIER HOTEL\nVISA -42.85\nBALANCE -42.85")?.removeSuffix("?"))
         // A dash before the amount is none.
         assertEquals("42.85", total("CITY HARDWARE\nTOTAL - 42.85")?.removeSuffix("?"))
         assertEquals("42.85", total("CITY HARDWARE\nTOTAL-42.85")?.removeSuffix("?"))

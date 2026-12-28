@@ -76,8 +76,8 @@ internal object Misreadings {
 
     private const val TOTAL = "(?:SUB)?TOTAL|AMOUNT|A[MN]T|BALANCE"
 
-    /** An amount at the end of its row whose thousands or decimals are split off, and the decimals. */
-    private const val PARTS = "([0-9]{1,4}|[0-9]{1,3}(?:, [0-9]{3}(?=\\.)|\\. [0-9]{3}(?=,)))"
+    /** An amount at the end of its row whose thousands or decimals are split off, and the decimals; "12,50" is printed so. */
+    private const val PARTS = "([0-9]{1,4}(?!,[0-9])|[0-9]{1,3}(?:, [0-9]{3}(?=\\.)|\\. [0-9]{3}(?=,)))"
 
     /** Right after a word for the total, its parts or the tax; behind "DUE" no dash: it can be a date's. */
     private val SPLIT = pattern("(\\b(?:$TOTAL|TAX)\\b(?:[^a-z0-9]{0,4}| DUE\\b[^a-z0-9]{0,4}(?=[0-9]+[ ,.]))\\p{Sc}? ?)$PARTS[ .,-]{1,2}([0-9]{2})$")
