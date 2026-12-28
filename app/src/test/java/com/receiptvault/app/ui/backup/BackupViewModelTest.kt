@@ -306,21 +306,21 @@ class BackupViewModelTest {
     @Test
     fun noSaveOrOpenScreen_becomesABlockingProblem_okClearsIt_andThePanelWorksAgain() {
         val vm = viewModel()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
         assertTrue(vm.onExportClick())
         vm.onExportPickerUnavailable()
-        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, vm.blockingProblem.value)
+        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, vm.blockingProblem)
         // No job, no surface: only the dialog.
         assertNull(vm.dialog.value)
         vm.onBlockingProblemAcknowledged()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
         assertTrue(vm.onImportClick())
         vm.onImportPickerUnavailable()
-        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, vm.blockingProblem.value)
+        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, vm.blockingProblem)
         vm.onBlockingProblemAcknowledged()
-        assertNull(vm.blockingProblem.value)
+        assertNull(vm.blockingProblem)
 
         assertTrue(vm.onExportClick())
         assertEquals(0, vault.docs.outputOpens + vault.docs.inputOpens)
@@ -336,12 +336,12 @@ class BackupViewModelTest {
 
         // A new view model on the same saved state (rotation, or a process restored from the background).
         val second = viewModel(handle, jobs)
-        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, second.blockingProblem.value)
+        assertEquals(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE, second.blockingProblem)
         second.onBlockingProblemAcknowledged()
-        assertNull(viewModel(handle, jobs).blockingProblem.value)
+        assertNull(viewModel(handle, jobs).blockingProblem)
 
         second.onImportPickerUnavailable()
-        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, viewModel(handle, jobs).blockingProblem.value)
+        assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE, viewModel(handle, jobs).blockingProblem)
         assertEquals(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE.name, handle.get<String>(BackupViewModel.KEY_BLOCKING_PROBLEM))
     }
 }

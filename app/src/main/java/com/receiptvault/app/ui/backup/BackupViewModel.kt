@@ -20,12 +20,11 @@ import com.receiptvault.app.data.archive.ArchiveProgress
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
+import com.receiptvault.app.ui.savedState
 import java.time.Clock
 import java.time.format.DateTimeFormatter
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -97,7 +96,7 @@ enum class BackupBlockingProblem {
  * The export and import flows' logic (activity-scoped like HomeViewModel, so the save and open screens' results,
  * delivered to the activity, always reach it). Receives the launchers' results, calls [ArchiveJobs] (which holds every
  * job's state in memory only) and maps its state to the job surface's. A screen that cannot be opened becomes a
- * [BackupBlockingProblem] in [savedStateHandle], so its dialog survives rotation and a process killed in the
+ * [BackupBlockingProblem] in the saved state, so its dialog survives rotation and a process killed in the
  * background. All functions are called on the main thread.
  */
 class BackupViewModel(
@@ -106,7 +105,7 @@ class BackupViewModel(
     private val formatSize: (Long) -> String,
     /** The export time of a file for the preview, for example "5 Dec 2026, 14:03", in the phone's zone. */
     private val formatDate: (Long) -> String,
-    private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
+    savedStateHandle: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
     /** True from a menu tap that opens the save or open screen until its result (or a launch failure) arrives. */
@@ -117,14 +116,11 @@ class BackupViewModel(
         .map(::toDialog)
         .stateIn(viewModelScope, SharingStarted.Eagerly, toDialog(jobs.state.value))
 
-    private val _blockingProblem = MutableStateFlow(
-        savedStateHandle.get<String>(KEY_BLOCKING_PROBLEM)?.let { name ->
-            BackupBlockingProblem.entries.firstOrNull { it.name == name }
-        },
-    )
+    private var blockingProblemName: String? by savedStateHandle.savedState(KEY_BLOCKING_PROBLEM, null)
 
     /** The dialog to show, or null for none. */
-    val blockingProblem: StateFlow<BackupBlockingProblem?> = _blockingProblem.asStateFlow()
+    val blockingProblem: BackupBlockingProblem?
+        get() = BackupBlockingProblem.entries.firstOrNull { it.name == blockingProblemName }
 
     /** "Export" tapped: true when the caller should open the save screen now. */
     fun onExportClick(): Boolean = startLaunch()
@@ -140,7 +136,7 @@ class BackupViewModel(
 
     fun onExportPickerUnavailable() {
         launchInProgress = false
-        setBlockingProblem(BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE)
+        blockingProblemName = BackupBlockingProblem.SAVE_PICKER_UNAVAILABLE.name
     }
 
     /** "Import" tapped: true when the caller should open the open screen now. */
@@ -162,19 +158,16 @@ class BackupViewModel(
 
     fun onImportPickerUnavailable() {
         launchInProgress = false
-        setBlockingProblem(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE)
+        blockingProblemName = BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE.name
     }
 
-    fun onBlockingProblemAcknowledged() = setBlockingProblem(null)
+    fun onBlockingProblemAcknowledged() {
+        blockingProblemName = null
+    }
 
     fun onCancel() = jobs.cancel()
 
     fun onOk() = jobs.acknowledge()
-
-    private fun setBlockingProblem(problem: BackupBlockingProblem?) {
-        savedStateHandle[KEY_BLOCKING_PROBLEM] = problem?.name
-        _blockingProblem.value = problem
-    }
 
     private fun toDialog(state: ArchiveJobState): BackupDialogState? = when (state) {
         ArchiveJobState.Idle -> null

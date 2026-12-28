@@ -85,7 +85,6 @@ object BackupTestTags {
 @Composable
 fun BackupRoute(viewModel: BackupViewModel) {
     val state by viewModel.dialog.collectAsStateWithLifecycle()
-    val problem by viewModel.blockingProblem.collectAsStateWithLifecycle()
     state?.let {
         BackupSurface(
             state = it,
@@ -94,7 +93,7 @@ fun BackupRoute(viewModel: BackupViewModel) {
             onImport = viewModel::onConfirmImport,
         )
     }
-    problem?.let { BackupBlockingDialog(it, onOk = viewModel::onBlockingProblemAcknowledged) }
+    viewModel.blockingProblem?.let { BackupBlockingDialog(it, onOk = viewModel::onBlockingProblemAcknowledged) }
 }
 
 /** "No app can save files" / "No app can open files" with OK. */
