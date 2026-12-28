@@ -31,8 +31,9 @@ internal object TotalRule {
         val amounts = rows.map(Amounts::withDecimals).filter { it.isNotEmpty() }
         if (!result.unsure || amounts.size < 2 || rows.any(WHOLE_CURRENCY::containsMatchIn)) return result
         val largest = amounts.flatten().maxOf { it.cents }
-        val pointed = rows.map { withLostPoint(it, largest) }
-        return if (pointed == rows) result else read(pointed, repaired + rows.indices.filter { pointed[it] != rows[it] })
+        val withPoints = rows.map { withLostPoint(it, largest) }
+        val pointed = rows.indices.filter { withPoints[it] != rows[it] }.toSet()
+        return if (pointed.isEmpty()) result else read(withPoints, repaired + pointed, pointed)
     }
 
     /** [row] with the point put back in "TOTAL 2150", "SALE $2150" or "TAX 1.20 BAL 2150", when that is about as much as the [largest] amount. */
@@ -47,14 +48,15 @@ internal object TotalRule {
         }
     }
 
-    private fun read(rows: List<String>, repaired: Set<Int>): Result {
-        val exact = Ranking(rows, repaired, rows.map(Amounts::withDecimals))
+    private fun read(rows: List<String>, repaired: Set<Int>, pointed: Set<Int> = emptySet()): Result {
+        val exact = Ranking(rows, repaired, pointed, rows.map(Amounts::withDecimals))
         if (exact.hasTotal) return exact.result()
         // No amount with two decimals stands beside a total word: "¥1200", "1,234" and "12.5" count there as well.
         // Whole numbers on other rows are not taken as amounts, but the total is then not the only one.
         val whole = Ranking(
             rows,
             repaired,
+            pointed,
             rows.mapIndexed { i, row ->
                 val belowTotal = i > 0 && isTotal(rows[i - 1]) && !Amounts.hasWords(row) && Amounts.any(rows[i - 1]).isEmpty()
                 val decimals = Amounts.withDecimals(row)
@@ -122,7 +124,9 @@ internal object TotalRule {
 
         /** Whether row [i] is one of a list of percentages with its "%" misread: "188 Gratuity 5.60" above "20% Gratuity 6.16". */
         private fun isListed(i: Int?): Boolean = i != null && PERCENTAGE.containsMatchIn(rows[i]) &&
-            listOf(i - 1, i + 1).any { '%' in rows.getOrElse(it) { "" } && cents[it].isNotEmpty() }
+            ((i - 1 downTo 0).takeWhile(::isPercentage) + (i + 1 until rows.size).takeWhile(::isPercentage)).any { '%' in rows[it] }
+
+        private fun isPercentage(i: Int): Boolean = cents[i].isNotEmpty() && ('%' in rows[i] || PERCENTAGE.containsMatchIn(rows[i]))
 
         /** The rows that name the total, not a part of it nor what is left of it after a payment. */
         val totalRows: List<Int> = run {
@@ -169,6 +173,11 @@ internal object TotalRule {
             val tax = if (taxes.size > 2 && taxes.any { it * 2 == taxes.sum() }) taxes.max() else taxes.sum()
             val others = below(tipRows union rowsWith { SERVICE.containsMatchIn(it) && !TOTAL.containsMatchIn(it) } subtract taxRows)
             (subtotal + tax + others.sum()).takeIf { it > subtotal }
+        }
+
+        /** Whether a tax, a tip or something taken off stands below the subtotal, also when its amount was not read. */
+        val hasExtras: Boolean = subtotalRow != null && (subtotalRow + 1 until rows.size).any {
+            (TAX_OR_TIP.containsMatchIn(rows[it]) || DEDUCTION.containsMatchIn(rows[it])) && near(it).lastOrNull() != 0L
         }
 
         fun isMinus(amount: Amount) = amount.text.startsWith('-')
@@ -228,10 +237,15 @@ internal object TotalRule {
     /**
      * Weighs the amounts of the paper against each other.
      *
-     * @param repaired the rows whose amounts were put right.
+     * @param repaired the rows whose amounts were put right, [pointed] those of them that got a point back ([withLostPoint]).
      */
-    private class Ranking(rows: List<String>, val repaired: Set<Int>, amounts: List<List<Amount>>, otherNumbers: List<Long> = emptyList()) :
-        Paper(rows, amounts, otherNumbers) {
+    private class Ranking(
+        rows: List<String>,
+        val repaired: Set<Int>,
+        val pointed: Set<Int>,
+        amounts: List<List<Amount>>,
+        otherNumbers: List<Long> = emptyList(),
+    ) : Paper(rows, amounts, otherNumbers) {
 
         /** The points of every amount for the words beside it, and the row it got them on. */
         private val points = mutableMapOf<Long, Double>()
@@ -393,7 +407,7 @@ internal object TotalRule {
          * a word for the total.
          */
         private fun isPaidInFull(value: Long): Boolean = witnesses(value).let {
-            Witness.ITEMS in it && Witness.PAID in it && (Witness.CHANGE in it || last(paymentRows).last() == value)
+            Witness.ITEMS in it && Witness.PAID in it && (Witness.CHANGE in it || last(paymentRows).lastOrNull() == value)
         }
 
         /** Whether the last amounts of at least two rows right above [total]'s first row add up to it. */
@@ -422,11 +436,12 @@ internal object TotalRule {
             if (Witness.SUM !in witnesses(total) && tipRows.any { it > lastRow && givenTip in near(it) }) return false
             // "CHANGE 0.00" is often printed without a payment.
             val witnesses = if (change.isEmpty()) witnesses(total) - Witness.CHANGE else witnesses(total)
-            if (Witness.WORD !in witnesses && (hasRival || total in subtotals && (sum != null || !isPaidInFull(total)))) return false
-            // Read on a single row, where the number was put right, and confirmed by no sum; two rows are not misread alike.
+            if (Witness.WORD !in witnesses && (hasRival || total in subtotals && (hasExtras || !isPaidInFull(total)))) return false
+            // Read on a single row, where the number was put right, and confirmed by no sum; two rows are not misread alike, but
+            // "TOTAL $2150" and "VISA $2150" can both be printed without a point.
             val named = totalRows.filter { total in near(it) }.ifEmpty { rows.indices }
             val readOn = (named + paymentRows).filter { total in near(it) }.map { amountRow[it] }.distinct()
-            if (readOn.size < 2 && readOn.all { it in repaired } && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
+            if ((readOn.size < 2 || readOn.all { it in pointed }) && readOn.all { it in repaired } && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
             if (Witness.CHANGE !in witnesses) {
                 // More was paid, or "TOTAL PAYMENT 20.00" with change is the cash handed over.
                 val payments = all(rowsWith { row -> PAID.containsMatchIn(row) && listOf(CHANGE, NOT_TOTAL, OTHER_AMOUNT).none { it.containsMatchIn(row) } })

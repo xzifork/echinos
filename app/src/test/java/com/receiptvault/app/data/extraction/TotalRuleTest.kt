@@ -694,6 +694,8 @@ class TotalRuleTest {
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nVISA \$12 50"))
         assertEquals("80.11", total("KIOSK\nBALANCE 80 11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
         assertEquals("80.11", total("KIOSK\nBALANCE 80,11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
+        // Two rows can lack the same point.
+        assertEquals("21.50?", total("PIER HOTEL\nRate 215.00\nTax 0.00\nTOTAL \$2150\nVISA \$2150"))
         // Another row names the same total and was read as it is; a repair elsewhere on the paper does not matter.
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nAMOUNT DUE 12.50"))
         assertEquals("12.50", total("KIOSK\nSUBT0TAL 11.50\nTOTAL 12.50\nVISA 12.50"))
@@ -874,6 +876,11 @@ class TotalRuleTest {
         assertEquals("18.00?", total("$items\n18.00"))
         assertEquals("18.00?", total("$items\nSUBTOTAL 18.00\nTAX 1.44\nVISA 18.00"))
         assertEquals("25.00?", total("$items\nVISA 18.00\nVISA 25.00"))
+        // The payment's amount is not the last on its row.
+        assertEquals("18.00?", total("$items\nCREDIT CARD 18.00 TIP 0.00"))
+        // Something was taken off or added below the subtotal, also when its amount was not read.
+        for (row in listOf("COUPON 2.00", "DISCOUNT -2.00\nTAX 1.44", "TAX")) assertEquals(row, "18.00?", total("$items\nSUBTOTAL 18.00\n$row\nCASH 18.00"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nTAX 0.00\nCASH 18.00"))
     }
 
     @Test
@@ -884,6 +891,7 @@ class TotalRuleTest {
             assertEquals(first, "50.00", total("$bill\n$first\n20% Gratuity 10.00"))
             assertEquals(first, "50.00", total("$alone\n$first\n20% Gratuity 10.00"))
         }
+        assertEquals("50.00", total("$alone\n18% Gratuity 9.00\n208 Gratuity 10.00\n228 Gratuity 11.00"))
         // A tip that was given.
         assertEquals("50.00?", total("$alone\nGratuity 9.00"))
         assertEquals("50.00?", total("$alone\nGratuity 9.00\n20% Gratuity 10.00"))
