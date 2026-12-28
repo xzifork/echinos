@@ -314,7 +314,7 @@ class ReceiptRepository(
         }
         // A receipt without pages gets an empty directory, like any other.
         val staging = files.stagingDir(uuid)
-        if (!staging.isDirectory && !staging.mkdirs()) throw IOException("Could not create $staging")
+        Files.createDirectories(staging.toPath())
         // 5.
         moveRecheckAndInsert(entity, pages.map { it.fileName }) { index, file ->
             Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() == pages[index].bytes

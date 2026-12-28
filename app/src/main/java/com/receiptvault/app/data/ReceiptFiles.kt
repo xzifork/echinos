@@ -149,9 +149,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
     fun writeDeleteMarker(uuid: String) {
         val marker = deleteMarker(uuid)
         if (!pendingDeletesRoot.isDirectory) {
-            if (!pendingDeletesRoot.mkdirs() && !pendingDeletesRoot.isDirectory) {
-                throw IOException("Could not create $pendingDeletesRoot")
-            }
+            Files.createDirectories(pendingDeletesRoot.toPath())
             FileTrees.syncDirectory(filesRoot)
         }
         if (!marker.createNewFile() && !marker.isFile) throw IOException("Could not write the delete marker of $uuid")
@@ -189,9 +187,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         val to = receiptDir(uuid)
         if (!from.isDirectory) throw IOException("Nothing staged for $uuid")
         if (to.exists()) throw IOException("Receipt directory already exists: $uuid")
-        if (!receiptsRoot.isDirectory && !receiptsRoot.mkdirs() && !receiptsRoot.isDirectory) {
-            throw IOException("Could not create $receiptsRoot")
-        }
+        Files.createDirectories(receiptsRoot.toPath())
         Files.move(from.toPath(), to.toPath(), StandardCopyOption.ATOMIC_MOVE)
         FileTrees.syncDirectory(receiptsRoot)
     }
