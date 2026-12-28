@@ -21,7 +21,7 @@ Right values in %, every letter must be right. The total score is for orientatio
 | The same, and tall rows (letters 2.6 times as high as wide) read once more at half height | 3,115 | 58.2 | 85.5 | 83.0 | the reading alone: names 31 better, 2 worse; totals 20 / 0; dates 4 / 0, 1 empty date became wrong. 18 % of the photos are read again, 20 % more time |
 | | set 1 | 67.3 | 78.5 | 93.0 | names 9 better, totals 1 worse (9.29 became 10.00, both with "?"), dates 4 better |
 | | set 2 | 67.5 | 84.8 | 93.4 | 9 / 2 / 3 better, 1 name worse (as above) |
-| The same reading, all rules written anew (version 9, in the app), against the rules of 0.2.1 on the same words | 3,115 | 60.6 | 86.0 | 83.9 | 300 / 39 / 97 better. Worse: 3 names that were empty (a person, a misread label, the words behind "Store:"), 14 empty dates are now wrong, with "?". Of the totals that stayed the same, 90 right ones lost their "?" and 51 right ones got one (all sets but the unseen half) |
+| The same reading, all rules written anew (version 9, in the app), against the rules of 0.2.1 on the same words | 3,115 | 60.6 | 86.0 | 83.9 | 300 / 39 / 97 better. Worse: 3 names that were empty (a person, a misread label, the words behind "Store:"), 14 empty dates are now wrong, with "?". Of the totals that stayed the same, 94 right ones lost their "?" and 12 right ones got one (all sets but the unseen half) |
 | | set 1 | 69.4 | 81.5 | 94.0 | 12 / 6 / 6 better, 1 missing date became wrong, with "?" |
 | | set 2 | 69.1 | 84.8 | 93.9 | 9 / 0 / 4 better, 1 missing date became wrong, with "?" |
 | | set 3, half seen | 56.7 | 87.3 | 87.0 | 30 / 11 / 15 better, 1 missing date became wrong, with "?"; 0.2.1: 48.0 / 84.0 / 82.7 |

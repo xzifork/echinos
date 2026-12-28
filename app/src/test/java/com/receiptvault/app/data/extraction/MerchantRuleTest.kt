@@ -109,6 +109,9 @@ class MerchantRuleTest {
         }
         assertEquals("CITY LANTERN", name("CITY LANTORN" to 60, "Welcome to City Lantern" to 85))
         assertEquals("LANTERN CABS", name("LANTRN" to 60, "LANTERN CABS" to 85))
+        // The space the logo lost, but not the gaps of a web address.
+        assertEquals("LANTERN CITY", name("LATERNCITY" to 60, "LANTERN CITY" to 85))
+        assertEquals("LANTERNCITY", name("LATERNCITY" to 60, "www. lan tern city. com" to 85))
         // Every word keeps its place and marks; a store number on the next row is no part of the name.
         assertEquals("HARBOUR LIGHTS", name("HARBOR LIGHTS" to 60, "Welcome to Harbour Lights" to 85))
         assertEquals("Books-by-Pier", name("Books-by-Tier" to 60, "www.booksbypier.com" to 85))

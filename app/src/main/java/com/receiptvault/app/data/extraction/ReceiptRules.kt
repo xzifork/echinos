@@ -69,7 +69,7 @@ object ReceiptRules {
         val rows = paper.map { it.text }
         val labelled = rows.map(Misreadings::withLabels)
         val repaired = labelled.map(Misreadings::withAmounts)
-        val totals = TotalRule.find(repaired, rows.indices.filter { repaired[it] != labelled[it] }.toSet())
+        val totals = TotalRule.find(repaired, rows.indices.filter { amounts(repaired[it]) != amounts(labelled[it]) }.toSet())
         val totalSign = totals.amounts.firstOrNull()?.let { Amounts.signBeside(totals.rows[it.row], it.value) }
         val signs = repaired.flatMap(Amounts::signs)
         val isForeign = (signs + listOfNotNull(totalSign)).any { it !in US_DOLLAR } || rows.any(DAY_FIRST_COUNTRY::containsMatchIn)
@@ -84,6 +84,9 @@ object ReceiptRules {
             sign = totalSign ?: signs.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key,
         )
     }
+
+    /** What is read on [row]: a space behind a point ("40. 00") changes no number. */
+    private fun amounts(row: String): List<String> = Amounts.withDecimals(row).map { it.text }
 
     /** Longer than any printed row; keeps the rules fast on a page that is no receipt. */
     private const val MAX_ROW_LENGTH = 200

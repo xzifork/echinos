@@ -228,7 +228,20 @@ internal object MerchantRule {
         val copy = others.filter { (text, percent) -> Misreadings.differences(text, read) <= most && isCleaner(text, first.value, percent - sure) }
             .minWithOrNull(compareBy({ Misreadings.differences(it.first, read) }, { -it.second }))
         if (copy == null || others.any { it.first == read }) return first
-        return respell(first.value, copy.first)?.let { Candidate(it, first.row) } ?: first
+        val spelled = respell(first.value, copy.first) ?: return first
+        val printed = if (' ' in spelled) null else asPrinted(copy.first, paper)
+        return Candidate(printed ?: spelled, first.row)
+    }
+
+    /**
+     * The words that spell [copy] on a row, for a logo read as one word ("LATERNCITY" and "LANTERN CITY"); not those of a web
+     * address read with gaps.
+     */
+    private fun asPrinted(copy: String, paper: List<PaperRow>): String? = paper.firstNotNullOfOrNull { row ->
+        val words = row.text.split(' ')
+        words.indices.firstNotNullOfOrNull { i ->
+            words.drop(i).runningReduce { a, b -> "$a $b" }.find { ' ' in it && '.' !in it && letters(it) == copy }
+        }
     }
 
     /**

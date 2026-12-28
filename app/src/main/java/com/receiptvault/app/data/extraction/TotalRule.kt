@@ -118,7 +118,11 @@ internal object TotalRule {
         val tips = last(tipRows)
 
         /** The one tip that was given, not suggested; null when there are several, which can be a list to choose from. */
-        val givenTip = all(tipRows.filterNot { SUGGESTED.containsMatchIn(rows[it]) }).distinct().singleOrNull()
+        val givenTip = all(tipRows.filterNot { SUGGESTED.containsMatchIn(rows[it]) || isListed(amountRow[it]) }).distinct().singleOrNull()
+
+        /** Whether row [i] is one of a list of percentages with its "%" misread: "188 Gratuity 5.60" above "20% Gratuity 6.16". */
+        private fun isListed(i: Int?): Boolean = i != null && PERCENTAGE.containsMatchIn(rows[i]) &&
+            listOf(i - 1, i + 1).any { '%' in rows.getOrElse(it) { "" } && cents[it].isNotEmpty() }
 
         /** The rows that name the total, not a part of it nor what is left of it after a payment. */
         val totalRows: List<Int> = run {
@@ -317,7 +321,7 @@ internal object TotalRule {
         fun result(): Result {
             val ranked = scores.keys.sortedWith(compareByDescending<Long> { scores.getValue(it) }.thenByDescending { it })
             val total = ranked.firstOrNull() ?: return Result(rows, emptyList(), isFound = false, unsure = false)
-            val isGuess = scores.getValue(total) <= 0.0
+            val isGuess = scores.getValue(total) <= 0.0 && !isPaidInFull(total)
             return Result(
                 rows,
                 amounts = ranked.map(::candidate).distinctBy { it.value },
@@ -384,6 +388,14 @@ internal object TotalRule {
 
         private fun isConfirmed(value: Long): Boolean = (witnesses(value) intersect PROOFS).isNotEmpty()
 
+        /**
+         * Whether [value] is the sum of the rows above it and was paid, as the last payment or by cash less its change; as good as
+         * a word for the total.
+         */
+        private fun isPaidInFull(value: Long): Boolean = witnesses(value).let {
+            Witness.ITEMS in it && Witness.PAID in it && (Witness.CHANGE in it || last(paymentRows).last() == value)
+        }
+
         /** Whether the last amounts of at least two rows right above [total]'s first row add up to it. */
         private fun isSumOfItems(total: Long): Boolean {
             val first = cents.indexOfFirst { total in it }
@@ -410,7 +422,7 @@ internal object TotalRule {
             if (Witness.SUM !in witnesses(total) && tipRows.any { it > lastRow && givenTip in near(it) }) return false
             // "CHANGE 0.00" is often printed without a payment.
             val witnesses = if (change.isEmpty()) witnesses(total) - Witness.CHANGE else witnesses(total)
-            if (Witness.WORD !in witnesses && (hasRival || total in subtotals)) return false
+            if (Witness.WORD !in witnesses && (hasRival || total in subtotals && (sum != null || !isPaidInFull(total)))) return false
             // Read on a single row, where the number was put right, and confirmed by no sum; two rows are not misread alike.
             val named = totalRows.filter { total in near(it) }.ifEmpty { rows.indices }
             val readOn = (named + paymentRows).filter { total in near(it) }.map { amountRow[it] }.distinct()
@@ -575,5 +587,9 @@ internal object TotalRule {
     private val ROUNDING = words("ROUND")
     private val TIP = words("\\bTIPS?\\b|GRATUITY")
     private val SUGGESTED = words("SUGGEST|RECOMMEND|GUIDE|OPTION")
+
+    /** "18%" at the start of a row, also as "188" or "18X". */
+    private val PERCENTAGE = words("^\\W*[1-3][0-9][0-9A-Z]? ")
+
     private val LABELS = listOf(PAYMENT, CHANGE, TAX, SUBTOTAL, OTHER_AMOUNT, WEAK)
 }

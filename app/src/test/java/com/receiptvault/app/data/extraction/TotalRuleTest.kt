@@ -861,4 +861,37 @@ class TotalRuleTest {
         }
         assertEquals("64.80", total("CAFE\nAmount: 60.00\nTAX: 4.80\nTOTAL : 64.80\nSUGGESTED TIP\n18% 11.66\n20% 12.96"))
     }
+
+    @Test
+    fun withoutAWordForTheTotal_whatWasPaidIsSure_whenTheRowsAboveAddUpToIt() {
+        val items = "PIER CAFE\nSoup 12.00\nTea 6.00"
+        assertEquals("18.00", total("$items\nVISA 18.00"))
+        assertEquals("19.44", total("$items\nTAX 1.44\nCASH 19.44"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nCASH 18.00"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nPAYMENT 18.00\nCASH 20.00\nCHANGE 2.00"))
+        // Not what the rows add up to, not paid, a tax beside it, or more was paid.
+        assertEquals("18.00?", total("PIER CAFE\nSoup 12.00\nVISA 18.00"))
+        assertEquals("18.00?", total("$items\n18.00"))
+        assertEquals("18.00?", total("$items\nSUBTOTAL 18.00\nTAX 1.44\nVISA 18.00"))
+        assertEquals("25.00?", total("$items\nVISA 18.00\nVISA 25.00"))
+    }
+
+    @Test
+    fun aListOfSuggestedTips_isNoTip_alsoWithAPercentSignMisread() {
+        val bill = "PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL DUE 50.00\nVISA 50.00"
+        val alone = "PIER CAFE\nTOTAL DUE 50.00\nVISA 50.00"
+        for (first in listOf("188 Gratuity 9.00", "18X Gratuity 9.00")) {
+            assertEquals(first, "50.00", total("$bill\n$first\n20% Gratuity 10.00"))
+            assertEquals(first, "50.00", total("$alone\n$first\n20% Gratuity 10.00"))
+        }
+        // A tip that was given.
+        assertEquals("50.00?", total("$alone\nGratuity 9.00"))
+        assertEquals("50.00?", total("$alone\nGratuity 9.00\n20% Gratuity 10.00"))
+    }
+
+    @Test
+    fun aSpaceBehindThePoint_isNoReasonForDoubt() {
+        assertEquals("40.00", total("CITY TAXI\nTOTAL $ 40. 00"))
+        assertEquals("40.00?", total("CITY TAXI\nTOTAL $ 40 00"))
+    }
 }
