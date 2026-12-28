@@ -34,6 +34,7 @@ import com.receiptvault.app.testutil.registerContentUri
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.io.ByteArrayInputStream
 import java.io.File

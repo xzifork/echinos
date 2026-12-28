@@ -5,7 +5,6 @@ import android.icu.util.Currency
 import android.text.format.DateUtils
 import androidx.compose.runtime.Immutable
 import com.receiptvault.app.data.ReadingState
-import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.StoredValues
@@ -82,10 +81,6 @@ fun readStatus(values: ReceiptValues, pendingCount: Int, hasFailedPages: Boolean
     }
 }
 
-/** What a row of the list or the trash shows instead of its values: only while they are all empty ([shown]). */
-fun ReceiptListItem.rowStatus(shown: ShownValues, reading: ReadingState): ReadStatus? =
-    if (shown.isEmpty) readStatus(values, pendingCount, hasFailedPages = false, reading) else null
-
 private val ReceiptValues.isAnythingFound: Boolean
     get() = extractedMerchant != null || extractedTotal != null || extractedDate != null
 
@@ -101,6 +96,10 @@ fun shownAmount(amount: String, currency: ShownCurrency?): String {
     val space = if (sign.lastOrNull()?.isLetter() == true) " " else ""
     return (if (amount.startsWith("-")) MINUS else "") + sign + space + grouped
 }
+
+/** The note's lines joined with single spaces, for a short preview. */
+internal fun String.asOneLine(): String =
+    lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
 /** [amount] (stored form) as the editor's field shows it: without a currency or thousands separators. */
 fun editableAmount(amount: String): String = amount.replace("-", MINUS)

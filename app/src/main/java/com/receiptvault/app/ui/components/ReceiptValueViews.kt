@@ -27,6 +27,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.ReadStatus
@@ -34,6 +35,12 @@ import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
+
+/** Between the lines of a row, in the list and the trash. */
+val RowLineSpacing = 3.dp
+
+/** A row's thumbnail, in the list and the trash. */
+val RowThumbnailSize = DpSize(48.dp, 64.dp)
 
 object ReceiptValueTestTags {
     const val MERCHANT = "value_merchant"

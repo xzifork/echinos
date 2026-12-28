@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.components.AppButtonTestTags
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -60,17 +61,19 @@ class TrashScreenTest {
 
     /** Added on 27 November 2026 (UTC, Robolectric's time zone). */
     private fun row(id: Long, values: ShownValues, daysLeft: Int, note: String? = null, status: ReadStatus? = null) = TrashRow(
-        id = id,
-        addedAtMillis = 1_795_781_100_000,
-        values = values,
-        status = status,
-        isRead = true,
-        pageCount = 1,
-        thumbnail = null,
-        note = note,
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = 1_795_781_100_000,
+            values = values,
+            status = status,
+            isRead = true,
+            pageCount = 1,
+            thumbnail = null,
+            note = note,
+            uuid = "uuid-$id",
+        ),
         deletedAtMillis = 1_795_900_000_000,
         daysLeft = daysLeft,
-        uuid = "uuid-$id",
     )
 
     private fun setTrash(
@@ -88,7 +91,7 @@ class TrashScreenTest {
                     showEmptyTrashDialog = showEmptyTrashDialog,
                     onBack = { calls += "back" },
                     onRowClick = { calls += "open:$it" },
-                    onRestore = { calls += "restore:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = { calls += "empty" },
                     onEmptyTrashConfirm = { calls += "emptyConfirm" },
                     onEmptyTrashDismiss = { calls += "emptyDismiss" },

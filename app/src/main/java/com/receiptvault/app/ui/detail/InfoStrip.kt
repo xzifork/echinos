@@ -59,6 +59,7 @@ import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
+import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
 import com.receiptvault.app.ui.components.AppButtonStyle
@@ -72,7 +73,6 @@ import com.receiptvault.app.ui.components.spokenValue
 import com.receiptvault.app.ui.components.text
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
-import com.receiptvault.app.ui.home.asOneLine
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 

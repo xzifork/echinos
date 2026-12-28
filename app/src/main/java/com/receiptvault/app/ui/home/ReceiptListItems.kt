@@ -1,6 +1,7 @@
 package com.receiptvault.app.ui.home
 
 import androidx.compose.runtime.Immutable
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.dayAdded
 import java.time.LocalDate
 import java.time.LocalTime

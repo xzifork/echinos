@@ -68,17 +68,19 @@ class OverlayTapTest {
     // --- Messages ---
 
     private fun trashRow(id: Long) = TrashRow(
-        id = id,
-        addedAtMillis = 1_795_000_000_000,
-        values = ShownValues("Shop $id", "$1.00"),
-        status = null,
-        isRead = true,
-        pageCount = 1,
-        thumbnail = null,
-        note = null,
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = 1_795_000_000_000,
+            values = ShownValues("Shop $id", "$1.00"),
+            status = null,
+            isRead = true,
+            pageCount = 1,
+            thumbnail = null,
+            note = null,
+            uuid = "uuid-$id",
+        ),
         deletedAtMillis = 1_795_800_000_000 - id,
         daysLeft = 20,
-        uuid = "uuid-$id",
     )
 
     private val trashRows = (1L..12L).map { id ->
@@ -99,7 +101,7 @@ class OverlayTapTest {
                     showEmptyTrashDialog = false,
                     onBack = { calls += "back" },
                     onRowClick = { calls += "open:$it" },
-                    onRestore = { calls += "restore:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = { calls += "empty" },
                     onEmptyTrashConfirm = {},
                     onEmptyTrashDismiss = {},
@@ -153,7 +155,7 @@ class OverlayTapTest {
                     showEmptyTrashDialog = emptyTrashDialog,
                     onBack = { calls += "back" },
                     onRowClick = { calls += "open:$it" },
-                    onRestore = { calls += "restore:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = {
                         calls += "empty"
                         emptyTrashDialog = true
@@ -277,7 +279,7 @@ class OverlayTapTest {
                     restoringIds = emptySet(),
                     isEmptying = false,
                     showEmptyTrashDialog = false,
-                    onBack = {}, onRowClick = { calls += "open:$it" }, onRestore = { calls += "restore:$it" },
+                    onBack = {}, onRowClick = { calls += "open:$it" }, onRestore = { calls += "restore:${it.id}" },
                     onEmptyTrashClick = {}, onEmptyTrashConfirm = {}, onEmptyTrashDismiss = {},
                 )
             }

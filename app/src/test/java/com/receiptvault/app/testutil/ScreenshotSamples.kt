@@ -2,8 +2,8 @@ package com.receiptvault.app.testutil
 
 import com.receiptvault.app.data.PageText
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
-import com.receiptvault.app.ui.home.ReceiptRow
 import com.receiptvault.app.ui.home.ReceiptText
 import com.receiptvault.app.ui.home.Search
 import com.receiptvault.app.ui.home.SearchIndex
@@ -143,19 +143,21 @@ object ScreenshotSamples {
         note: String? = null,
         pages: Int = 1,
     ) = TrashRow(
-        id = id,
-        addedAtMillis = millis(added),
-        values = values,
-        status = status,
-        isRead = status != ReadStatus.READING,
-        pageCount = pages,
-        thumbnail = if (pages == 0) null else File("receipt-t$id.jpg"),
-        note = note,
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = millis(added),
+            values = values,
+            status = status,
+            isRead = status != ReadStatus.READING,
+            pageCount = pages,
+            thumbnail = if (pages == 0) null else File("receipt-t$id.jpg"),
+            note = note,
+            uuid = "uuid-t$id",
+        ),
         deletedAtMillis = millis("2026-11-27T09:00:00Z") - (27 - daysLeft) * 86_400_000L,
         daysLeft = daysLeft,
-        uuid = "uuid-t$id",
     ).also {
-        requireDateBefore(it.addedAtMillis, values)
+        requireDateBefore(it.receipt.addedAtMillis, values)
         requireDateBefore(it.deletedAtMillis, values)
     }
 

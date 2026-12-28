@@ -50,7 +50,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
+import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppBar
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
@@ -59,16 +61,16 @@ import com.receiptvault.app.ui.components.AppIconButton
 import com.receiptvault.app.ui.components.AppSnackbarHost
 import com.receiptvault.app.ui.components.ConfirmDialog
 import com.receiptvault.app.ui.components.ConfirmStyle
+import com.receiptvault.app.ui.components.ListMessage
 import com.receiptvault.app.ui.components.ReceiptImage
 import com.receiptvault.app.ui.components.RowHeadline
+import com.receiptvault.app.ui.components.RowLineSpacing
+import com.receiptvault.app.ui.components.RowThumbnailSize
 import com.receiptvault.app.ui.components.isLargeFont
 import com.receiptvault.app.ui.components.markedValue
 import com.receiptvault.app.ui.components.spokenValue
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
-import com.receiptvault.app.ui.home.RowLineSpacing
-import com.receiptvault.app.ui.home.RowThumbnailSize
-import com.receiptvault.app.ui.home.asOneLine
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 object TrashTestTags {
@@ -84,6 +86,8 @@ object TrashTestTags {
     const val ROW_DELETING_SOON = "trash_row_deleting_soon"
     const val RESTORE = "trash_restore"
     const val EMPTY_STATE = "trash_empty_state"
+    const val EMPTY_TITLE = "trash_empty_title"
+    const val EMPTY_HINT = "trash_empty_hint"
     const val EMPTY_DIALOG = "trash_empty_dialog"
     const val EMPTY_DIALOG_CONFIRM = "trash_empty_dialog_confirm"
     const val EMPTY_DIALOG_CANCEL = "trash_empty_dialog_cancel"
@@ -108,7 +112,7 @@ fun TrashScreen(
     showEmptyTrashDialog: Boolean,
     onBack: () -> Unit,
     onRowClick: (receiptId: Long) -> Unit,
-    onRestore: (receiptId: Long) -> Unit,
+    onRestore: (TrashRow) -> Unit,
     onEmptyTrashClick: () -> Unit,
     onEmptyTrashConfirm: () -> Unit,
     onEmptyTrashDismiss: () -> Unit,
@@ -153,7 +157,15 @@ fun TrashScreen(
         ) {
             when {
                 rows == null -> Unit
-                rows.isEmpty() -> EmptyTrash(Modifier.align(Alignment.Center))
+                rows.isEmpty() -> ListMessage(
+                    title = stringResource(R.string.trash_empty_title),
+                    titleTag = TrashTestTags.EMPTY_TITLE,
+                    hint = stringResource(R.string.trash_empty_message),
+                    hintTag = TrashTestTags.EMPTY_HINT,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .testTag(TrashTestTags.EMPTY_STATE),
+                )
                 else -> TrashList(rows, restoringIds, isEmptying, onRowClick, onRestore)
             }
             AppSnackbarHost(
@@ -186,7 +198,7 @@ private fun TrashList(
     restoringIds: Set<Long>,
     isEmptying: Boolean,
     onRowClick: (Long) -> Unit,
-    onRestore: (Long) -> Unit,
+    onRestore: (TrashRow) -> Unit,
 ) {
     val colors = ReceiptVaultTheme.colors
     LazyColumn(
@@ -222,11 +234,11 @@ private fun TrashList(
         }
         items(rows, key = { it.id }) { row ->
             TrashListRow(
-                row = row,
+                trash = row,
                 restoring = row.id in restoringIds,
                 restoreEnabled = row.id !in restoringIds && !isEmptying,
                 onClick = { onRowClick(row.id) },
-                onRestore = { onRestore(row.id) },
+                onRestore = { onRestore(row) },
             )
         }
     }
@@ -238,7 +250,7 @@ private fun TrashList(
  */
 @Composable
 private fun TrashListRow(
-    row: TrashRow,
+    trash: TrashRow,
     restoring: Boolean,
     restoreEnabled: Boolean,
     onClick: () -> Unit,
@@ -247,9 +259,10 @@ private fun TrashListRow(
     val colors = ReceiptVaultTheme.colors
     val type = ReceiptVaultTheme.type
     val context = LocalContext.current
+    val row = trash.receipt
     val date = row.values.date?.let { fullDay(context, it) }
     val added = stringResource(R.string.added_on, fullDay(context, dayAdded(row.addedAtMillis)))
-    val urgency = trashUrgency(row.daysLeft)
+    val urgency = trashUrgency(trash.daysLeft)
     // Every row's button says "Restore", so TalkBack also hears which receipt it restores.
     val restoreDescription = stringResource(R.string.trash_restore_description, row.values.merchant ?: date ?: added)
     val restoringState = stringResource(R.string.trash_restoring)
@@ -279,7 +292,7 @@ private fun TrashListRow(
             .padding(start = 8.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            DaysLeftStub(row.daysLeft, urgency, rememberStubWidth())
+            DaysLeftStub(trash.daysLeft, urgency, rememberStubWidth())
             ReceiptImage(
                 file = row.thumbnail,
                 modifier = Modifier
@@ -405,39 +418,22 @@ private fun DaysLeftStub(daysLeft: Int, urgency: TrashUrgency, stubWidth: Dp) {
 /** A count whose "days left" label is the plural one, for measuring the stub's width. */
 private const val LABEL_WIDTH_SAMPLE = 30
 
-@Composable
-private fun EmptyTrash(modifier: Modifier = Modifier) {
-    val colors = ReceiptVaultTheme.colors
-    Column(
-        modifier = modifier
-            .padding(horizontal = 32.dp)
-            .testTag(TrashTestTags.EMPTY_STATE),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = stringResource(R.string.trash_empty_title),
-            style = ReceiptVaultTheme.type.dialogTitle,
-            color = colors.ink,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.trash_empty_message),
-            style = ReceiptVaultTheme.type.body,
-            color = colors.fadedInk,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
 @Preview(showBackground = true)
 @Composable
 private fun TrashScreenPreview() {
     ReceiptVaultTheme {
         TrashScreen(
             rows = listOf(
-                TrashRow(2, 1_795_000_000_000, ShownValues("Shop", "$7.20"), null, true, 1, null, "Lunch", 1_795_100_000_000, 30, "b"),
-                TrashRow(1, 1_794_900_000_000, ShownValues(), ReadStatus.UNREADABLE, true, 3, null, null, 1_793_000_000_000, 0, "a"),
+                TrashRow(
+                    ReceiptRow(2, "b", 1_795_000_000_000, 1, null, ShownValues("Shop", "$7.20"), note = "Lunch"),
+                    deletedAtMillis = 1_795_100_000_000,
+                    daysLeft = 30,
+                ),
+                TrashRow(
+                    ReceiptRow(1, "a", 1_794_900_000_000, 3, null, status = ReadStatus.UNREADABLE),
+                    deletedAtMillis = 1_793_000_000_000,
+                    daysLeft = 0,
+                ),
             ),
             restoringIds = emptySet(),
             isEmptying = false,

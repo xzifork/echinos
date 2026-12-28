@@ -23,6 +23,7 @@ import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.backup.BackupDialogState
 import com.receiptvault.app.ui.backup.BackupSamples
 import com.receiptvault.app.ui.backup.BackupSurface
@@ -38,7 +39,6 @@ import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeScreenScreenshotTest
-import com.receiptvault.app.ui.home.ReceiptRow
 import com.receiptvault.app.ui.home.receiptListItems
 import com.receiptvault.app.ui.home.showHomeMessage
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme

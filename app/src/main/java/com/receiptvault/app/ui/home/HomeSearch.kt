@@ -8,6 +8,7 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.receiptvault.app.data.PageText
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import java.time.LocalDate
 import java.time.ZoneId

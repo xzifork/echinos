@@ -4,7 +4,6 @@ import android.content.res.Resources
 import android.net.Uri
 import android.util.Log
 import androidx.annotation.StringRes
-import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -18,18 +17,13 @@ import com.receiptvault.app.data.AppPreferences
 import com.receiptvault.app.data.DatabaseFailedException
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptFiles
-import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.UnsupportedImageException
-import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
-import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.detail.CorrectedDate
-import com.receiptvault.app.ui.pageFileOrNull
-import com.receiptvault.app.ui.rowStatus
-import com.receiptvault.app.ui.shown
-import java.io.File
+import com.receiptvault.app.ui.toRow
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
@@ -53,31 +47,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-/** One row of the home list, ready to display. */
-@Immutable
-data class ReceiptRow(
-    val id: Long,
-    /** The receipt's permanent identity, so the list can scroll to a newly saved receipt. */
-    val uuid: String,
-    val addedAtMillis: Long,
-    val pageCount: Int,
-    /** First page's image file, decoded on the fly for the thumbnail; null if there is none. */
-    val thumbnail: File?,
-    val values: ShownValues = ShownValues(),
-    /** Shown instead of [values] while they are all empty: why there are none; null: they are shown. */
-    val status: ReadStatus? = null,
-    /** Every page was read, so a missing date is "No date". */
-    val isRead: Boolean = true,
-    /** A page is not read yet; [isRead] is false also while only the rules have to run again. */
-    val hasUnreadPages: Boolean = false,
-    /** The user's note, or null when there is none. */
-    val note: String? = null,
-    /** The total in its stored form, for a search. */
-    val amount: String? = null,
-    /** The receipt came with the latest arrival and has not been opened since ("New"). */
-    val isNew: Boolean = false,
-)
 
 data class HomeUiState(
     /** Null while the list is loading. */
@@ -242,7 +211,7 @@ class HomeViewModel(
 
     private val receipts: Flow<ListState> = combine<_, _, ListState>(repository.observeReceiptList(), reading) { items, state ->
         ListState.Loaded(
-            rows = items.map { it.toRow(state) },
+            rows = items.map { it.toRow(receiptFiles, state, TAG) },
             readingNotice = state.takeIf {
                 (it == ReadingState.NEEDS_INTERNET || it == ReadingState.PLAY_SERVICES_OUTDATED) && items.any { r -> r.pendingCount > 0 }
             },
@@ -269,14 +238,15 @@ class HomeViewModel(
     }
 
     private val baseState = combine(receipts, savesInProgress, scanHintVisible, pendingImport, scrollTarget) { list, saves, hint, pending, scroll ->
-        val rows = (list as? ListState.Loaded)?.rows
+        val loaded = list as? ListState.Loaded
+        val rows = loaded?.rows
         HomeUiState(
             receipts = rows,
             isSaving = saves > 0,
             showScanHint = hint,
             loadFailed = list is ListState.Failed,
             importChoiceCount = pending?.size,
-            readingNotice = (list as? ListState.Loaded)?.readingNotice,
+            readingNotice = loaded?.readingNotice,
             // A corrected receipt only once its row has the new date, so the list never scrolls to its old place.
             scrollToReceiptUuid = scroll?.takeIf { target ->
                 target.date == null || rows?.any { it.uuid == target.uuid && it.values.date == target.date.date } == true
@@ -555,23 +525,6 @@ class HomeViewModel(
         source == ReceiptSource.SCAN -> HomeMessage.SaveFailed
         e is UnsupportedImageException -> HomeMessage.ImportUnsupported
         else -> HomeMessage.ImportFailed
-    }
-
-    private fun ReceiptListItem.toRow(reading: ReadingState): ReceiptRow {
-        val shown = values.shown()
-        return ReceiptRow(
-            id = id,
-            uuid = uuid,
-            addedAtMillis = addedAt,
-            pageCount = pageCount,
-            values = shown,
-            status = rowStatus(shown, reading),
-            isRead = pendingCount == 0 && values.isExtracted,
-            hasUnreadPages = pendingCount > 0,
-            note = note,
-            amount = values.total,
-            thumbnail = thumbnailFileName?.let { receiptFiles.pageFileOrNull(uuid, it, TAG, id) },
-        )
     }
 
     /** Where the list scrolls to; a [date] means only once the row has it. */

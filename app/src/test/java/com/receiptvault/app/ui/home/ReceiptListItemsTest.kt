@@ -1,6 +1,7 @@
 package com.receiptvault.app.ui.home
 
 import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.ShownValues
 import java.time.Instant
 import java.time.LocalDate

@@ -53,7 +53,7 @@ fun TrashRoute(
         showEmptyTrashDialog = viewModel.isEmptyTrashDialogOpen,
         onBack = onBack,
         onRowClick = onReceiptClick,
-        onRestore = { id -> viewModel.onRestore(id, onRestored) },
+        onRestore = { row -> viewModel.onRestore(row, onRestored) },
         onEmptyTrashClick = viewModel::onEmptyTrashClick,
         onEmptyTrashConfirm = viewModel::onEmptyTrashConfirm,
         onEmptyTrashDismiss = viewModel::onEmptyTrashDismiss,

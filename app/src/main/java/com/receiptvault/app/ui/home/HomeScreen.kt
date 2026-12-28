@@ -74,10 +74,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
+import com.receiptvault.app.ui.ReceiptRow
+import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppBar
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
@@ -89,10 +90,13 @@ import com.receiptvault.app.ui.components.CaptureBar
 import com.receiptvault.app.ui.components.CaptureBarTestTags
 import com.receiptvault.app.ui.components.CaptureSheet
 import com.receiptvault.app.ui.components.ChoiceTile
+import com.receiptvault.app.ui.components.ListMessage
 import com.receiptvault.app.ui.components.LocalScreenInert
 import com.receiptvault.app.ui.components.ReceiptImage
 import com.receiptvault.app.ui.components.ReceiptValueTestTags
 import com.receiptvault.app.ui.components.RowHeadline
+import com.receiptvault.app.ui.components.RowLineSpacing
+import com.receiptvault.app.ui.components.RowThumbnailSize
 import com.receiptvault.app.ui.components.SheetButtons
 import com.receiptvault.app.ui.components.SheetText
 import com.receiptvault.app.ui.components.SheetTitle
@@ -401,42 +405,6 @@ private fun LeaveKeyboardAndPanel(search: Search, lists: List<LazyListState>, on
             if (isTotalOpen) currentOnChange(Search::panelClosed)
         }
         hadKeyboard = hasKeyboard
-    }
-}
-
-/** What stands in place of receipts: a title, one short line and, where one helps, a button. */
-@Composable
-internal fun ListMessage(
-    title: String,
-    titleTag: String,
-    hint: String?,
-    hintTag: String,
-    modifier: Modifier = Modifier,
-    button: @Composable () -> Unit = {},
-) {
-    val colors = ReceiptVaultTheme.colors
-    Column(
-        modifier.padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Text(
-            text = title,
-            style = ReceiptVaultTheme.type.dialogTitle,
-            color = colors.ink,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.testTag(titleTag),
-        )
-        if (hint != null) {
-            Text(
-                text = hint,
-                style = ReceiptVaultTheme.type.body,
-                color = colors.fadedInk,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.testTag(hintTag),
-            )
-        }
-        button()
     }
 }
 
@@ -751,16 +719,6 @@ private fun number(day: Int): String = String.format(Locale.getDefault(), "%d", 
 /** The widest day number in tabular figures: any two digits. */
 private const val WIDEST_DAY = 28
 private const val WIDEST_YEAR = "2028"
-
-/** Between the lines of a row, in the list and the trash. */
-val RowLineSpacing = 3.dp
-
-/** A row's thumbnail, in the list and the trash. */
-val RowThumbnailSize = DpSize(48.dp, 64.dp)
-
-/** The note's lines joined with single spaces, for a short preview. */
-internal fun String.asOneLine(): String =
-    lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" ")
 
 /**
  * The ⋮ button (TalkBack "More options") and its menu: Export, Import and Trash. Each entry closes the menu first.

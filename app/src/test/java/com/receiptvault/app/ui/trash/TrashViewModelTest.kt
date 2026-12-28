@@ -138,9 +138,9 @@ class TrashViewModelTest {
 
         assertEquals(listOf(newest, middle, oldest), rows.map { it.id })
         assertEquals(listOf(30, 11, 1), rows.map { it.daysLeft })
-        assertEquals(listOf(1, 1, 3), rows.map { it.pageCount })
-        assertEquals("Lunch", rows[1].note)
-        assertTrue(rows.all { it.thumbnail?.isFile == true })
+        assertEquals(listOf(1, 1, 3), rows.map { it.receipt.pageCount })
+        assertEquals("Lunch", rows[1].receipt.note)
+        assertTrue(rows.all { it.receipt.thumbnail?.isFile == true })
         assertEquals(0, loadFailures.get())
     }
 
@@ -163,10 +163,12 @@ class TrashViewModelTest {
     fun restore_restored_saysReceiptRestored_theRowLeaves_andReportsTheUuid() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        assertEquals(uuid, vm.awaitRows { it.isNotEmpty() }.single().uuid)
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
+        assertEquals(uuid, shown.receipt.uuid)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         assertEquals(TrashMessage.Restored, vm.awaitMessage())
         assertEquals(listOf(uuid), reported)
@@ -179,10 +181,11 @@ class TrashViewModelTest {
     fun restore_whoseReportThrows_stillSaysReceiptRestored() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { restoredUuid ->
+        vm.onRestore(shown) { restoredUuid ->
             reported += restoredUuid
             throw IllegalStateException("forced")
         }
@@ -203,7 +206,7 @@ class TrashViewModelTest {
         runBlocking { repository().deletePermanently(listOf(TrashedRef(id, shown.deletedAtMillis))) }
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         awaitTrue("the restore finished") { vm.restoringIds.isEmpty() }
         assertNull(runBlocking { withTimeoutOrNull(300) { vm.messages.first() } })
@@ -223,12 +226,13 @@ class TrashViewModelTest {
             }
         }
         val vm = viewModel(repository(dao))
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
         assertEquals(setOf(id), vm.restoringIds)
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
         gate.countDown()
 
         assertEquals(TrashMessage.RestoreFailed, vm.awaitMessage())
@@ -346,11 +350,12 @@ class TrashViewModelTest {
     fun aReceiptAlreadyRestoredElsewhere_isReportedToo() {
         val (id, uuid) = trashedWithUuid()
         val vm = viewModel()
-        vm.awaitRows { it.isNotEmpty() }
+        val shown = vm.awaitRows { it.isNotEmpty() }.single()
+        assertEquals(id, shown.id)
         runBlocking { repository().restoreFromTrash(id) }
         val reported = CopyOnWriteArrayList<String>()
 
-        vm.onRestore(id) { reported += it }
+        vm.onRestore(shown) { reported += it }
 
         assertEquals(TrashMessage.Restored, vm.awaitMessage())
         assertEquals(listOf(uuid), reported)
@@ -378,11 +383,12 @@ class TrashViewModelTest {
                     initializer { TrashViewModel(repository, files, clock, SavedStateHandle(), writeScope, onLoadFailed = {}) }
                 },
             )[TrashViewModel::class.java]
-            vm.awaitRows { it.isNotEmpty() }
+            val shown = vm.awaitRows { it.isNotEmpty() }.single()
+            assertEquals(id, shown.id)
             val reported = CopyOnWriteArrayList<Pair<String, String>>()
             val done = CountDownLatch(1)
             runBlocking(Dispatchers.Main) {
-                vm.onRestore(id) {
+                vm.onRestore(shown) {
                     reported += it to Thread.currentThread().name
                     done.countDown()
                 }

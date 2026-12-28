@@ -25,6 +25,7 @@ import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.ZoneId
 import java.util.Locale

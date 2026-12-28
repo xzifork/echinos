@@ -17,21 +17,15 @@ import com.receiptvault.app.AppContainer
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptFiles
-import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.data.TrashedRef
-import com.receiptvault.app.ui.ReadStatus
+import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
-import com.receiptvault.app.ui.ShownValues
-import com.receiptvault.app.ui.pageFileOrNull
-import com.receiptvault.app.ui.rowStatus
 import com.receiptvault.app.ui.runInWriteScope
 import com.receiptvault.app.ui.savedState
-import com.receiptvault.app.ui.shown
-import java.io.File
+import com.receiptvault.app.ui.toRow
 import java.time.Clock
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -50,24 +44,14 @@ import kotlinx.coroutines.withContext
 /** One row of the trash, ready to display. */
 @Immutable
 data class TrashRow(
-    val id: Long,
-    val addedAtMillis: Long,
-    val values: ShownValues,
-    /** Shown instead of [values] while they are all empty: why there are none; null: they are shown. */
-    val status: ReadStatus?,
-    /** Every page was read, so a missing date is "No date". */
-    val isRead: Boolean,
-    val pageCount: Int,
-    /** First page's image file, decoded on the fly for the thumbnail; null if there is none. */
-    val thumbnail: File?,
-    val note: String?,
+    val receipt: ReceiptRow,
     /** `deleted_at`: what "Empty trash" passes on, so a receipt changed meanwhile is skipped. */
     val deletedAtMillis: Long,
     /** From [TrashRetention.daysLeft]; 0 means "deleting soon". */
     val daysLeft: Int,
-    /** The receipt's permanent identity, so a restore can mark it "New" in the list. UI model only. */
-    val uuid: String,
-)
+) {
+    val id: Long get() = receipt.id
+}
 
 /** How urgent a trash row's days left look. */
 enum class TrashUrgency {
@@ -128,16 +112,14 @@ class TrashViewModel(
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
 ) : ViewModel() {
 
-    /**
-     * The uuid of every receipt this screen has shown, by id, so a Restore tapped on a row that has just left (for
-     * example restored on its own screen a moment earlier) still reports which receipt came back.
-     */
-    private val shownUuids = ConcurrentHashMap<Long, String>()
-
     /** The rows, or null while loading (and after a failed query). */
     val rows: StateFlow<List<TrashRow>?> = combine(repository.observeTrash(), reading) { items, state ->
         val now = clock.millis()
-        items.map { item -> item.toRow(now, state).also { shownUuids[it.id] = it.uuid } }
+        items.map { item ->
+            // The query returns only receipts in the trash.
+            val deletedAt = requireNotNull(item.deletedAt)
+            TrashRow(item.toRow(receiptFiles, state, TAG), deletedAt, TrashRetention.daysLeft(deletedAt, now))
+        }
     }
         .flowOn(Dispatchers.IO)
         .catch { e ->
@@ -169,9 +151,11 @@ class TrashViewModel(
      * "New" mark is set even when this screen was left before the result arrived. A receipt deleted permanently
      * meanwhile (the purge at start-up) just leaves the trash list, without a message.
      */
-    fun onRestore(id: Long, onRestored: (uuid: String) -> Unit = {}) {
+    fun onRestore(row: TrashRow, onRestored: (uuid: String) -> Unit = {}) {
+        // Keep the tapped row's identity even if Room has already removed it from the list.
+        val id = row.id
+        val uuid = row.receipt.uuid
         if (id in restoringIds || isEmptying) return
-        val uuid = shownUuids[id]
         restoringIds = restoringIds + id
         viewModelScope.launch {
             val result = runInWriteScope(
@@ -183,7 +167,7 @@ class TrashViewModel(
                     val back = result == ReceiptRepository.RestoreResult.RESTORED ||
                         result == ReceiptRepository.RestoreResult.ALREADY_RESTORED
                     // SavedStateHandle.set is @MainThread; this block runs on the write scope's IO threads.
-                    if (back && uuid != null) withContext(Dispatchers.Main) { onRestored(uuid) }
+                    if (back) withContext(Dispatchers.Main) { onRestored(uuid) }
                 },
             )
             restoringIds = restoringIds - id
@@ -231,25 +215,6 @@ class TrashViewModel(
             val failed = result?.failed ?: shown.size
             if (failed > 0 && !repository.isDatabaseFailed()) messageChannel.trySend(TrashMessage.EmptyFailed(failed))
         }
-    }
-
-    private fun ReceiptListItem.toRow(now: Long, reading: ReadingState): TrashRow {
-        val shown = values.shown()
-        // The query returns only receipts in the trash.
-        val movedAt = requireNotNull(deletedAt)
-        return TrashRow(
-            id = id,
-            addedAtMillis = addedAt,
-            values = shown,
-            status = rowStatus(shown, reading),
-            isRead = pendingCount == 0 && values.isExtracted,
-            pageCount = pageCount,
-            thumbnail = thumbnailFileName?.let { receiptFiles.pageFileOrNull(uuid, it, TAG, id) },
-            note = note,
-            deletedAtMillis = movedAt,
-            daysLeft = TrashRetention.daysLeft(movedAt, now),
-            uuid = uuid,
-        )
     }
 
     companion object {
