@@ -110,12 +110,16 @@ class MerchantRuleTest {
         assertEquals("CITY LANTERN", name("CITY LANTORN" to 60, "Welcome to City Lantern" to 85))
         assertEquals("LANTERN CABS", name("LANTRN" to 60, "LANTERN CABS" to 85))
         // The space the logo lost, but not the gaps of a web address.
-        assertEquals("LANTERN CITY", name("LATERNCITY" to 60, "LANTERN CITY" to 85))
+        for (repeat in listOf("LANTERN CITY", "Welcome to LANTERN CITY!", "* LANTERN CITY *")) assertEquals(repeat, "LANTERN CITY", name("LATERNCITY" to 60, repeat to 85))
+        assertEquals("LANTERNCITY", name("LATERNCITY" to 60, "- LANTERNCITY" to 85))
         assertEquals("LANTERNCITY", name("LATERNCITY" to 60, "www. lan tern city. com" to 85))
         // Every word keeps its place and marks; a store number on the next row is no part of the name.
         assertEquals("HARBOUR LIGHTS", name("HARBOR LIGHTS" to 60, "Welcome to Harbour Lights" to 85))
         assertEquals("Books-by-Pier", name("Books-by-Tier" to 60, "www.booksbypier.com" to 85))
         assertEquals("CITY LANTERN", readRows("CITY LANTERN" to 80, "# 1234" to 80, "Tea 5.00" to 90, "City Lantern 1234" to 90).merchant)
+        // Nor does a name lose its "s", or a "Guest House" its second print.
+        assertEquals("Harbour Books", name("Harbour Books" to 80, "Join the Harbour Book Club" to 90))
+        assertEquals("PIER GUEST HOUSE", name("PIER GUESF HOUSE" to 60, "PIER GUEST HOUSE" to 90))
         // Not a street nor a person.
         for ((logo, repeat) in listOf(
             "Harbor" to "12 Harbour Street", "MARTINS" to "Your cashier: Martin", "Joanne" to "Cashier Joanna", "Joanne" to "Served by Joanna",
@@ -258,6 +262,10 @@ class MerchantRuleTest {
             "McDonald's Harbour Restaurant" to "McDonald's",
             "Store: McDonald's" to "McDonald's",
             "Survey: www.mcdvoice.com" to "McDonald's",
+            // What no other shop prints counts behind a label or a time as well, and before a kind of shop.
+            "www.walgreens.com/pharmacy" to "Walgreens",
+            "Thank you for shopping at Walgreens Pharmacy" to "Walgreens",
+            "Subject: Lyft Ride Receipt" to "Lyft",
             "Download the\nYoshinoya App" to "Yoshinoya",
             "Download the Yoshinoya App, get a free drink" to "Yoshinoya",
             "More saving.\nMore doing.™" to "Home Depot",

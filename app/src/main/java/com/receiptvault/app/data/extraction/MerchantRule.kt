@@ -52,8 +52,8 @@ internal object MerchantRule {
 
     /**
      * What only that chain prints, anywhere on the paper: beside other words on a row, or alone on two rows. Not as a part of a
-     * word, a longer domain or an e-mail address, nor on a paper with a gift card, which another shop may have sold. Nor where
-     * the row says that it is something else: the value of a label ("Drop-off: McDonald's"), or another kind of shop
+     * word, a longer domain or an e-mail address, nor on a paper with a gift card, which another shop may have sold. A name alone
+     * not where the row says that it is something else: the value of a label ("Drop-off: McDonald's"), or another kind of shop
      * ("McDonalds Farm Shop").
      */
     private fun byText(rows: List<String>): Candidate? {
@@ -61,20 +61,23 @@ internal object MerchantRule {
         rows.forEachIndexed { i, row ->
             val ends = TEXT_END.findAll(row).map { it.range.first + 1 }.toList()
             val parts = TEXT_START.findAll(row).map { it.range.first }
-                .flatMap { start -> ends.filter { it in start + 1..start + LONGEST_TEXT }.map { start until it } }
-                .filterNot { isOther(row.substring(0, it.first), row.substring(it), row.substring(it.last + 1)) }.map { row.substring(it) }
+                .flatMap { start -> ends.filter { it in start + 1..start + LONGEST_TEXT }.map { start until it } }.filter { '@' !in row.substring(it) }
             // Two rows that each hold a word, as with a name.
-            val bothRows = rows.getOrNull(i + 1)?.takeIf(LETTER::containsMatchIn)?.let { "$row $it" }
-            val reads = (parts + listOfNotNull(bothRows)).map(::looks).toList()
-            val chain = CHAINS.find { chain -> chain.texts.any { reads.any(it::matches) } }
+            val bothRows = rows.getOrNull(i + 1)?.takeIf(LETTER::containsMatchIn)?.let { looks("$row $it") }
+            val reads = parts.associateBy { looks(row.substring(it)) }
+            val chain = CHAINS.find { chain ->
+                chain.texts.any { text ->
+                    bothRows?.let(text::matches) == true || reads.any { (read, part) -> text.matches(read) && !(read in chain.names && isOther(row, part)) }
+                }
+            }
             if (chain != null) return Candidate(chain.name, i)
         }
         return null
     }
 
-    /** Whether [text] between [before] and [behind] does not name the paper's shop; a web address does behind any label. */
-    private fun isOther(before: String, text: String, behind: String): Boolean =
-        '@' in text || ANOTHER_SHOP.containsMatchIn(behind) || ':' in OWNER.replace(ASIDE.replace(before, ""), "") && '.' !in text
+    /** Whether the name at [part] of [row] is not that of the paper's shop. */
+    private fun isOther(row: String, part: IntRange): Boolean =
+        ANOTHER_SHOP.containsMatchIn(row.substring(part.last + 1)) || ':' in OWNER.replace(ASIDE.replace(row.substring(0, part.first), ""), "")
 
     /** Whether [read] is the name [text], a letter wrong, missing or extra for every ten of it. */
     private fun isLike(read: String, text: String): Boolean {
@@ -240,7 +243,8 @@ internal object MerchantRule {
     private fun asPrinted(copy: String, paper: List<PaperRow>): String? = paper.firstNotNullOfOrNull { row ->
         val words = row.text.split(' ')
         words.indices.firstNotNullOfOrNull { i ->
-            words.drop(i).runningReduce { a, b -> "$a $b" }.find { ' ' in it && '.' !in it && letters(it) == copy }
+            words.drop(i).runningReduce { a, b -> "$a $b" }.filter { '.' !in it && letters(it) == copy }
+                .map { it.trim { sign -> !sign.isLetterOrDigit() } }.find { ' ' in it }
         }
     }
 
@@ -250,9 +254,9 @@ internal object MerchantRule {
      */
     private fun isCleaner(copy: String, name: String, surer: Int): Boolean {
         val read = letters(name)
-        // Not "W Harbour", whose first letter is a word.
+        // Not "W Harbour", whose first letter is a word, nor "Harbour Books" beside "the Harbour Book Club".
         val isWithoutEmblem = copy == read.drop(1) && letters(name.substringBefore(' ')).length > 1 ||
-            surer > 0 && copy == read.dropLast(1) && copy.last() != read.last()
+            surer > 0 && copy == read.dropLast(1) && read.last() !in "S${copy.last()}"
         return copy.length > SHORT && copy.count(Char::isDigit) <= read.count(Char::isDigit) &&
             (isWithoutEmblem || surer >= MARGIN && copy.length >= read.length && copy.drop(1) !in listOf(read, read.drop(1)))
     }
@@ -439,7 +443,7 @@ internal object MerchantRule {
     )
 
     /** Whose name stands on the row: "Cashier Joanna" is not how "Joanne" is spelled. */
-    private val PERSON = pattern("\\b(?:cashier|clerk|server|waiter|waitress|host|hostess|operator|associate|driver|manager|mgr|guest|(?:served|sold|assisted) by)\\b")
+    private val PERSON = pattern("\\b(?:cashier|clerk|server|waiter|waitress|host|hostess|operator|associate|driver|manager|mgr|guest(?! ?house)|(?:served|sold|assisted) by)\\b")
 
     /** Not "for riding with Anna" or "for visiting today". */
     private val THANKS = pattern(
