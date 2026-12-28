@@ -1,7 +1,5 @@
 package com.receiptvault.app.ui.backup
 
-import android.view.View
-import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
@@ -36,6 +34,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
+import com.receiptvault.app.testutil.keepsScreenOn
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -117,11 +116,7 @@ class BackupSurfaceTest {
         composeRule.onNodeWithTag(com.receiptvault.app.ui.components.JobSurfaceTestTags.TITLE)
 
     /** Whether any view of the activity keeps the screen on. */
-    private fun screenKeptOn(): Boolean {
-        fun any(view: View): Boolean =
-            view.keepScreenOn || (view is ViewGroup && (0 until view.childCount).any { any(view.getChildAt(it)) })
-        return any(composeRule.activity.window.decorView)
-    }
+    private fun screenKeptOn() = composeRule.activity.window.decorView.keepsScreenOn()
 
     /** Back as the system sends it: the surface takes it, never the screen beneath, and the activity stays. */
     private fun pressBack() {

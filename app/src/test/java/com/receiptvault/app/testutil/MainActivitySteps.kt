@@ -3,6 +3,8 @@ package com.receiptvault.app.testutil
 import android.content.Context
 import android.os.SystemClock
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -38,6 +40,10 @@ fun ComposeTestRule.tapOutsideTheLatestDialog() {
         }
     }
 }
+
+/** Whether this view or one inside it keeps the screen on. */
+fun View.keepsScreenOn(): Boolean =
+    keepScreenOn || (this is ViewGroup && (0 until childCount).any { getChildAt(it).keepsScreenOn() })
 
 /** Saves a scan with [pages] pages through the app's repository; returns the receipt's uuid. */
 suspend fun AppContainer.saveScan(pages: Int = 1): String {

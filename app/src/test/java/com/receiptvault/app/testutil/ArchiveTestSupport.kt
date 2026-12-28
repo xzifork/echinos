@@ -15,12 +15,15 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.FilterOutputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.io.RandomAccessFile
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -39,6 +42,19 @@ class TempDocuments {
     /** Wraps every output stream (to corrupt, drop or block what is written). */
     @Volatile
     var wrapOutput: (OutputStream) -> OutputStream = { it }
+
+    /** Holds every write from now on until [release] (20 s at most); the first one held counts down [reached]. */
+    fun holdWrites(release: CountDownLatch, reached: CountDownLatch? = null) {
+        wrapOutput = { out ->
+            object : FilterOutputStream(out) {
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    reached?.countDown()
+                    release.await(20, TimeUnit.SECONDS)
+                    out.write(b, off, len)
+                }
+            }
+        }
+    }
 
     /** Wraps every input stream. */
     @Volatile

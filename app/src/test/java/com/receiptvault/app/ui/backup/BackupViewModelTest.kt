@@ -141,14 +141,7 @@ class BackupViewModelTest {
     fun exportCancel_showsExportCancelled_untilOk() {
         vault.scan(jpegBytes())
         val release = java.util.concurrent.CountDownLatch(1)
-        vault.docs.wrapOutput = { out ->
-            object : java.io.FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    release.await(20, java.util.concurrent.TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
+        vault.docs.holdWrites(release)
         val vm = viewModel()
         assertTrue(vm.onExportClick())
         vm.onExportDocumentCreated(vault.document("backup.zip", ByteArray(0)))

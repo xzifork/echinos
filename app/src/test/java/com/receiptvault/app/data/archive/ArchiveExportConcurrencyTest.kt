@@ -20,7 +20,6 @@ import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
 import java.io.File
 import java.io.FileInputStream
-import java.io.FilterOutputStream
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -69,15 +68,7 @@ class ArchiveExportConcurrencyTest {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         // Holds the export at its first write to the document: after the snapshot and the first read, in the write
         // step, with permanent deletes paused.
-        docs.wrapOutput = { out ->
-            object : FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    reached.countDown()
-                    release.await(20, TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
+        docs.holdWrites(release, reached)
     }
 
     @After

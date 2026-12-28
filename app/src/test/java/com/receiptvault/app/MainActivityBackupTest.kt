@@ -2,8 +2,6 @@ package com.receiptvault.app
 
 import android.app.Activity
 import android.content.Intent
-import android.view.View
-import android.view.ViewGroup
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.assertCountEquals
@@ -28,6 +26,7 @@ import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.testutil.BackupTestApp
 import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.jpegBytes
+import com.receiptvault.app.testutil.keepsScreenOn
 import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
@@ -38,9 +37,7 @@ import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.SearchTestTags
-import java.io.FilterOutputStream
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -141,23 +138,10 @@ class MainActivityBackupTest {
     }
 
     /** Whether any view of the activity keeps the screen on. */
-    private fun screenKeptOn(): Boolean {
-        fun any(view: View): Boolean =
-            view.keepScreenOn || (view is ViewGroup && (0 until view.childCount).any { any(view.getChildAt(it)) })
-        return any(composeRule.activity.window.decorView)
-    }
+    private fun screenKeptOn() = composeRule.activity.window.decorView.keepsScreenOn()
 
     /** Holds every export in its write step until [release]. */
-    private fun holdExports() {
-        app.docs.wrapOutput = { out ->
-            object : FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    release.await(20, TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
-    }
+    private fun holdExports() = app.docs.holdWrites(release)
 
     /** Starts a held export directly and waits until the surface shows its progress. */
     private fun startHeldExport() {

@@ -16,7 +16,6 @@ import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
-import java.io.FilterOutputStream
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -65,16 +64,7 @@ class ArchiveJobsTest {
     }
 
     /** Holds every export at its first write to the document until [release]. */
-    private fun holdExports() {
-        vault.docs.wrapOutput = { out ->
-            object : FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    release.await(20, TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
-    }
+    private fun holdExports() = vault.docs.holdWrites(release)
 
     @Test
     fun oneJobAtATime_andAFinishedStateStaysUntilOk() {
@@ -286,15 +276,7 @@ class ArchiveJobsActivityTest {
         val container = app.container
         val release = CountDownLatch(1)
         val reached = CountDownLatch(1)
-        app.docs.wrapOutput = { out ->
-            object : FilterOutputStream(out) {
-                override fun write(b: ByteArray, off: Int, len: Int) {
-                    reached.countDown()
-                    release.await(20, TimeUnit.SECONDS)
-                    out.write(b, off, len)
-                }
-            }
-        }
+        app.docs.holdWrites(release, reached)
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 runBlocking {
