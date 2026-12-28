@@ -95,6 +95,16 @@ class ArchiveRestoreDamageTest {
     }
 
     @Test
+    fun zeroedFirstBytesOfAnImageInTheBackup() {
+        val items = archiveItems(receipts)
+        items.replaceEntry(damaged, 0, damaged.images[0].copyOf().also { it.fill(0, 0, 16) })
+
+        assertSummary(added = 2, failed = 1, restoreItems(items))
+        assertAdded(first, last)
+        assertNotAdded(damaged)
+    }
+
+    @Test
     fun anImageWithABrokenZipCrc_isDamaged_andTheRestIsRead() {
         val bytes = zipBytes(archiveItems(receipts))
         // Flip one byte inside the STORED data of the damaged receipt's first image: its CRC-32 no longer matches.
@@ -197,16 +207,11 @@ class ArchiveRestoreDamageTest {
     }
 
     @Test
-    fun pngBytesInAJpg() {
-        val png = pngBytes(width = 85)
-        val liar = testArchiveReceipt(listOf("jpg" to png))
-        val items = archiveItems(listOf(first, liar, last))
+    fun pngBytesInAJpg_areAddedAsTheyAre() {
+        val mislabelled = testArchiveReceipt(listOf("jpg" to pngBytes(width = 85)))
 
-        val summary = restoreItems(items)
-
-        assertEquals(RestoreSummary(added = 2, failed = 1), summary)
-        assertAdded(first, last)
-        assertNotAdded(liar)
+        assertSummary(added = 3, failed = 0, restoreItems(archiveItems(listOf(first, mislabelled, last))))
+        assertAdded(first, mislabelled, last)
     }
 
     @Test
@@ -242,7 +247,7 @@ class ArchiveRestoreDamageTest {
 
     @Test
     fun aPageThisPhoneCannotReadTheHeaderOf_isRestoredAnyway() {
-        // A valid PNG signature with garbage after it: the size, SHA-256 and format match, but the header check fails.
+        // A valid PNG signature with garbage after it: the size and SHA-256 match, but the header check fails.
         val unreadable = pngSignatureWithGarbage()
         val kept = testArchiveReceipt(listOf("png" to unreadable))
         val summary = restoreItems(archiveItems(listOf(kept)))

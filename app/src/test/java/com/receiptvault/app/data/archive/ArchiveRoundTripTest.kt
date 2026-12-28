@@ -203,4 +203,18 @@ class ArchiveRoundTripTest {
             assertEquals(0, page.ocrAttempts)
         }
     }
+
+    @Test
+    fun aPageWhoseFirstBytesAreDamagedOnThePhone_comesBackAsItWas() {
+        val uuid = vault.scan(noisyJpegBytes(), jpegBytes(width = 48), note = "Warranty")
+        val file = vault.pageFiles(uuid).first()
+        file.writeBytes(file.readBytes().also { it.fill(0, 0, 16) })
+        val original = vault.snapshot()
+        vault.export()
+        vault.wipe()
+
+        assertEquals(RestoreSummary(added = 1), vault.restore(vault.docs.uri("backup.zip")))
+
+        assertEquals(original, vault.snapshot())
+    }
 }
