@@ -16,11 +16,11 @@ import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveExporter
 import com.receiptvault.app.data.archive.ArchiveFormat
 import com.receiptvault.app.data.archive.ArchiveImporter
+import com.receiptvault.app.data.archive.ArchiveProgress
 import com.receiptvault.app.data.archive.ArchiveReader
 import com.receiptvault.app.data.archive.CancelSignal
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportPreview
-import com.receiptvault.app.data.archive.ImportProgress
 import com.receiptvault.app.data.archive.ImportSummary
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -166,7 +166,7 @@ class ArchiveTestVault(
         uri: Uri,
         cancel: CancelSignal = CancelSignal(),
         limits: ArchiveReader.Limits = ArchiveReader.Limits(),
-        onProgress: (ImportProgress) -> Unit = {},
+        onProgress: (ArchiveProgress) -> Unit = {},
     ): ImportSummary = runBlocking { importer(limits).import(uri, cancel, onProgress) }
 
     /** Writes [bytes] as the document [name] and returns its URI. */

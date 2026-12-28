@@ -446,7 +446,7 @@ class ArchiveExportTest {
         )
         val result = runBlocking {
             exporter.export(docs.uri("backup.zip"), cancel) { progress ->
-                if (progress.phase == ExportPhase.READING) cancel.cancel()
+                if (progress.phase == ArchivePhase.READING) cancel.cancel()
             }
         }
 

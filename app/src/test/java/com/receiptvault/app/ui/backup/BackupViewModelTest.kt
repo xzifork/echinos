@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ArchiveJobs
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
@@ -244,8 +245,7 @@ class BackupViewModelTest {
         }
         vm.onConfirmImport()
         val running = vm.await<BackupDialogState.Progress>()
-        assertTrue(running.isImport)
-        assertEquals(BackupPhase.CHECKING, running.phase)
+        assertEquals(ArchivePhase.CHECKING, running.phase)
         assertNull(running.fraction)
 
         vm.onCancel()

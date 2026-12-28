@@ -33,12 +33,6 @@ data class ImportPreview(
     val present: Int,
 )
 
-/** What an import does right now. */
-enum class ImportPhase { CHECKING, ADDING }
-
-/** Phase A: image bytes read of the file's total; phase B: receipts done of those in the file. */
-data class ImportProgress(val phase: ImportPhase, val done: Long, val total: Long)
-
 /**
  * What an import did: the receipts it added, those of the file it found already on this phone (left exactly as they
  * are), and those it could not add. Receipts of the file whose 30 days in the trash are over are neither added nor
@@ -132,7 +126,7 @@ class ArchiveImporter(
      * Imports [uri]. A Cancel in phase A adds nothing and throws [JobCancelledException]; in phase B it stops after the
      * current receipt, and the summary counts what was done.
      */
-    suspend fun import(uri: Uri, cancel: CancelSignal, onProgress: (ImportProgress) -> Unit): ImportSummary =
+    suspend fun import(uri: Uri, cancel: CancelSignal, onProgress: (ArchiveProgress) -> Unit): ImportSummary =
         withContext(ioDispatcher) {
             repository.checkDatabaseUsable()
             if (!cancel.waitAtMost(recognitionWaitMs, awaitRecognitionIdle)) {
@@ -157,12 +151,12 @@ class ArchiveImporter(
         session: ArchiveReader.Session,
         items: List<Item>,
         cancel: CancelSignal,
-        progress: ProgressReports<ImportProgress>,
+        progress: ProgressReports,
     ) {
         val total = session.index.manifest.imageBytes
-        progress.stage(ImportProgress(ImportPhase.CHECKING, 0, total))
+        progress.start(ArchivePhase.CHECKING, total)
         readImages(session, items, cancel) {
-            progress.update(ImportProgress(ImportPhase.CHECKING, session.imageBytesRead, total))
+            progress.update(ArchivePhase.CHECKING, session.imageBytesRead, total)
         }
         // An addition that misses a page in the archive is damaged.
         for ((receiptIndex, pages) in session.missingEntries().groupBy { it.receiptIndex }) {
@@ -271,7 +265,7 @@ class ArchiveImporter(
     private suspend fun phaseB(
         items: List<Item>,
         cancel: CancelSignal,
-        progress: ProgressReports<ImportProgress>,
+        progress: ProgressReports,
     ): ImportSummary {
         var added = 0
         var addedToTrash = 0
@@ -279,7 +273,7 @@ class ArchiveImporter(
         var failed = 0
         var cancelled = false
         val total = items.size.toLong()
-        progress.stage(ImportProgress(ImportPhase.ADDING, 0, total))
+        progress.start(ArchivePhase.ADDING, total)
         for ((index, item) in items.withIndex()) {
             if (cancel.isCancelled) {
                 Log.i(TAG, "Import cancelled after $index of ${items.size} receipts")
@@ -321,7 +315,7 @@ class ArchiveImporter(
                     if (repository.isDatabaseFailed()) break
                 }
             }
-            progress.update(ImportProgress(ImportPhase.ADDING, index + 1L, total))
+            progress.update(ArchivePhase.ADDING, index + 1L, total)
         }
         val summary = ImportSummary(added, addedToTrash, present, failed, cancelled)
         Log.i(TAG, "Import: $summary")

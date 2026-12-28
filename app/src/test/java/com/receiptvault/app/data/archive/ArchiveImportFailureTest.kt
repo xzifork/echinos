@@ -229,12 +229,12 @@ class ArchiveImportFailureTest {
 
     @Test
     fun progressReportsBothPhases() {
-        val phases = mutableListOf<ImportProgress>()
+        val phases = mutableListOf<ArchiveProgress>()
 
         vault.importBackup(backup) { phases += it }
 
-        assertEquals(ImportPhase.CHECKING, phases.first().phase)
-        val adding = phases.filter { it.phase == ImportPhase.ADDING }
+        assertEquals(ArchivePhase.CHECKING, phases.first().phase)
+        val adding = phases.filter { it.phase == ArchivePhase.ADDING }
         assertTrue(adding.isNotEmpty())
         assertEquals(3L, adding.first().total)
     }

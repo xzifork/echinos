@@ -1,5 +1,6 @@
 package com.receiptvault.app.ui.backup
 
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
@@ -11,11 +12,10 @@ import com.receiptvault.app.data.archive.ImportSummary
 object BackupSamples {
     private const val NBSP = " "
 
-    val exportReading = BackupDialogState.Progress(isImport = false, phase = BackupPhase.READING_RECEIPTS, fraction = null)
+    val exportReading = BackupDialogState.Progress(ArchivePhase.READING, fraction = null)
 
     val exportProgress = BackupDialogState.Progress(
-        isImport = false,
-        phase = BackupPhase.WRITING,
+        phase = ArchivePhase.WRITING,
         fraction = 0.4f,
         sizeDone = "165${NBSP}MB",
         sizeTotal = "412${NBSP}MB",
@@ -45,17 +45,16 @@ object BackupSamples {
     val importPreviewNothing = BackupDialogState.ImportQuestion("5 Dec 2026, 14:03", toAdd = 0, present = 52)
 
     /** An import before its first report: the first stage, without an amount. */
-    val importStarting = BackupDialogState.Progress(isImport = true, phase = BackupPhase.CHECKING, fraction = null)
+    val importStarting = BackupDialogState.Progress(ArchivePhase.CHECKING, fraction = null)
 
     val importChecking = BackupDialogState.Progress(
-        isImport = true,
-        phase = BackupPhase.CHECKING,
+        phase = ArchivePhase.CHECKING,
         fraction = 0.5f,
         sizeDone = "205${NBSP}MB",
         sizeTotal = "409${NBSP}MB",
     )
 
-    val importProgress = BackupDialogState.Progress(true, BackupPhase.ADDING, fraction = 0.27f, done = 57, total = 214)
+    val importProgress = BackupDialogState.Progress(ArchivePhase.ADDING, fraction = 0.27f, done = 57, total = 214)
 
     /** Every row of an import's result, with some added to the trash and one that couldn't be added. */
     val importDone = BackupDialogState.ImportDone(ImportSummary(added = 10, addedToTrash = 2, present = 202, failed = 1))

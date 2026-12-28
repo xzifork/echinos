@@ -31,6 +31,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
@@ -126,8 +127,7 @@ class BackupSurfaceTest {
     }
 
     private val exportProgress = BackupDialogState.Progress(
-        isImport = false,
-        phase = BackupPhase.WRITING,
+        phase = ArchivePhase.WRITING,
         fraction = 0.5f,
         sizeDone = "120 MB",
         sizeTotal = "1.2 GB",
@@ -151,7 +151,7 @@ class BackupSurfaceTest {
 
     @Test
     fun exportProgress_beforeItsFirstReport_isTheFirstStage_withoutAnAmount() {
-        show(BackupDialogState.Progress(isImport = false, phase = BackupPhase.READING_RECEIPTS, fraction = null))
+        show(BackupDialogState.Progress(ArchivePhase.READING, fraction = null))
 
         composeRule.onNodeWithTag(BackupTestTags.PHASE).assertTextContains("Reading receipts")
         assertNoText(" of ")
@@ -177,7 +177,7 @@ class BackupSurfaceTest {
         composeRule.onNodeWithTag(BackupTestTags.SURFACE).assertIsDisplayed()
 
         // An import runs: on again.
-        update(BackupDialogState.Progress(true, BackupPhase.CHECKING, fraction = null))
+        update(BackupDialogState.Progress(ArchivePhase.CHECKING, fraction = null))
         assertTrue(screenKeptOn())
         update(null)
         assertFalse(screenKeptOn())
@@ -213,7 +213,7 @@ class BackupSurfaceTest {
 
     @Test
     fun importProgress_addingCountsReceipts_afterTheCheckingStage() {
-        show(BackupDialogState.Progress(true, BackupPhase.ADDING, 0.27f, done = 57, total = 214))
+        show(BackupDialogState.Progress(ArchivePhase.ADDING, 0.27f, done = 57, total = 214))
 
         title().assertTextEquals("Importing")
         assertText("Checking the file")
@@ -225,7 +225,7 @@ class BackupSurfaceTest {
 
     @Test
     fun importProgress_checkingShowsTheSizes() {
-        show(BackupDialogState.Progress(true, BackupPhase.CHECKING, 0.5f, sizeDone = "205 MB", sizeTotal = "409 MB"))
+        show(BackupDialogState.Progress(ArchivePhase.CHECKING, 0.5f, sizeDone = "205 MB", sizeTotal = "409 MB"))
 
         composeRule.onNodeWithTag(BackupTestTags.PHASE)
             .assertTextContains("Checking the file")
@@ -235,7 +235,7 @@ class BackupSurfaceTest {
 
     @Test
     fun anImportBeforeItsFirstReport_isTheCheckingStage_withoutAnAmount_andBackDoesNothing() {
-        show(BackupDialogState.Progress(true, BackupPhase.CHECKING, fraction = null))
+        show(BackupDialogState.Progress(ArchivePhase.CHECKING, fraction = null))
 
         title().assertTextEquals("Importing")
         composeRule.onNodeWithTag(BackupTestTags.PHASE).assertTextContains("Checking the file")

@@ -4,7 +4,6 @@ import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -14,12 +13,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.receiptvault.app.AppContainer
-import com.receiptvault.app.R
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ArchiveJobs
-import com.receiptvault.app.data.archive.ExportPhase
+import com.receiptvault.app.data.archive.ArchivePhase
+import com.receiptvault.app.data.archive.ArchiveProgress
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.ImportPhase
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
 import java.time.Clock
@@ -31,17 +29,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
-/** One numbered stage of an export or import, as the job surface names it. */
-enum class BackupPhase(@param:StringRes val text: Int) {
-    READING_RECEIPTS(R.string.backup_phase_reading_receipts),
-    WRITING(R.string.backup_phase_writing),
-    VERIFYING(R.string.backup_phase_verifying),
-    CHECKING(R.string.backup_phase_checking),
-
-    /** Its amount is "57 of 214 receipts" ([BackupDialogState.Progress.done] of [BackupDialogState.Progress.total]). */
-    ADDING(R.string.backup_phase_adding),
-}
-
 /**
  * What the full-screen job surface shows, ready to display; sizes and the date are formatted. Null (no surface) while
  * [ArchiveJobs] is Idle.
@@ -50,13 +37,13 @@ enum class BackupPhase(@param:StringRes val text: Int) {
 sealed interface BackupDialogState {
     /** A running job: it keeps the screen on and is left only through Cancel. */
     data class Progress(
-        val isImport: Boolean,
-        val phase: BackupPhase,
+        val phase: ArchivePhase,
         /** The current stage's progress from 0 to 1, or null while it is not known (an indeterminate segment). */
         val fraction: Float?,
         /** The sizes of "120 MB of 1.2 GB": done and total; null when there are none. */
         val sizeDone: String? = null,
         val sizeTotal: String? = null,
+        /** The amount of [ArchivePhase.ADDING] instead: "57 of 214 receipts". */
         val done: Int = 0,
         val total: Int = 0,
         val cancelling: Boolean = false,
@@ -191,56 +178,13 @@ class BackupViewModel(
 
     private fun toDialog(state: ArchiveJobState): BackupDialogState? = when (state) {
         ArchiveJobState.Idle -> null
-        is ArchiveJobState.Exporting -> {
-            val progress = state.progress
-            if (progress == null) {
-                // Before the first report: the first stage, indeterminate.
-                BackupDialogState.Progress(false, BackupPhase.READING_RECEIPTS, fraction = null, cancelling = state.cancelling)
-            } else {
-                // One segment per stage; the amount and the fraction are those of the current stage.
-                BackupDialogState.Progress(
-                    isImport = false,
-                    phase = when (progress.phase) {
-                        ExportPhase.READING -> BackupPhase.READING_RECEIPTS
-                        ExportPhase.WRITING -> BackupPhase.WRITING
-                        ExportPhase.VERIFYING -> BackupPhase.VERIFYING
-                    },
-                    fraction = fraction(progress.bytesDone, progress.bytesTotal),
-                    sizeDone = size(progress.bytesDone, progress.bytesTotal),
-                    sizeTotal = size(progress.bytesTotal, progress.bytesTotal),
-                    cancelling = state.cancelling,
-                )
-            }
-        }
+        is ArchiveJobState.Running -> toDialog(state.progress, state.cancelling)
         ArchiveJobState.ImportChecking -> BackupDialogState.ReadingFile
         is ArchiveJobState.ImportReady -> BackupDialogState.ImportQuestion(
             exportDate = formatDate(state.preview.exportedAt.epochMillis),
             toAdd = state.preview.toAdd,
             present = state.preview.present,
         )
-        is ArchiveJobState.Importing -> {
-            val progress = state.progress
-            when {
-                progress == null ->
-                    BackupDialogState.Progress(true, BackupPhase.CHECKING, fraction = null, cancelling = state.cancelling)
-                progress.phase == ImportPhase.CHECKING -> BackupDialogState.Progress(
-                    isImport = true,
-                    phase = BackupPhase.CHECKING,
-                    fraction = fraction(progress.done, progress.total),
-                    sizeDone = size(progress.done, progress.total),
-                    sizeTotal = size(progress.total, progress.total),
-                    cancelling = state.cancelling,
-                )
-                else -> BackupDialogState.Progress(
-                    isImport = true,
-                    phase = BackupPhase.ADDING,
-                    fraction = fraction(progress.done, progress.total),
-                    done = progress.done.toInt(),
-                    total = progress.total.toInt(),
-                    cancelling = state.cancelling,
-                )
-            }
-        }
         is ArchiveJobState.ExportFinished -> when (val result = state.result) {
             is ExportResult.Saved -> BackupDialogState.ExportSaved(
                 receipts = result.receiptCount,
@@ -263,10 +207,22 @@ class BackupViewModel(
         )
     }
 
-    /** [bytes] formatted, or null when the stage has no total. */
-    private fun size(bytes: Long, total: Long): String? = if (total <= 0) null else formatSize(bytes)
-
-    private fun fraction(done: Long, total: Long): Float = if (total <= 0) 1f else (done.toFloat() / total).coerceIn(0f, 1f)
+    private fun toDialog(progress: ArchiveProgress, cancelling: Boolean): BackupDialogState.Progress {
+        val (phase, done, total) = progress
+        val fraction = when (total) {
+            null -> null
+            0L -> 1f
+            else -> (done.toFloat() / total).coerceIn(0f, 1f)
+        }
+        return when {
+            // Nothing reported yet, or nothing to do in this stage: no amount.
+            total == null || total == 0L -> BackupDialogState.Progress(phase, fraction, cancelling = cancelling)
+            phase == ArchivePhase.ADDING ->
+                BackupDialogState.Progress(phase, fraction, done = done.toInt(), total = total.toInt(), cancelling = cancelling)
+            else ->
+                BackupDialogState.Progress(phase, fraction, formatSize(done), formatSize(total), cancelling = cancelling)
+        }
+    }
 
     companion object {
         private val FILE_TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("uuuu-MM-dd-HHmm")

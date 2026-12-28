@@ -16,8 +16,8 @@ sealed interface ArchiveJobState {
     /** No dialog. */
     data object Idle : ArchiveJobState
 
-    /** An export runs; [progress] is null until its first report. [cancelling] once Cancel was tapped. */
-    data class Exporting(val progress: ExportProgress? = null, val cancelling: Boolean = false) : ArchiveJobState
+    /** An export or an import runs. [cancelling] once Cancel was tapped. */
+    data class Running(val progress: ArchiveProgress, val cancelling: Boolean = false) : ArchiveJobState
 
     /** Saved, cancelled or failed. Stays until the owner taps Done or OK. */
     data class ExportFinished(val result: ExportResult) : ArchiveJobState
@@ -30,9 +30,6 @@ sealed interface ArchiveJobState {
 
     /** The file cannot be imported; nothing on the phone was changed. Stays until OK. */
     data class ImportRefused(val reason: ImportRefusal, val bytesToFree: Long = 0) : ArchiveJobState
-
-    /** An import runs; [progress] is null until its first report. [cancelling] once Cancel was tapped. */
-    data class Importing(val progress: ImportProgress? = null, val cancelling: Boolean = false) : ArchiveJobState
 
     /** Stays until the owner taps OK. */
     data class ImportFinished(val summary: ImportSummary) : ArchiveJobState
@@ -76,13 +73,11 @@ class ArchiveJobs(
         synchronized(lock) {
             if (_state.value != ArchiveJobState.Idle) return false
             cancel = signal
-            _state.value = ArchiveJobState.Exporting()
+            _state.value = ArchiveJobState.Running(ArchiveProgress(ArchivePhase.READING))
         }
         scope.launch {
             val result = try {
-                exporter.export(uri, signal) { progress ->
-                    _state.update { if (it is ArchiveJobState.Exporting) it.copy(progress = progress) else it }
-                }
+                exporter.export(uri, signal, ::showProgress)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -126,19 +121,19 @@ class ArchiveJobs(
             if (ready.preview.toAdd == 0) return false
             uri = ready.uri
             cancel = signal
-            _state.value = ArchiveJobState.Importing()
+            _state.value = ArchiveJobState.Running(ArchiveProgress(ArchivePhase.CHECKING))
         }
         scope.launch {
-            _state.value = importStep {
-                ArchiveJobState.ImportFinished(
-                    importer.import(uri, signal) { progress ->
-                        _state.update { if (it is ArchiveJobState.Importing) it.copy(progress = progress) else it }
-                    },
-                )
-            }
+            _state.value = importStep { ArchiveJobState.ImportFinished(importer.import(uri, signal, ::showProgress)) }
         }
         return true
     }
+
+    private fun showProgress(progress: ArchiveProgress) = updateRunning { it.copy(progress = progress) }
+
+    /** Atomic, so a job that finishes meanwhile keeps its finished state. */
+    private fun updateRunning(change: (ArchiveJobState.Running) -> ArchiveJobState.Running) =
+        _state.update { if (it is ArchiveJobState.Running) change(it) else it }
 
     /** The state after [step], the check or the import of a file, also when it throws. */
     private suspend fun importStep(step: suspend () -> ArchiveJobState): ArchiveJobState = try {
@@ -164,16 +159,9 @@ class ArchiveJobs(
     fun cancel() {
         synchronized(lock) {
             when (_state.value) {
-                is ArchiveJobState.Exporting, is ArchiveJobState.Importing -> {
+                is ArchiveJobState.Running -> {
                     cancel?.cancel()
-                    // Atomic, so a job that finishes meanwhile keeps its finished state.
-                    _state.update {
-                        when (it) {
-                            is ArchiveJobState.Exporting -> it.copy(cancelling = true)
-                            is ArchiveJobState.Importing -> it.copy(cancelling = true)
-                            else -> it
-                        }
-                    }
+                    updateRunning { it.copy(cancelling = true) }
                 }
                 ArchiveJobState.ImportChecking -> {
                     cancel?.cancel()

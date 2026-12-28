@@ -397,7 +397,7 @@ class MainActivityBackupTest {
         composeRule.onAllNodesWithText(string(R.string.scan_unavailable_title)).assertCountEquals(0)
         composeRule.onAllNodesWithTag(HomeTestTags.MENU).assertCountEquals(0)
         assertNull(shadowOf(composeRule.activity).nextStartedActivityForResult)
-        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Exporting)
+        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Running)
         // The list is not in the accessibility tree while the surface covers it (the merged tree, like TalkBack's,
         // leaves out what clearAndSetSemantics replaced).
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)
@@ -409,7 +409,7 @@ class MainActivityBackupTest {
         dispatchBack()
         assertStillInTheApp()
         composeRule.onNodeWithTag(BackupTestTags.SURFACE).assertIsDisplayed()
-        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Exporting)
+        assertTrue(container.archiveJobs.state.value is ArchiveJobState.Running)
 
         // And on its result.
         finishHeldExport()

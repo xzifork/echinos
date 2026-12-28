@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.receiptvault.app.R
+import com.receiptvault.app.data.archive.ArchivePhase
 import com.receiptvault.app.data.archive.ExportResult
 import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.data.archive.ImportSummary
@@ -213,36 +214,35 @@ private fun KeepScreenOn() {
     }
 }
 
-/**
- * The stages of a job and where [phase] stands among them: an export has three (reading, saving, checking), an import
- * two (checking, adding).
- */
-internal fun backupStageStates(isImport: Boolean, phase: BackupPhase): List<Pair<BackupPhase, StageState>> {
-    val phases = if (isImport) {
-        listOf(BackupPhase.CHECKING, BackupPhase.ADDING)
-    } else {
-        listOf(BackupPhase.READING_RECEIPTS, BackupPhase.WRITING, BackupPhase.VERIFYING)
-    }
-    val current = phases.indexOf(phase)
-    return phases.mapIndexed { index, stage ->
+/** The stages of the job that [phase] belongs to, and where it stands among them. */
+internal fun backupStageStates(phase: ArchivePhase): List<Pair<ArchivePhase, StageState>> =
+    ArchivePhase.entries.filter { it.isImport == phase.isImport }.map { stage ->
         stage to when {
-            index < current -> StageState.Done
-            index == current -> StageState.Current
+            stage < phase -> StageState.Done
+            stage == phase -> StageState.Current
             else -> StageState.Upcoming
         }
     }
-}
+
+private val ArchivePhase.text: Int
+    @StringRes get() = when (this) {
+        ArchivePhase.READING -> R.string.backup_phase_reading_receipts
+        ArchivePhase.WRITING -> R.string.backup_phase_writing
+        ArchivePhase.VERIFYING -> R.string.backup_phase_verifying
+        ArchivePhase.CHECKING -> R.string.backup_phase_checking
+        ArchivePhase.ADDING -> R.string.backup_phase_adding
+    }
 
 @Composable
 private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> Unit) {
     val amount = when {
-        state.phase == BackupPhase.ADDING ->
+        state.phase == ArchivePhase.ADDING ->
             pluralStringResource(R.plurals.backup_progress_receipts, state.total, state.done, state.total)
         state.sizeDone != null && state.sizeTotal != null ->
             stringResource(R.string.backup_progress_size, state.sizeDone, state.sizeTotal)
         else -> null
     }
-    val stages = backupStageStates(state.isImport, state.phase).map { (phase, stageState) ->
+    val stages = backupStageStates(state.phase).map { (phase, stageState) ->
         val current = stageState == StageState.Current
         JobStage(
             label = stringResource(phase.text),
@@ -251,9 +251,10 @@ private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> U
             progress = if (current) state.fraction else null,
         )
     }
+    val isImport = state.phase.isImport
     JobSurface(
-        title = stringResource(if (state.isImport) R.string.backup_import_title else R.string.export_title),
-        icon = if (state.isImport) R.drawable.ic_down else R.drawable.ic_up,
+        title = stringResource(if (isImport) R.string.backup_import_title else R.string.export_title),
+        icon = if (isImport) R.drawable.ic_down else R.drawable.ic_up,
         footer = { NoticeCard(R.drawable.ic_phone, stringResource(R.string.backup_keep_open)) },
         bottomBar = {
             AppButton(

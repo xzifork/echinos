@@ -72,12 +72,12 @@ class ArchiveJobsTest {
         holdExports()
 
         assertTrue(jobs.startExport(vault.docs.uri("a.zip")))
-        await<ArchiveJobState.Exporting>()
+        await<ArchiveJobState.Running>()
         assertFalse(jobs.startExport(vault.docs.uri("b.zip")))
         assertFalse(jobs.checkImport(vault.docs.uri("a.zip")))
         assertFalse(jobs.confirmImport())
         jobs.acknowledge()
-        assertTrue(jobs.state.value is ArchiveJobState.Exporting)
+        assertTrue(jobs.state.value is ArchiveJobState.Running)
 
         release.countDown()
         val finished = await<ArchiveJobState.ExportFinished>()
@@ -131,7 +131,7 @@ class ArchiveJobsTest {
 
         assertTrue(stuckJobs.startExport(vault.docs.uri("new.zip")))
         runBlocking { withTimeout(20_000) { stuckJobs.state.first { it is ArchiveJobState.ExportFinished } } }
-        assertTrue(shownWhenReported.single() is ArchiveJobState.Exporting)
+        assertFalse((shownWhenReported.single() as ArchiveJobState.Running).progress.phase.isImport)
         stuckJobs.acknowledge()
 
         assertTrue(stuckJobs.checkImport(vault.docs.uri("backup.zip")))
@@ -140,7 +140,7 @@ class ArchiveJobsTest {
         assertTrue(stuckJobs.confirmImport())
         runBlocking { withTimeout(20_000) { stuckJobs.state.first { it is ArchiveJobState.ImportRefused } } }
         assertEquals(2, shownWhenReported.size)
-        assertTrue(shownWhenReported.last() is ArchiveJobState.Importing)
+        assertTrue((shownWhenReported.last() as ArchiveJobState.Running).progress.phase.isImport)
     }
 
     @Test
@@ -228,7 +228,7 @@ class ArchiveJobsTest {
         assertTrue(reading.await(20, TimeUnit.SECONDS))
 
         importJobs.cancel()
-        assertTrue((importJobs.state.value as ArchiveJobState.Importing).cancelling)
+        assertTrue((importJobs.state.value as ArchiveJobState.Running).cancelling)
         release.countDown()
 
         val finished = runBlocking { withTimeout(20_000) { importJobs.state.first { it is ArchiveJobState.ImportFinished } } }
@@ -247,10 +247,10 @@ class ArchiveJobsTest {
         val uri = vault.document("a.zip", ByteArray(0))
         holdExports()
         assertTrue(jobs.startExport(uri))
-        await<ArchiveJobState.Exporting>()
+        await<ArchiveJobState.Running>()
 
         jobs.cancel()
-        assertTrue((jobs.state.value as ArchiveJobState.Exporting).cancelling)
+        assertTrue((jobs.state.value as ArchiveJobState.Running).cancelling)
         release.countDown()
 
         // "Export cancelled" stays until OK; the unfinished file is deleted.
