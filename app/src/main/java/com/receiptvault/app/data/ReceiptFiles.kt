@@ -57,9 +57,6 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
     /** A new receipt identity: random UUID v4, canonical lowercase. */
     fun newReceiptUuid(): String = UUID.randomUUID().toString()
 
-    /** A new random page file name, `<lowercase-uuid>.<extension>`. */
-    fun newPageFileName(extension: String = EXTENSION_JPG): String = pageFileName(newPageUuid(), extension)
-
     /** A new page identity (random UUID v4, canonical lowercase): the base of its staged and final file names. */
     fun newPageUuid(): String = UUID.randomUUID().toString()
 
@@ -228,19 +225,12 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         const val RECEIPTS_DIR = "receipts"
         const val STAGING_DIR = "staging"
         const val PENDING_DELETES_DIR = "pending-deletes"
-        const val EXTENSION_JPG = "jpg"
-        const val EXTENSION_PNG = "png"
-        const val EXTENSION_WEBP = "webp"
-        const val EXTENSION_HEIC = "heic"
 
         /** A page being copied into staging; never a valid page name. */
         private const val PART_EXTENSION = "part"
 
-        /**
-         * Extensions a page file may have (lowercase). An extension is never removed once released, because stored
-         * files and backup archives use it.
-         */
-        val KNOWN_EXTENSIONS: Set<String> = setOf(EXTENSION_JPG, EXTENSION_PNG, EXTENSION_WEBP, EXTENSION_HEIC)
+        /** Extensions a page file may have (lowercase): those of [ImageFormat]. */
+        val KNOWN_EXTENSIONS: Set<String> = ImageFormat.entries.mapTo(LinkedHashSet()) { it.extension }
 
         /** True if [value] is a canonical lowercase UUID string. */
         fun isCanonicalUuid(value: String): Boolean =

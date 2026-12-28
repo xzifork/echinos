@@ -6,7 +6,9 @@ import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Immutable
 import androidx.core.content.FileProvider
+import com.receiptvault.app.data.ImageFormat
 import com.receiptvault.app.data.ReceiptShareProvider
+import com.receiptvault.app.data.SharedPage
 import java.io.File
 import java.io.FileInputStream
 import java.io.IOException
@@ -28,22 +30,19 @@ data class SharePageCheck(
     val readable: Boolean,
 )
 
-/** A page that is shared: its file, the name other apps see, and its MIME type. */
-@Immutable
-data class SharedPage(val number: Int, val file: File, val displayName: String, val mimeType: String)
-
 /** What tapping Share leads to. */
 sealed interface SharePlan {
     /** No page can be read, or the receipt has no stored pages: "No images to share.", no share sheet. */
     data object NoImages : SharePlan
 
-    /**
-     * The readable [pages] in page order; pages that cannot be read are left out without a question.
-     */
+    /** The readable [pages] in page order; pages that cannot be read are left out without a question. */
     @Immutable
     data class Ready(val pages: List<SharedPage>) : SharePlan {
+        /** Every MIME type among the pages, once. */
+        val mimeTypes: List<String> get() = pages.map { it.mimeType }.distinct()
+
         /** The share's type: the pages' common MIME type, or the generic image type when their formats differ. */
-        val mimeType: String get() = pages.map { it.mimeType }.distinct().singleOrNull() ?: ShareRequest.MIXED_IMAGES
+        val mimeType: String get() = mimeTypes.singleOrNull() ?: ShareRequest.MIXED_IMAGES
     }
 }
 
@@ -72,8 +71,8 @@ object ShareRequest {
 
     /**
      * A page can be shared when its file exists, is a regular file (not a link or a directory), is not empty and opens
-     * for reading ([open]; replaced only by tests). ③a's header check is not used: a page this phone cannot decode is
-     * still the stored original, and another app may show it.
+     * for reading ([open]; replaced only by tests). The image header is not checked, unlike when a photo is imported: a
+     * page this phone cannot decode is still the stored original, and another app may show it.
      */
     fun isReadable(file: File, open: (File) -> InputStream = ::FileInputStream): Boolean = try {
         val path = file.toPath()
@@ -95,9 +94,9 @@ object ShareRequest {
         val total = pages.size
         val shared = pages.mapNotNull { page ->
             val file = page.file?.takeIf { page.readable } ?: return@mapNotNull null
-            val extension = file.name.substringAfterLast('.', missingDelimiterValue = "")
-            val mimeType = ReceiptShareProvider.mimeTypeOf(extension) ?: return@mapNotNull null
-            SharedPage(page.number, file, displayName(capturedAtMillis, zone, page.number, total, extension), mimeType)
+            val format = ImageFormat.ofFileName(file.name) ?: return@mapNotNull null
+            val displayName = displayName(capturedAtMillis, zone, page.number, total, format.extension)
+            SharedPage(page.number, file, displayName, format.mimeType)
         }
         return if (shared.isEmpty()) SharePlan.NoImages else SharePlan.Ready(shared)
     }
@@ -109,12 +108,7 @@ object ShareRequest {
      */
     fun displayName(capturedAtMillis: Long, zone: ZoneId, number: Int, total: Int, extension: String): String {
         val time = NAME_TIME.format(Instant.ofEpochMilli(capturedAtMillis).atZone(zone))
-        val page = if (total > 1) {
-            val width = if (total >= 10) total.toString().length else 1
-            "-page-${number.toString().padStart(width, '0')}-of-$total"
-        } else {
-            ""
-        }
+        val page = if (total > 1) "-page-${number.toString().padStart("$total".length, '0')}-of-$total" else ""
         return "receipt-$time$page.$extension"
     }
 
@@ -132,8 +126,7 @@ object ShareRequest {
             Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         }
         intent.type = plan.mimeType
-        val mimeTypes = plan.pages.map { it.mimeType }.distinct().toTypedArray()
-        intent.clipData = ClipData(null, mimeTypes, ClipData.Item(uris.first())).apply {
+        intent.clipData = ClipData(null, plan.mimeTypes.toTypedArray(), ClipData.Item(uris.first())).apply {
             uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         // Replaces every flag: read only; never write, persistable or prefix grants.

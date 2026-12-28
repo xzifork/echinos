@@ -71,18 +71,18 @@ class GallerySaverTest {
 
     private fun saver() = GallerySaver(context.contentResolver, { collection }, { free }, GallerySaver.relativePathFor(context))
 
-    private fun page(number: Int, total: Int, bytes: ByteArray = jpegBytes(color = 0xFF000000.toInt() + number), extension: String = "jpg"): GalleryPage {
+    private fun page(number: Int, total: Int, bytes: ByteArray = jpegBytes(color = 0xFF000000.toInt() + number), extension: String = "jpg"): SharedPage {
         val file = files.pageFile(receiptUuid, "${UUID.randomUUID()}.$extension").apply {
             parentFile!!.mkdirs()
             writeBytes(bytes)
         }
         val mime = if (extension == "png") "image/png" else "image/jpeg"
-        return GalleryPage(number, file, "receipt-2026-11-03-1910-page-$number-of-$total.$extension", mime)
+        return SharedPage(number, file, "receipt-2026-11-03-1910-page-$number-of-$total.$extension", mime)
     }
 
     private fun threePages() = listOf(page(1, 3), page(2, 3, pngBytes(), "png"), page(3, 3))
 
-    private fun save(pages: List<GalleryPage>): GallerySaveResult = runBlocking { saver().save(pages) }
+    private fun save(pages: List<SharedPage>): GallerySaveResult = runBlocking { saver().save(pages) }
 
     private fun ours(): List<Long> = media.items.keys.filter { it != earlier }
 

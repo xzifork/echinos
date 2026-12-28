@@ -42,17 +42,16 @@ class ReceiptFilesTest {
         repeat(20) {
             val newUuid = files.newReceiptUuid()
             assertTrue(newUuid, ReceiptFiles.isCanonicalUuid(newUuid))
-            val name = files.newPageFileName()
-            assertTrue(name, ReceiptFiles.isValidPageFileName(name))
-            assertTrue(name.endsWith(".jpg"))
+            val newPageUuid = files.newPageUuid()
+            assertTrue(newPageUuid, ReceiptFiles.isCanonicalUuid(newPageUuid))
         }
         for (extension in listOf("jpg", "png", "webp", "heic")) {
-            val name = files.newPageFileName(extension)
+            val name = files.pageFileName(files.newPageUuid(), extension)
             assertTrue(name, ReceiptFiles.isValidPageFileName(name))
             assertTrue(name.endsWith(".$extension"))
         }
         for (extension in listOf("avif", "gif", "jpeg", "JPG", "part", "")) {
-            assertThrows(extension, IllegalArgumentException::class.java) { files.newPageFileName(extension) }
+            assertThrows(extension, IllegalArgumentException::class.java) { files.pageFileName(files.newPageUuid(), extension) }
         }
     }
 

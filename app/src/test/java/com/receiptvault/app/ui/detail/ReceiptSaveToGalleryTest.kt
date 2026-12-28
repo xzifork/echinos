@@ -29,13 +29,13 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
-import com.receiptvault.app.data.GalleryPage
 import com.receiptvault.app.data.GallerySaveResult
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.SharedPage
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pagesOfReceipt
@@ -88,11 +88,11 @@ class ReceiptSaveToGalleryTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Every call of the stand-in gallery, and what it answers. */
-    private val saved = mutableListOf<List<GalleryPage>>()
-    private var answer: suspend (List<GalleryPage>) -> GallerySaveResult = { GallerySaveResult.Saved(it.size) }
+    private val saved = mutableListOf<List<SharedPage>>()
+    private var answer: suspend (List<SharedPage>) -> GallerySaveResult = { GallerySaveResult.Saved(it.size) }
 
     /** The stand-in for GallerySaver.save. */
-    private val saveToGallery: suspend (List<GalleryPage>) -> GallerySaveResult = { pages ->
+    private val saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult = { pages ->
         saved += pages
         answer(pages)
     }

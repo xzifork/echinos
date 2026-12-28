@@ -16,7 +16,6 @@ import androidx.savedstate.SavedState
 import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import com.receiptvault.app.AppContainer
-import com.receiptvault.app.data.GalleryPage
 import com.receiptvault.app.data.GallerySaveResult
 import com.receiptvault.app.data.OcrStatus
 import com.receiptvault.app.data.ReadingState
@@ -25,6 +24,7 @@ import com.receiptvault.app.data.ReceiptPageEntity
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptWithPages
+import com.receiptvault.app.data.SharedPage
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.data.TrashedRef
@@ -275,7 +275,7 @@ class ReceiptDetailViewModel(
     private val writeScope: CoroutineScope,
     private val onLoadFailed: () -> Unit,
     /** Copies pages to the gallery, all or nothing ([com.receiptvault.app.data.GallerySaver.save]). */
-    private val saveToGallery: suspend (List<GalleryPage>) -> GallerySaveResult,
+    private val saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
     /** What unread pages wait for ([com.receiptvault.app.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
     /** The phone's region now, for the likely values the editor offers. */
@@ -756,9 +756,8 @@ class ReceiptDetailViewModel(
                 // The screen may have moved on while the files were checked (a write, the editor, another
                 // question): then nothing is saved.
                 if (!saveStillWanted()) return@launch
-                val pages = plan.pages.map { GalleryPage(it.number, it.file, it.displayName, it.mimeType) }
                 val result = try {
-                    saveToGallery(pages)
+                    saveToGallery(plan.pages)
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1007,7 +1006,7 @@ class ReceiptDetailViewModel(
             clock: Clock,
             writeScope: CoroutineScope,
             onLoadFailed: () -> Unit,
-            saveToGallery: suspend (List<GalleryPage>) -> GallerySaveResult,
+            saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
             reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
         ): ViewModelProvider.Factory = viewModelFactory {
             initializer {
