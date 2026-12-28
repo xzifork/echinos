@@ -2,10 +2,10 @@ package com.receiptvault.app.data.archive
 
 import java.time.DateTimeException
 import java.time.Instant
-import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
 /**
  * The one place that formats and parses the backup archive's times. Pure Kotlin (plain JUnit tests).
@@ -29,18 +29,14 @@ object TimeCodec {
      * digits (never a sub-millisecond part), then `Z` or `±HH:MM` (never offset seconds).
      */
     private val PATTERN = Regex(
-        """(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|[+-]\d{2}:\d{2})""",
+        """\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})""",
     )
 
     /** Whether [epochMillis] written with [offsetMinutes] fits the format (offset within ±18:00, year 0001–9999). */
     fun canFormat(epochMillis: Long, offsetMinutes: Int): Boolean {
         if (offsetMinutes < -MAX_OFFSET_MINUTES || offsetMinutes > MAX_OFFSET_MINUTES) return false
         val year = try {
-            LocalDateTime.ofEpochSecond(
-                Math.floorDiv(epochMillis, 1000L),
-                0,
-                ZoneOffset.ofTotalSeconds(offsetMinutes * 60),
-            ).year
+            atOffset(epochMillis, offsetMinutes).year
         } catch (e: DateTimeException) {
             return false
         }
@@ -53,9 +49,11 @@ object TimeCodec {
     /** [epochMillis] as local time with [offsetMinutes] (for `captured_at`, its own recorded offset). */
     fun format(epochMillis: Long, offsetMinutes: Int): String {
         require(canFormat(epochMillis, offsetMinutes)) { "Time $epochMillis with offset $offsetMinutes cannot be written" }
-        return OffsetDateTime.ofInstant(Instant.ofEpochMilli(epochMillis), ZoneOffset.ofTotalSeconds(offsetMinutes * 60))
-            .format(FORMATTER)
+        return atOffset(epochMillis, offsetMinutes).format(FORMATTER)
     }
+
+    private fun atOffset(epochMillis: Long, offsetMinutes: Int): OffsetDateTime =
+        Instant.ofEpochMilli(epochMillis).atOffset(ZoneOffset.ofTotalSeconds(offsetMinutes * 60))
 
     /**
      * Parses [text] strictly, or returns null when it is not a valid time of the format: no offset, more than three
@@ -63,39 +61,13 @@ object TimeCodec {
      * hour 24), or any other deviation.
      */
     fun parse(text: String): ParsedTime? {
-        val match = PATTERN.matchEntire(text) ?: return null
-        val (year, month, day, hour, minute, second) = match.destructured
-        val fraction = match.groupValues[7]
-        val offsetText = match.groupValues[8]
-        val offsetMinutes = parseOffsetMinutes(offsetText) ?: return null
-        return try {
-            val local = LocalDateTime.of(
-                year.toInt(),
-                month.toInt(),
-                day.toInt(),
-                hour.toInt(),
-                minute.toInt(),
-                second.toInt(),
-                if (fraction.isEmpty()) 0 else fraction.padEnd(3, '0').toInt() * 1_000_000,
-            )
-            if (local.year < 1) return null
-            val instant = local.toInstant(ZoneOffset.ofTotalSeconds(offsetMinutes * 60))
-            ParsedTime(instant.toEpochMilli(), offsetMinutes)
-        } catch (e: DateTimeException) {
-            null
-        } catch (e: ArithmeticException) {
-            null
+        if (!PATTERN.matches(text)) return null
+        val time = try {
+            OffsetDateTime.parse(text)
+        } catch (e: DateTimeParseException) {
+            return null
         }
-    }
-
-    private fun parseOffsetMinutes(text: String): Int? {
-        if (text == "Z") return 0
-        val sign = if (text[0] == '-') -1 else 1
-        val hours = text.substring(1, 3).toInt()
-        val minutes = text.substring(4, 6).toInt()
-        if (minutes > 59) return null
-        val total = hours * 60 + minutes
-        if (total > MAX_OFFSET_MINUTES) return null
-        return sign * total
+        if (time.year < 1) return null
+        return ParsedTime(time.toInstant().toEpochMilli(), time.offset.totalSeconds / 60)
     }
 }
