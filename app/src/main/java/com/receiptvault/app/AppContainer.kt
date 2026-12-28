@@ -230,11 +230,11 @@ class AppContainer(
             }
             // Only from Opening: a corruption report or a failed safety copy during the open has already set the
             // status, which must stay.
-            val ready = opened && _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.Ready)
-            if (!ready) {
-                _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.Failed)
-                return@launch
-            }
+            _databaseStatus.compareAndSet(
+                DatabaseStatus.Opening,
+                if (opened) DatabaseStatus.Ready else DatabaseStatus.Failed,
+            )
+            if (_databaseStatus.value != DatabaseStatus.Ready) return@launch
             // Text recognition reads the pages left from earlier starts now, and again whenever an export or import
             // ends (it pauses while one runs). It writes only the OCR columns and what the rules found, so it also runs in
             // a start that needed a safety copy.
@@ -245,20 +245,22 @@ class AppContainer(
                 Log.i(TAG, "This start needed a safety copy before opening; nothing is deleted automatically now")
                 return@launch
             }
-            try {
+            logFailure("Could not finish interrupted deletes; retrying at the next start") {
                 receiptRepository.finishPendingDeletes()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "Could not finish interrupted deletes; retrying at the next start", e)
             }
-            try {
+            logFailure("The trash purge stopped; the rest is purged at a later start") {
                 receiptRepository.purgeExpiredTrash()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.e(TAG, "The trash purge stopped; the rest is purged at a later start", e)
             }
+        }
+    }
+
+    private suspend fun logFailure(message: String, work: suspend () -> Unit) {
+        try {
+            work()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, message, e)
         }
     }
 
