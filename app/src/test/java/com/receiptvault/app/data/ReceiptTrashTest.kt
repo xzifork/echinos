@@ -8,13 +8,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
-import com.receiptvault.app.testutil.filesBelow
+import com.receiptvault.app.testutil.assertSameBytes
+import com.receiptvault.app.testutil.bytesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pagesOfReceipt
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
-import java.io.File
 import java.time.Duration
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -30,7 +30,6 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -95,9 +94,6 @@ class ReceiptTrashTest {
 
     private fun row(uuid: String) = database.findReceiptByUuid(uuid)!!
 
-    private fun bytesBelow(dir: File): Map<String, ByteArray> =
-        filesBelow(dir).associateWith { File(dir, it).readBytes() }
-
     // --- Move to trash ---
 
     @Test
@@ -113,9 +109,7 @@ class ReceiptTrashTest {
 
         assertEquals(before.copy(deletedAt = clock.millis()), row(uuid))
         assertEquals(pages, database.pagesOfReceipt(id))
-        val after = bytesBelow(files.receiptDir(uuid))
-        assertEquals(bytes.keys, after.keys)
-        bytes.forEach { (name, content) -> assertArrayEquals(content, after.getValue(name)) }
+        assertSameBytes(bytes, files.receiptDir(uuid))
         assertFalse("No marker: moving to the trash is not deleting", files.pendingDeletesRoot.exists())
         assertEquals(listOf(otherId), repo.observeReceiptList().first().map { it.id })
         val trash = repo.observeTrash().first().single()

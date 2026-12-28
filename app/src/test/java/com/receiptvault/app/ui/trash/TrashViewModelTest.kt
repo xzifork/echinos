@@ -22,6 +22,7 @@ import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
+import com.receiptvault.app.testutil.awaitTrue
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -117,14 +118,6 @@ class TrashViewModelTest {
         runBlocking { withTimeout(10_000) { rows.first { it != null && predicate(it) }!! } }
 
     private fun TrashViewModel.awaitMessage(): TrashMessage = runBlocking { withTimeout(10_000) { messages.first() } }
-
-    private fun awaitTrue(message: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out waiting: $message" }
-            Thread.sleep(10)
-        }
-    }
 
     @Test
     fun rows_areMostRecentlyTrashedFirst_withTheDaysLeftFromTheClock() {

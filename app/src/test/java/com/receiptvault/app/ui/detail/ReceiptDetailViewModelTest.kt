@@ -24,6 +24,7 @@ import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
+import com.receiptvault.app.testutil.awaitTrue
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -140,14 +141,6 @@ class ReceiptDetailViewModelTest {
 
     private fun ReceiptDetailViewModel.awaitLoaded(): ReceiptDetail =
         (awaitContent { it is DetailContent.Loaded } as DetailContent.Loaded).receipt
-
-    private fun awaitTrue(message: String, condition: () -> Boolean) {
-        val deadline = System.currentTimeMillis() + 10_000
-        while (!condition()) {
-            check(System.currentTimeMillis() < deadline) { "Timed out waiting: $message" }
-            Thread.sleep(10)
-        }
-    }
 
     private fun insertRaw(sql: String) = database.openHelper.writableDatabase.execSQL(sql)
 

@@ -8,7 +8,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.AppContainer
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
-import com.receiptvault.app.testutil.filesBelow
+import com.receiptvault.app.testutil.assertSameBytes
+import com.receiptvault.app.testutil.bytesBelow
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.pagesOfReceipt
@@ -23,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.After
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -109,14 +109,6 @@ class ReceiptDeleteTest {
     }
 
     private suspend fun savedInTrash(pages: Int): Pair<Saved, TrashedRef> = saveReceipt(pages).let { it to trash(it) }
-
-    private fun bytesBelow(dir: File): Map<String, ByteArray> =
-        filesBelow(dir).associateWith { File(dir, it).readBytes() }
-
-    private fun assertSameBytes(expected: Map<String, ByteArray>, dir: File) {
-        assertEquals(expected.keys, filesBelow(dir).toSet())
-        expected.forEach { (name, bytes) -> assertArrayEquals(name, bytes, File(dir, name).readBytes()) }
-    }
 
     /** The receipt's row and page rows are gone, and so is every one of its files and its directory. */
     private fun assertCompletelyGone(saved: Saved) {
