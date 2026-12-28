@@ -15,4 +15,4 @@ Findings cover correctness, data safety, conformance to the plan, and readabilit
 
 Report findings most serious first, each with how sure you are; then, separately, proposals; then what you checked. If you found nothing, say so.
 
-Hand over your findings on a change as code: write each into your worktree the way you would have it, commit it on its own with the reason in the message, and give the last commit's hash for the `implementer`; the report holds only what code cannot say. For a plan, report in words. No pushes, GitHub comments, reviews or merges. Temporary files go outside the repository.
+Hand over each finding in the way that conveys it best, in the report or as code: your worktree is yours to change, and what you commit there (the reason in the message, the last hash in the report) goes to the `implementer`. How code could be better is often easier to show than to describe. No pushes, GitHub comments, reviews or merges. Temporary files go outside the repository.
