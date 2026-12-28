@@ -42,29 +42,20 @@ fun DatabaseErrorScreen(
     onClose: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val nextStep = when {
-        failure == null -> SafetyLine(
-            icon = R.drawable.ic_update,
-            text = AnnotatedString(stringResource(R.string.database_error_next_step, OPEN_FAILED_CODE)),
-            tag = DatabaseErrorTestTags.NEXT_STEP,
-        )
-        failure.reason == DatabaseBackupFailure.Reason.NO_SPACE -> SafetyLine(
-            icon = R.drawable.ic_storage,
-            text = AnnotatedString(
-                stringResource(R.string.database_error_no_space, spaceToFree(context, failure.missingBytes)),
-            ),
-            tag = DatabaseErrorTestTags.NEXT_STEP,
-        )
-        else -> SafetyLine(
-            icon = R.drawable.ic_restore,
-            text = AnnotatedString(stringResource(R.string.database_error_code, failure.reason.code)),
-            tag = DatabaseErrorTestTags.NEXT_STEP,
-        )
+    val (nextStepIcon, nextStep) = when {
+        failure == null ->
+            R.drawable.ic_update to stringResource(R.string.database_error_next_step, OPEN_FAILED_CODE)
+        failure.reason == DatabaseBackupFailure.Reason.NO_SPACE ->
+            R.drawable.ic_storage to stringResource(R.string.database_error_no_space, spaceToFree(context, failure.missingBytes))
+        else -> R.drawable.ic_restore to stringResource(R.string.database_error_code, failure.reason.code)
     }
     SafetyScreen(
         icon = R.drawable.ic_alert,
         title = stringResource(R.string.database_error_title),
-        lines = listOf(doNotUninstallLine(), nextStep),
+        lines = listOf(
+            doNotUninstallLine(),
+            SafetyLine(icon = nextStepIcon, text = AnnotatedString(nextStep), tag = DatabaseErrorTestTags.NEXT_STEP),
+        ),
         buttonLabel = if (failure != null) stringResource(R.string.database_error_close) else null,
         onButtonClick = onClose,
         buttonTag = DatabaseErrorTestTags.CLOSE,
