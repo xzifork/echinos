@@ -27,10 +27,11 @@ internal object DateRule {
      * @param isForeign whether the paper can come from a country that writes the day first.
      */
     fun find(rows: List<String>, capturedOn: LocalDate, isForeign: Boolean): Result {
-        val reader = Reader(capturedOn, isDayFirst(rows, capturedOn), isForeign)
+        val hasStay = rows.any(STAY::containsMatchIn)
+        val reader = Reader(capturedOn, isDayFirst(rows, capturedOn), isForeign, isStay = hasStay || rows.any(RENTAL::containsMatchIn))
         val dates = rows.flatMapIndexed { i, row -> reader.dates(row, i) }
 
-        val isStay = rows.any(STAY::containsMatchIn) || dates.any { it.role == Role.DEPARTURE }
+        val isStay = hasStay || dates.any { it.role == Role.DEPARTURE }
         val sorted = dates.sortedWith(
             if (isStay) {
                 compareBy(PrintedDate::role).thenByDescending { it.date }
@@ -83,13 +84,14 @@ internal object DateRule {
 
     /** Whether the paper has a date that is one only with the day first ("17/10/2026"), and none that is one only with the month first. */
     private fun isDayFirst(rows: List<String>, capturedOn: LocalDate): Boolean {
+        val now = capturedOn.year % 100
         val dates = rows.flatMap(NUMBERS.pattern::findAll).map { match -> parts(match).map(String::toInt) }
         return dates.none { (a, b) -> a in 1..12 && b in 13..31 } &&
-            // Not "26/10/17", which can have the year first.
-            dates.any { (a, b, year) -> a in 13..31 && b in 1..12 && (year > 99 || a > capturedOn.year % 100) }
+            // Not "26/10/17", which can have the year first, nor "Part 30-05-88": a card or warranty ends within ten years.
+            dates.any { (a, b, year) -> a in 13..31 && b in 1..12 && (year > 99 || a > now && year <= now + 10) }
     }
 
-    private class Reader(val capturedOn: LocalDate, val dayFirst: Boolean, val isForeign: Boolean) {
+    private class Reader(val capturedOn: LocalDate, val dayFirst: Boolean, val isForeign: Boolean, val isStay: Boolean) {
 
         /** The dates on row [index], as they are printed or else as they are misread; a space read into one is taken out. */
         fun dates(printed: String, index: Int): List<PrintedDate> {
@@ -143,7 +145,7 @@ internal object DateRule {
             val before = row.substring(0, match.range.first)
             fun hasLabel(label: Regex) = label.find(before, startIndex = maxOf(0, before.length - LABEL_LENGTH)) != null
             if (hasLabel(EXPIRY)) return null
-            val isDeparture = isDeparture(before)
+            val isDeparture = isDeparture(before) || isStay && RETURN.containsMatchIn(before)
             val isLater = hasLabel(LATER)
             return PrintedDate(
                 row = index,
@@ -299,24 +301,26 @@ internal object DateRule {
     )
 
     /** The last day of an offer, a coupon or a card, never the day of the purchase; not "Drive thru". */
-    private val EXPIRY = pattern("\\bEX.IR|\\bENDS\\b|(?<!\\bDR.VE[ -]{0,2})\\bTHRU\\b")
+    private val EXPIRY = pattern("(?:\\bEX.IR|\\bENDS\\b|(?<!\\bDR.VE[ -]{0,2})\\bTHRU\\b)(?!.*[0-9]/[0-9])")
     private val LATER = pattern(
         "ARRIV|CHECK.?IN(?![A-Z])|PICK.?UP|DELIVER|RETURN(?! DATE|ED ON)|VALID|UNTIL|THRU|THROUGH|" +
             "(?<!\\b(?:SERVED|SOLD|PRINTED|ISSUED|PREPARED|PAID) )\\bBY\\b|DUE|BIRTH|DOB|SINCE|WARRANT|EFFECTIVE",
     )
 
+    private val RENTAL = pattern("\\bRENT(?:AL|ED|ING|ER)\\b")
+
     /** Words of a stay or rental; not "DEPARTMENT", "SELF CHECK OUT", "PICK-UP IN STORE", "Tea Room" or "Late Night". */
     private val STAY = pattern(
-        "\\b(?:ARRIV|DEPART(?!MENT)|RETURN DATE|RETURNED ON|FOLIO|NIGHTS\\b|" +
+        "\\b(?:ARRIV|DEPART(?!MENT)|RETURNED ON|FOLIO|NIGHTS\\b|" +
             "(?:(?<!SELF[ -]?)CHECK.?(?:IN|OUT)|PICK.?UP)\\W*(?:DATE|TIME|LOCATION|RETURN|[0-9]{1,2}[/:.-]|$)|" +
             "ROOM\\W*(?:[0-9]|NO\\b|NUMBER|NAME|RATE|TYPE|CHARGE|TAX))|[0-9] NIGHT\\b",
     )
 
-    // "Return" alone only at the start of the row, as rentals print it.
-    private val DEPARTURE = pattern(
-        "\\b(?:(?<!SELF[ -]?)CHECK(?:ED)?.?OUT|DEPART(?:URE|ED)?|EXIT(?:ED)?|RETURN(?= DATE)|RETURNED ON|(?<=^\\W{0,3})RETURN)" +
-            "(?:\\W*(?:DATE|TIME))*\\W*(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*\\W*)?$",
-    )
+    private const val RIGHT_BEFORE_DATE = "(?:\\W*(?:DATE|TIME))*\\W*(?:(?:MON|TUE|WED|THU|FRI|SAT|SUN)[A-Z]*\\W*)?$"
+    private val DEPARTURE = pattern("\\b(?:(?<!SELF[ -]?)CHECK(?:ED)?.?OUT|DEPART(?:URE|ED)?|EXIT(?:ED)?|RETURNED ON)$RIGHT_BEFORE_DATE")
+
+    /** The end of a rental; elsewhere the last day to bring something back. Alone only at the start of the row, as rentals print it. */
+    private val RETURN = pattern("(?:\\bRETURN(?= DATE)|^\\W{0,3}RETURN)$RIGHT_BEFORE_DATE")
     private val ARRIVAL_AND_DEPARTURE = pattern(
         "\\b(?:ARRIV(?:AL|E|ED)?|CHECK.?IN)(?: (?:DATE|TIME))?\\W{1,3}(?:(?:AND|TO) )?(?:DEPART(?:URE|ED)?|(?:CHECK.?)?OUT)\\b",
     )

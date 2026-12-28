@@ -30,7 +30,7 @@ class DateRuleTest {
             assertEquals(other, "2026-03-11", date("$other\n11/03/2026 14:26"))
         }
         // These prove nothing: the year can stand first, or the month does on a third date.
-        for (other in listOf("Lot 25/10/17", "Lot 25/10/2026\nLot 10/25/2026", "Lot 2026-10-25", "Lot 25 Oct 2026", "Lot 09/08/2026")) {
+        for (other in listOf("Lot 25/10/17", "Lot 25/10/2026\nLot 10/25/2026", "Lot 2026-10-25", "Lot 25 Oct 2026", "Lot 09/08/2026", "Part 30-05-88")) {
             assertEquals(other, "2026-11-03", date("11/03/2026 14:26\n$other"))
         }
     }
@@ -172,6 +172,8 @@ class DateRuleTest {
         // … but never the last day of a card or an offer.
         for (row in listOf("Expires 11/25/2026", "Card valid thru 11/25/2026", "Offer ends 11/25/2026")) assertNull(row, date("KIOSK\nTea 5.00\n$row"))
         assertEquals("2026-11-25", date("11/25/2026\nExpires 11/25/2026"))
+        // A card's expiry with its own date says nothing about the next one on the row.
+        assertEquals("2026-11-20", date("EXPIRY 12/28 DATE 11/20/2026"))
     }
 
     @Test
@@ -198,7 +200,7 @@ class DateRuleTest {
     @Test
     fun aStayOrRental_withAnotherDate_marksTheDate() {
         val words = listOf(
-            "Arrival", "Departs", "Check-in: 10/12/26", "Checkout date", "Check In Time 15:00", "Pick up 10:30", "Pickup location", "Return date",
+            "Arrival", "Departs", "Check-in: 10/12/26", "Checkout date", "Check In Time 15:00", "Pick up 10:30", "Pickup location",
             "Folio 68", "Room 12", "Room no", "Room charge 90.00", "2 nights", "Nights: 2", "1 night",
         )
         for (row in words) {
@@ -274,6 +276,11 @@ class DateRuleTest {
         assertEquals("2026-10-14?", date(nights))
         assertEquals("2026-10-14?", date("$nights\nDeparture 1O/l4/26\nCard expires 10/15/26"))
         assertEquals("2026-10-14?", date("HARBOUR CARS\nPickup date Oct 12, 2026 Return date Oct 14, 2026"))
+        // "Return" is the end of a rental only on the paper of one; a shop's is the last day to bring something back.
+        for (row in listOf("Return date: 10/14/2026", "RETURN 10/14/2026")) {
+            assertEquals(row, "2026-10-14?", date("HARBOUR CARS\nRental agreement\n10/12/2026 14:20\n$row"))
+            assertEquals(row, "2026-10-12", date("CITY HARDWARE\n10/12/2026 14:20\n$row"))
+        }
         // Not a word that only starts like one, and not on another paper.
         assertEquals("2026-10-12", date("PIER BOOKS\nDate 10/12/2026\nDepartment 4 10/14/2026"))
         assertEquals("2026-10-12", date("PIER BOOKS\nSELF CHECKOUT 10/12/2026"))
