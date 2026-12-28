@@ -187,6 +187,28 @@ class ArchiveExportTest {
         assertEquals(before, appFiles())
     }
 
+    @Test
+    fun pageOrderFollowsPageIndex_evenWhenRowIdsDisagree() = runTest {
+        val first = jpegBytes(width = 42)
+        val second = jpegBytes(width = 53)
+        val uuid = save(listOf(first, second))
+        val names = pageFilesOf(uuid).map { it.name }
+        // Put the first page after the second, leaving a gap in the stored indexes.
+        database.openHelper.writableDatabase.execSQL("UPDATE receipt_pages SET page_index = 2 WHERE page_index = 0")
+
+        val result = export() as ExportResult.Saved
+
+        assertEquals(2, result.pageCount)
+        val file = docs.file(docs.uri("backup.zip"))
+        ArchiveReader().open(FileInputStream(file), strict = true).use { session ->
+            assertEquals(names.reversed(), session.index.receipts.single().pages.map { it.fileName })
+        }
+        ZipFile(file).use { zip ->
+            assertArrayEquals(second, zip.getInputStream(zip.getEntry("receipts/$uuid/1.jpg")).readBytes())
+            assertArrayEquals(first, zip.getInputStream(zip.getEntry("receipts/$uuid/2.jpg")).readBytes())
+        }
+    }
+
     /** Values no app version writes, put into the database by hand: the receipt is exported all the same, and imports. */
     @Test
     fun aValueThatCannotBeExported_neverLeavesOutItsReceipt() = runTest {

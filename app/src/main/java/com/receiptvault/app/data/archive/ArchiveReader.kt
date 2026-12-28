@@ -1,13 +1,13 @@
 package com.receiptvault.app.data.archive
 
 import com.receiptvault.app.data.FileTrees
+import java.io.ByteArrayOutputStream
 import java.io.EOFException
 import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
-import java.util.zip.ZipEntry
 import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
@@ -90,10 +90,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         val skippedMaxBytes: Long = ArchiveFormat.SKIPPED_MAX_BYTES,
     )
 
-    /** The parsed and checked index. */
-    class Index(val manifest: ArchiveManifest, val receipts: List<ArchiveReceipt>)
-
-    /** One page of the index: receipt [receiptIndex] (in [Index.receipts] order), page [pageIndex]. */
+    /** One page of the index: receipt [receiptIndex] (in [ArchiveIndex.receipts] order), page [pageIndex]. */
     data class PageRef(val receiptIndex: Int, val pageIndex: Int)
 
     /**
@@ -134,7 +131,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         private var pending: ImageEntry? = null
         private var ended = false
 
-        lateinit var index: Index
+        lateinit var index: ArchiveIndex
             private set
 
         /** Image bytes read so far (expected entries only), for progress. */
@@ -143,7 +140,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
         internal fun readIndex() {
             var readmeSeen = false
-            var entry = nextEntry() ?: throw notBackup("No ZIP entries")
+            var entry = zip.nextEntry ?: throw notBackup("No ZIP entries")
             while (entry.name != ArchiveFormat.MANIFEST_ENTRY) {
                 when {
                     strict -> {
@@ -158,7 +155,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
                     }
                     else -> throw notBackup("Unexpected entry before manifest.json: ${entry.name}")
                 }
-                entry = nextEntry() ?: throw notBackup("No manifest.json")
+                entry = zip.nextEntry ?: throw notBackup("No manifest.json")
             }
             if (strict && !readmeSeen) throw notBackup("No README.txt")
 
@@ -166,10 +163,10 @@ class ArchiveReader(private val limits: Limits = Limits()) {
                 ?: throw ArchiveRefusedException(RestoreRefusal.DAMAGED, "manifest.json is too large")
             val manifest = ArchiveJson.readManifest(manifestBytes)
 
-            entry = nextEntry() ?: throw damaged("No receipts.json")
+            entry = zip.nextEntry ?: throw damaged("No receipts.json")
             while (entry.isDirectory && !strict) {
                 skip(beforeIndex = true)
-                entry = nextEntry() ?: throw damaged("No receipts.json")
+                entry = zip.nextEntry ?: throw damaged("No receipts.json")
             }
             if (entry.name != ArchiveFormat.RECEIPTS_ENTRY) throw damaged("Expected receipts.json, found ${entry.name}")
             val capped = CappedInputStream(zip, limits.receiptsMaxBytes)
@@ -178,7 +175,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             if (capped.read(buffer) >= 0) throw damaged("Content after receipts.json's JSON value")
 
             checkTotals(manifest, receipts)
-            index = Index(manifest, receipts)
+            index = ArchiveIndex(manifest, receipts)
             expected = buildMap {
                 receipts.forEachIndexed { r, receipt ->
                     receipt.pages.forEachIndexed { p, page ->
@@ -240,7 +237,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             }
         }
 
-        /** Expected entries that never appeared (after [nextImage] returned null). */
+        /** Expected entries that never appeared, once [nextImage] returned null or the stream broke. */
         fun missingEntries(): List<PageRef> = expected.filterKeys { it !in seen }.values.toList()
 
         /** Reads the rest of the source (after the last entry) and returns the length and SHA-256 of all of it. */
@@ -307,11 +304,9 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             }
         }
 
-        private fun nextEntry(): ZipEntry? = zip.nextEntry
-
         /** Reads the current entry whole if it holds at most [max] bytes, else returns null. */
         private fun readSmallEntry(max: Long): ByteArray? {
-            val out = java.io.ByteArrayOutputStream()
+            val out = ByteArrayOutputStream()
             var total = 0L
             while (true) {
                 val n = zip.read(buffer)

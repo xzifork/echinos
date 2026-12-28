@@ -144,6 +144,9 @@ object ArchiveFormat {
         value.length == 64 && value.all { it in '0'..'9' || it in 'a'..'f' }
 }
 
+/** The archive's two JSON files. */
+class ArchiveIndex(val manifest: ArchiveManifest, val receipts: List<ArchiveReceipt>)
+
 /** manifest.json. */
 data class ArchiveManifest(
     val formatVersion: Int,
