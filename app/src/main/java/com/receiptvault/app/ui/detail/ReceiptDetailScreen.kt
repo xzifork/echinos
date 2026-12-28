@@ -140,12 +140,57 @@ object ReceiptDetailTestTags {
     const val SAVE_NO_SPACE_OK = "gallery_save_no_space_ok"
 }
 
+/** What the receipt screen's events do; see [ReceiptDetailViewModel] and [ReceiptSharing]. */
+class ReceiptDetailActions(
+    val onBack: () -> Unit,
+    val onInfoExpandedChange: (Boolean) -> Unit,
+    /** "Edit" (null), or the link beside the date. */
+    val onEditClick: (EditorTab?) -> Unit,
+    val onReadAgainClick: () -> Unit,
+    val onUpdatePlayServicesClick: () -> Unit,
+    val onOpenDownloadPageClick: () -> Unit,
+    val editor: EditorActions,
+    val trash: TrashActions,
+    val sharing: SharingActions,
+)
+
+class TrashActions(
+    val onMoveToTrashClick: () -> Unit,
+    val onMoveToTrashConfirm: () -> Unit,
+    val onMoveToTrashDismiss: () -> Unit,
+    val onRestoreClick: () -> Unit,
+    val onDeletePermanentlyClick: () -> Unit,
+    val onDeletePermanentlyConfirm: () -> Unit,
+    val onDeletePermanentlyDismiss: () -> Unit,
+)
+
+class SharingActions(
+    val onShareClick: () -> Unit,
+    val onShareUnavailableOk: () -> Unit,
+    val onSaveToGalleryClick: () -> Unit,
+    val onSaveConfirm: () -> Unit,
+    val onSaveDismiss: () -> Unit,
+    val onSaveNoSpaceOk: () -> Unit,
+)
+
+/** What Share and Save to gallery show over the receipt. */
+data class SharingUi(
+    /** The "Can't share" dialog: no app on the phone can receive images. */
+    val showShareUnavailable: Boolean = false,
+    /** "Save 3 pages to gallery?" is asking. */
+    val saveQuestion: SaveQuestion? = null,
+    /** A save to the gallery runs: the blocking "Saving…" dialog covers the screen and Back does nothing. */
+    val isSavingToGallery: Boolean = false,
+    /** The "Not enough space" dialog after a save. */
+    val saveNoSpace: SaveNoSpace? = null,
+)
+
 /**
  * The receipt screen: an app bar with Back only and the labelled "Move to trash" (or, in the trash, "Delete
  * permanently" in red); the viewer, where the page lies on the desk colour with the edges of its neighbours peeking in
  * at the sides and an "n / N" pill for several pages (swipe between pages at 1×, pinch or double-tap to zoom,
  * [ZoomablePage]); and the [InfoStrip] below it. While the editor is open ([EditorDock]), it takes the panel's place and
- * the app bar goes, so the receipt stays in view above it. Stateless; all events go to the caller.
+ * the app bar goes, so the receipt stays in view above it. Stateless; all events go to [actions].
  *
  * Two modes:
  * - [trash] null (opened from the list): its values and note can be edited, the receipt's images can be shared (Share) or
@@ -154,53 +199,24 @@ object ReceiptDetailTestTags {
  *   permanently" asks first.
  *
  * @param isWriting a move, restore or permanent delete is running: their buttons are disabled.
- * @param infoExpanded whether the info strip is expanded; [onInfoExpandedChange] asks to change it.
+ * @param infoExpanded whether the info strip is expanded.
  * @param initialPage the page shown first (the current page is saveable, so it survives rotation and process
  *   death); used by screenshots.
- * @param showShareUnavailable the "Can't share" dialog: no app on the phone can receive images.
- * @param saveQuestion "Save 3 pages to gallery?" is asking.
- * @param isSavingToGallery a save to the gallery runs: the blocking "Saving…" dialog covers the screen and Back does
- *   nothing.
- * @param saveNoSpace the "Not enough space" dialog after a save.
  */
 @Composable
 fun ReceiptDetailScreen(
     receipt: ReceiptDetail,
     isWriting: Boolean,
-    showMoveToTrashDialog: Boolean,
-    editor: EditorUi?,
-    onBack: () -> Unit,
-    onMoveToTrashClick: () -> Unit,
-    onMoveToTrashConfirm: () -> Unit,
-    onMoveToTrashDismiss: () -> Unit,
-    onEditClick: (EditorTab?) -> Unit,
-    editorActions: EditorActions,
+    actions: ReceiptDetailActions,
     modifier: Modifier = Modifier,
-    onReadAgainClick: () -> Unit = {},
-    onUpdatePlayServicesClick: () -> Unit = {},
-    onOpenDownloadPageClick: () -> Unit = {},
-    onDiscardKeepEditing: () -> Unit = {},
-    onDiscardConfirm: () -> Unit = {},
-    infoExpanded: Boolean = false,
-    onInfoExpandedChange: (Boolean) -> Unit = {},
     trash: TrashedReceiptInfo? = null,
+    showMoveToTrashDialog: Boolean = false,
     showDeletePermanentlyDialog: Boolean = false,
-    onRestoreClick: () -> Unit = {},
-    onDeletePermanentlyClick: () -> Unit = {},
-    onDeletePermanentlyConfirm: () -> Unit = {},
-    onDeletePermanentlyDismiss: () -> Unit = {},
+    editor: EditorUi? = null,
+    sharing: SharingUi = SharingUi(),
+    infoExpanded: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     initialPage: Int = 0,
-    onShareClick: () -> Unit = {},
-    showShareUnavailable: Boolean = false,
-    onShareUnavailableOk: () -> Unit = {},
-    onSaveToGalleryClick: () -> Unit = {},
-    isSavingToGallery: Boolean = false,
-    saveQuestion: SaveQuestion? = null,
-    onSaveConfirm: () -> Unit = {},
-    onSaveDismiss: () -> Unit = {},
-    saveNoSpace: SaveNoSpace? = null,
-    onSaveNoSpaceOk: () -> Unit = {},
 ) {
     val colors = ReceiptVaultTheme.colors
     val editorUi = editor?.takeIf { trash == null }
@@ -214,7 +230,7 @@ fun ReceiptDetailScreen(
         val screenHeight = maxHeight
         val showCurrencyList = editorUi?.showCurrencyList == true
         if (editorUi != null) {
-            BackHandler { if (!editorUi.isSaving) editorActions.onCancel() }
+            BackHandler { if (!editorUi.isSaving) actions.editor.onCancel() }
         }
         Column(
             Modifier
@@ -227,9 +243,9 @@ fun ReceiptDetailScreen(
                 DetailAppBar(
                     isTrashed = trash != null,
                     isWriting = isWriting,
-                    onBack = onBack,
-                    onMoveToTrashClick = onMoveToTrashClick,
-                    onDeletePermanentlyClick = onDeletePermanentlyClick,
+                    onBack = actions.onBack,
+                    onMoveToTrashClick = actions.trash.onMoveToTrashClick,
+                    onDeletePermanentlyClick = actions.trash.onDeletePermanentlyClick,
                 )
             }
             Viewer(
@@ -252,21 +268,14 @@ fun ReceiptDetailScreen(
                     ),
             )
             if (editorUi != null) {
-                EditorDock(editorUi, editorActions, screenHeight)
+                EditorDock(editorUi, actions.editor, screenHeight)
             } else {
                 InfoStrip(
                     receipt = receipt,
                     trash = trash,
                     expanded = infoExpanded,
-                    onExpandedChange = onInfoExpandedChange,
                     isWriting = isWriting,
-                    onEditClick = onEditClick,
-                    onReadAgainClick = onReadAgainClick,
-                    onUpdatePlayServicesClick = onUpdatePlayServicesClick,
-                    onOpenDownloadPageClick = onOpenDownloadPageClick,
-                    onShareClick = onShareClick,
-                    onSaveToGalleryClick = onSaveToGalleryClick,
-                    onRestoreClick = onRestoreClick,
+                    actions = actions,
                     maxHeight = stripMaxHeight,
                 )
             }
@@ -274,28 +283,30 @@ fun ReceiptDetailScreen(
         if (editorUi != null && showCurrencyList) {
             CurrencyListScreen(
                 editor = editorUi.editor,
-                onPicked = editorActions.onCurrencyPicked,
-                onDismiss = editorActions.onCurrencyListDismiss,
+                onPicked = actions.editor.onCurrencyPicked,
+                onDismiss = actions.editor.onCurrencyListDismiss,
             )
         }
     }
-    if (showMoveToTrashDialog && trash == null) MoveToTrashDialog(receipt, onMoveToTrashConfirm, onMoveToTrashDismiss)
-    if (showDeletePermanentlyDialog && trash != null) {
-        DeletePermanentlyDialog(receipt, onDeletePermanentlyConfirm, onDeletePermanentlyDismiss)
+    if (showMoveToTrashDialog && trash == null) {
+        MoveToTrashDialog(receipt, actions.trash.onMoveToTrashConfirm, actions.trash.onMoveToTrashDismiss)
     }
-    if (showShareUnavailable && trash == null) ShareUnavailableDialog(onShareUnavailableOk)
-    if (saveQuestion != null && trash == null && editorUi == null) {
+    if (showDeletePermanentlyDialog && trash != null) {
+        DeletePermanentlyDialog(receipt, actions.trash.onDeletePermanentlyConfirm, actions.trash.onDeletePermanentlyDismiss)
+    }
+    if (sharing.showShareUnavailable && trash == null) ShareUnavailableDialog(actions.sharing.onShareUnavailableOk)
+    if (sharing.saveQuestion != null && trash == null && editorUi == null) {
         // A changed question (the files were checked again) is a new dialog, so it ignores taps for a moment again.
-        key(saveQuestion) {
+        key(sharing.saveQuestion) {
             SaveQuestionDialog(
                 receipt = receipt,
-                question = saveQuestion,
-                onConfirm = onSaveConfirm,
-                onDismiss = onSaveDismiss,
+                question = sharing.saveQuestion,
+                onConfirm = actions.sharing.onSaveConfirm,
+                onDismiss = actions.sharing.onSaveDismiss,
             )
         }
     }
-    if (isSavingToGallery && trash == null) {
+    if (sharing.isSavingToGallery && trash == null) {
         // The screen cannot be left while the copies are written: Back does nothing, here and in the dialog.
         BackHandler {}
         ProgressDialog(
@@ -303,10 +314,12 @@ fun ReceiptDetailScreen(
             modifier = Modifier.testTag(ReceiptDetailTestTags.SAVING_DIALOG),
         )
     }
-    if (saveNoSpace != null && trash == null) {
-        GallerySaveNoSpaceDialog(bytesToFree = saveNoSpace.bytesToFree, onOk = onSaveNoSpaceOk)
+    if (sharing.saveNoSpace != null && trash == null) {
+        GallerySaveNoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
     }
-    if (editorUi != null && editorUi.showDiscardQuestion) DiscardDialog(onDiscardConfirm, onDiscardKeepEditing)
+    if (editorUi != null && editorUi.showDiscardQuestion) {
+        DiscardDialog(actions.editor.onDiscardConfirm, actions.editor.onDiscardKeepEditing)
+    }
 }
 
 /** Back, and the one thing that removes the receipt: "Move to trash" or, in the trash, "Delete permanently". */
@@ -614,14 +627,12 @@ private fun ReceiptDetailScreenPreview() {
                 storedPageCount = 2,
             ),
             isWriting = false,
-            showMoveToTrashDialog = false,
-            editor = null,
-            onBack = {},
-            onMoveToTrashClick = {},
-            onMoveToTrashConfirm = {},
-            onMoveToTrashDismiss = {},
-            onEditClick = {},
-            editorActions = EditorActions(),
+            actions = ReceiptDetailActions(
+                {}, {}, {}, {}, {}, {},
+                editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+                trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
+                sharing = SharingActions({}, {}, {}, {}, {}, {}),
+            ),
         )
     }
 }

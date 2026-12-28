@@ -29,6 +29,7 @@ import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
@@ -131,20 +132,17 @@ class ReceiptDetailScreenshotTest {
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
-            onBack = {},
-            onMoveToTrashClick = {},
-            onMoveToTrashConfirm = {},
-            onMoveToTrashDismiss = {},
-            onEditClick = {},
-            editorActions = EditorActions(),
             infoExpanded = expanded,
             trash = trash,
             showDeletePermanentlyDialog = showDeletePermanentlyDialog,
             initialPage = initialPage,
-            showShareUnavailable = showShareUnavailable,
-            isSavingToGallery = isSavingToGallery,
-            saveQuestion = saveQuestion,
-            saveNoSpace = saveNoSpace,
+            sharing = SharingUi(
+                showShareUnavailable = showShareUnavailable,
+                isSavingToGallery = isSavingToGallery,
+                saveQuestion = saveQuestion,
+                saveNoSpace = saveNoSpace,
+            ),
+            actions = detailActions(),
         )
     }
 

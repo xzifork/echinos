@@ -22,6 +22,7 @@ import com.receiptvault.app.data.DatabaseBackupFailure
 import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.backup.BackupDialogState
@@ -29,12 +30,12 @@ import com.receiptvault.app.ui.backup.BackupSamples
 import com.receiptvault.app.ui.backup.BackupSurface
 import com.receiptvault.app.ui.detail.DetailSamples
 import com.receiptvault.app.ui.detail.DetailStatus
-import com.receiptvault.app.ui.detail.EditorActions
 import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.EditorUi
 import com.receiptvault.app.ui.detail.ReceiptDetail
 import com.receiptvault.app.ui.detail.ReceiptDetailScreen
 import com.receiptvault.app.ui.detail.SaveQuestion
+import com.receiptvault.app.ui.detail.SharingUi
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeScreen
@@ -264,15 +265,9 @@ class FontScaleScreenshotTest {
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
-            onBack = {},
-            onMoveToTrashClick = {},
-            onMoveToTrashConfirm = {},
-            onMoveToTrashDismiss = {},
-            onEditClick = {},
-            editorActions = EditorActions(),
             infoExpanded = expanded,
-            saveQuestion = saveQuestion,
-            isSavingToGallery = isSavingToGallery,
+            sharing = SharingUi(saveQuestion = saveQuestion, isSavingToGallery = isSavingToGallery),
+            actions = detailActions(),
         )
     }
 

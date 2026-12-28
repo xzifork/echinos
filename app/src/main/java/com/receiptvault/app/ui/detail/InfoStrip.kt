@@ -95,22 +95,15 @@ internal fun InfoStrip(
     receipt: ReceiptDetail,
     trash: TrashedReceiptInfo?,
     expanded: Boolean,
-    onExpandedChange: (Boolean) -> Unit,
     isWriting: Boolean,
-    onEditClick: (EditorTab?) -> Unit,
-    onRestoreClick: () -> Unit,
+    actions: ReceiptDetailActions,
     maxHeight: Dp,
     modifier: Modifier = Modifier,
-    onShareClick: () -> Unit = {},
-    onSaveToGalleryClick: () -> Unit = {},
-    onReadAgainClick: () -> Unit = {},
-    onUpdatePlayServicesClick: () -> Unit = {},
-    onOpenDownloadPageClick: () -> Unit = {},
 ) {
     val colors = ReceiptVaultTheme.colors
     val type = ReceiptVaultTheme.type
     val currentExpanded by rememberUpdatedState(expanded)
-    val currentOnExpandedChange by rememberUpdatedState(onExpandedChange)
+    val currentOnExpandedChange by rememberUpdatedState(actions.onInfoExpandedChange)
     val toggleLabel = stringResource(if (expanded) R.string.detail_show_less else R.string.detail_show_details)
     Column(
         modifier
@@ -146,7 +139,7 @@ internal fun InfoStrip(
                 .verticalScroll(textScroll),
         ) {
             receipt.status?.let { status ->
-                StatusBlock(status, trash != null, onReadAgainClick, onUpdatePlayServicesClick, onOpenDownloadPageClick)
+                StatusBlock(status, trash != null, actions)
             }
             val values = receipt.values
             val showsValues = !values.isEmpty || receipt.status == null
@@ -165,7 +158,7 @@ internal fun InfoStrip(
                     receipt.note == null -> EditorTab.NOTE
                     else -> null
                 },
-                onLinkClick = onEditClick,
+                onLinkClick = actions.onEditClick,
                 isAboveNote = receipt.note != null,
             )
             if (receipt.note != null) {
@@ -189,7 +182,7 @@ internal fun InfoStrip(
         if (trash != null) {
             AppButton(
                 text = stringResource(R.string.trash_restore),
-                onClick = onRestoreClick,
+                onClick = actions.trash.onRestoreClick,
                 style = AppButtonStyle.Accent,
                 icon = R.drawable.ic_restore,
                 enabled = !isWriting,
@@ -201,7 +194,7 @@ internal fun InfoStrip(
         } else if (!receipt.hasImage) {
             // Without its image, nothing to share or save: "Edit" alone.
             EditButton(
-                onClick = { onEditClick(null) },
+                onClick = { actions.onEditClick(null) },
                 modifier = Modifier
                     .padding(vertical = 4.dp)
                     // The text button's own padding is pulled back, so its icon lines up with the text above.
@@ -209,11 +202,11 @@ internal fun InfoStrip(
             )
         } else {
             StripButtons(
-                edit = { EditButton(onClick = { onEditClick(null) }) },
+                edit = { EditButton(onClick = { actions.onEditClick(null) }) },
                 saveToGallery = {
                     AppButton(
                         text = stringResource(R.string.detail_save_to_gallery),
-                        onClick = onSaveToGalleryClick,
+                        onClick = actions.sharing.onSaveToGalleryClick,
                         style = AppButtonStyle.InkText,
                         size = AppButtonSize.Small,
                         icon = R.drawable.ic_download,
@@ -224,7 +217,7 @@ internal fun InfoStrip(
                 share = {
                     AppButton(
                         text = stringResource(R.string.detail_share),
-                        onClick = onShareClick,
+                        onClick = actions.sharing.onShareClick,
                         // Secondary to "Edit": ink, not the accent.
                         style = AppButtonStyle.InkText,
                         size = AppButtonSize.Small,
@@ -326,20 +319,14 @@ private fun DateLine(text: String, isUnsure: Boolean, link: EditorTab?, onLinkCl
 
 /** Why a value is missing or marked, one line on what helps, and the button for it (none in the trash). */
 @Composable
-private fun StatusBlock(
-    status: DetailStatus,
-    isInTrash: Boolean,
-    onReadAgainClick: () -> Unit,
-    onUpdatePlayServicesClick: () -> Unit,
-    onOpenDownloadPageClick: () -> Unit,
-) {
+private fun StatusBlock(status: DetailStatus, isInTrash: Boolean, actions: ReceiptDetailActions) {
     val type = ReceiptVaultTheme.type
     val isWaiting = status.status == ReadStatus.WAITING
     val isOutdated = isWaiting && status.reading == ReadingState.PLAY_SERVICES_OUTDATED
     val button: (@Composable () -> Unit)? = when {
         isInTrash -> null
-        status.canReadAgain -> { -> StatusButton(R.string.reading_again, onReadAgainClick) }
-        isOutdated -> { -> StatusButton(R.string.reading_update, onUpdatePlayServicesClick) }
+        status.canReadAgain -> { -> StatusButton(R.string.reading_again, actions.onReadAgainClick) }
+        isOutdated -> { -> StatusButton(R.string.reading_update, actions.onUpdatePlayServicesClick) }
         else -> null
     }
     FlowRow(
@@ -384,7 +371,11 @@ private fun StatusBlock(
         )
     }
     if (status.status == ReadStatus.NEEDS_PLAY_SERVICES && !isInTrash) {
-        StatusButton(R.string.reading_open_download_page, onOpenDownloadPageClick, Modifier.padding(top = 8.dp, bottom = 6.dp))
+        StatusButton(
+            text = R.string.reading_open_download_page,
+            onClick = actions.onOpenDownloadPageClick,
+            modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+        )
     }
 }
 

@@ -160,48 +160,62 @@ fun ReceiptDetailRoute(
                 today = viewModel.today,
             )
         },
-        onBack = onBack,
-        onMoveToTrashClick = viewModel::onMoveToTrashClick,
-        onMoveToTrashConfirm = viewModel::onMoveToTrashConfirm,
-        onMoveToTrashDismiss = viewModel::onMoveToTrashDismiss,
-        onRestoreClick = viewModel::onRestoreClick,
-        onDeletePermanentlyClick = viewModel::onDeletePermanentlyClick,
-        onDeletePermanentlyConfirm = viewModel::onDeletePermanentlyConfirm,
-        onDeletePermanentlyDismiss = viewModel::onDeletePermanentlyDismiss,
-        onEditClick = viewModel::onEditClick,
-        editorActions = remember(viewModel) {
-            EditorActions(
-                onTabClick = viewModel::onEditorTabClick,
-                onTextChange = viewModel::onEditorTextChange,
-                onSuggestionClick = viewModel::onSuggestionClick,
-                onKey = viewModel::onEditorKey,
-                onSave = viewModel::onEditSave,
-                onCancel = viewModel::onEditCancel,
-                onCurrencyPicked = viewModel::onCurrencyPicked,
-                onCurrencyListOpen = viewModel::onCurrencyListOpen,
-                onCurrencyListDismiss = viewModel::onCurrencyListDismiss,
+        sharing = SharingUi(
+            showShareUnavailable = sharing.isShareUnavailableOpen,
+            saveQuestion = sharing.saveQuestion,
+            isSavingToGallery = sharing.isSavingToGallery,
+            saveNoSpace = sharing.saveNoSpace,
+        ),
+        infoExpanded = infoStripExpanded,
+        actions = remember(viewModel, context, onBack, onInfoStripExpandedChange) {
+            ReceiptDetailActions(
+                onBack = onBack,
+                onInfoExpandedChange = onInfoStripExpandedChange,
+                onEditClick = viewModel::onEditClick,
+                onReadAgainClick = viewModel::onReadAgainClick,
+                onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
+                onOpenDownloadPageClick = { openDownloadPage(context) },
+                editor = viewModel.editorActions(),
+                trash = viewModel.trashActions(),
+                sharing = sharing.actions(),
             )
         },
-        onReadAgainClick = viewModel::onReadAgainClick,
-        onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
-        onOpenDownloadPageClick = { openDownloadPage(context) },
-        onDiscardKeepEditing = viewModel::onDiscardKeepEditing,
-        onDiscardConfirm = viewModel::onDiscardConfirm,
-        onShareClick = sharing::onShareClick,
-        showShareUnavailable = sharing.isShareUnavailableOpen,
-        onShareUnavailableOk = sharing::onShareUnavailableOk,
-        onSaveToGalleryClick = sharing::onSaveToGalleryClick,
-        isSavingToGallery = sharing.isSavingToGallery,
-        saveQuestion = sharing.saveQuestion,
-        onSaveConfirm = sharing::onSaveConfirm,
-        onSaveDismiss = sharing::onSaveDismiss,
-        saveNoSpace = sharing.saveNoSpace,
-        onSaveNoSpaceOk = sharing::onSaveNoSpaceOk,
-        infoExpanded = infoStripExpanded,
-        onInfoExpandedChange = onInfoStripExpandedChange,
         snackbarHostState = snackbarHostState,
     )
 }
+
+private fun ReceiptDetailViewModel.editorActions() = EditorActions(
+    onTabClick = ::onEditorTabClick,
+    onTextChange = ::onEditorTextChange,
+    onSuggestionClick = ::onSuggestionClick,
+    onKey = ::onEditorKey,
+    onSave = ::onEditSave,
+    onCancel = ::onEditCancel,
+    onDiscardConfirm = ::onDiscardConfirm,
+    onDiscardKeepEditing = ::onDiscardKeepEditing,
+    onCurrencyPicked = ::onCurrencyPicked,
+    onCurrencyListOpen = ::onCurrencyListOpen,
+    onCurrencyListDismiss = ::onCurrencyListDismiss,
+)
+
+private fun ReceiptDetailViewModel.trashActions() = TrashActions(
+    onMoveToTrashClick = ::onMoveToTrashClick,
+    onMoveToTrashConfirm = ::onMoveToTrashConfirm,
+    onMoveToTrashDismiss = ::onMoveToTrashDismiss,
+    onRestoreClick = ::onRestoreClick,
+    onDeletePermanentlyClick = ::onDeletePermanentlyClick,
+    onDeletePermanentlyConfirm = ::onDeletePermanentlyConfirm,
+    onDeletePermanentlyDismiss = ::onDeletePermanentlyDismiss,
+)
+
+private fun ReceiptSharing.actions() = SharingActions(
+    onShareClick = ::onShareClick,
+    onShareUnavailableOk = ::onShareUnavailableOk,
+    onSaveToGalleryClick = ::onSaveToGalleryClick,
+    onSaveConfirm = ::onSaveConfirm,
+    onSaveDismiss = ::onSaveDismiss,
+    onSaveNoSpaceOk = ::onSaveNoSpaceOk,
+)
 
 /** Shows the snackbar [text] of [message] while there is one, then calls [onShown], which clears it. */
 @Composable
