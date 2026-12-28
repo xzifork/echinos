@@ -22,7 +22,7 @@ On the four photo sets together, the same amount twice was right in 83 of 85, a 
 
 - Counted again on the 669 photos with the rules being worked on: totals 15 better, 0 worse; dates 17 better, 0 worse; 5 dates and 2 totals filled in wrongly, all with "?". The figures shift a little with every change of the rules.
 - **75 % means the height only.** In all measurements the page was enlarged as today and then squeezed to 75 % of its height, its width unchanged, without the extra look at tall print.
-- **"Has cents" means a stored amount with decimals** ("42.85", not "4285"). The last measurement counted whole numbers as having cents; done as decided it finds 3 more totals on the 669 photos and breaks fewer on the oldest set (2 instead of 6 of 2,877).
+- **"Has cents" means a stored amount with decimals** ("42.85", not "4285"). The last measurement counted whole numbers as having cents; done as decided, 15 instead of 12 totals get better on the 669 photos, and on the oldest 2,877 photos 34 get better and 2 worse instead of 41 and 6.
 - **Cost**: 286 of the 669 photos (43 %) are read twice, 48 % in the other sets. On the development machine the second reading takes as long as the first; a phone was not measured. 182 of the 286 are read twice only because the total has a "?"; they give 10 of the 15 totals and none of the dates.
 - Every photo was a receipt of one page. Nothing is measured for several pages.
 
