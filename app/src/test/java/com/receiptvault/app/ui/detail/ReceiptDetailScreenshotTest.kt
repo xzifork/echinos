@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.test.captureToImage
@@ -227,14 +228,20 @@ class ReceiptDetailScreenshotTest {
     @Config(qualifiers = "+night")
     fun detail_long_dark_screenshot_dark() = longPage("dark_screenshot_dark", isDarkImage = true)
 
-    /** Whether the empty margin of the page's paper blends into the desk in the upper and in the lower half of the viewer. */
-    private fun fadedEdges(): Pair<Boolean, Boolean> {
+    /** The viewer's pixels from top to bottom in the empty left margin of the page's paper. */
+    private fun marginOfThePage(): List<Color> {
         val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).captureToImage().toPixelMap()
         val x = with(composeRule.density) { 20.dp.roundToPx() }
-        val desk = LightReceiptVaultColors.desk.luminance()
-        val paper = pixels[x, pixels.height / 2].luminance()
-        fun blends(rows: IntRange) = rows.count { pixels[x, it].luminance() in (desk + 0.02f)..(paper - 0.02f) } > 5
-        return blends(0 until pixels.height / 2) to blends(pixels.height / 2 until pixels.height)
+        return List(pixels.height) { pixels[x, it] }
+    }
+
+    /** Whether the page's paper blends into the desk in the upper and in the lower half of the viewer. */
+    private fun fadedEdges(): Pair<Boolean, Boolean> {
+        val margin = marginOfThePage()
+        val half = margin.size / 2
+        val between = (LightReceiptVaultColors.desk.luminance() + 0.02f)..(margin[half].luminance() - 0.02f)
+        fun blends(rows: List<Color>) = rows.count { it.luminance() in between } > 5
+        return blends(margin.take(half)) to blends(margin.drop(half))
     }
 
     /** The edges of a long page: faded only where it goes on, and never while zoomed. */
@@ -252,6 +259,20 @@ class ReceiptDetailScreenshotTest {
         }
         composeRule.waitForIdle()
         assertEquals("zoomed", false to false, fadedEdges())
+    }
+
+    /** Beside the editor little of the page is left to read: the fades still show, and leave most of it clear. */
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun aShortView_keepsMostOfThePageClear() {
+        detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
+        composeRule.applyInsets()
+        assertEquals(true to true, fadedEdges())
+        val margin = marginOfThePage()
+        val clear = margin.count { it == margin[margin.size / 2] }
+        // Without the desk above and below the page.
+        val page = margin.size - with(composeRule.density) { 24.dp.roundToPx() }
+        assertTrue("$clear of $page rows are clear", clear > page * 0.6f)
     }
 
     @Test

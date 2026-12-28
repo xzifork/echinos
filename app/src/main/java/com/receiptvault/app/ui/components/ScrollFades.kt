@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.dp
 /**
  * A soft fade into [color] (the background the scrolling content sits on) at the bottom edge while more content lies
  * below, and at the top edge while content lies above, so a cut-off line reads as "there is more" rather than as a
- * broken layout. Nothing is drawn while everything fits. Put it before `verticalScroll([state])` in the same chain, so
+ * broken layout. It is [height] high, but never more than a sixth of the viewport, so a short one stays readable.
+ * Nothing is drawn while everything fits. Put it before `verticalScroll([state])` in the same chain, so
  * it draws over the viewport, not over the scrolled content.
  */
 fun Modifier.scrollEdgeFades(state: ScrollState, color: Color, height: Dp = 32.dp): Modifier =
@@ -27,7 +28,7 @@ fun Modifier.scrollEdgeFades(
     height: Dp,
 ): Modifier = drawWithContent {
     drawContent()
-    val fade = minOf(height.toPx(), size.height / 3f)
+    val fade = minOf(height.toPx(), size.height / 6f)
     if (fade <= 0f) return@drawWithContent
     if (moreAbove()) {
         drawRect(
