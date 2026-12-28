@@ -161,7 +161,7 @@ fun ReceiptDetailRoute(
         },
         sharing = SharingUi(
             showShareUnavailable = sharing.isShareUnavailableOpen,
-            saveQuestion = sharing.saveQuestion,
+            pagesToSave = sharing.pagesToSave,
             isSavingToGallery = sharing.isSavingToGallery,
             saveNoSpace = sharing.saveNoSpace,
         ),

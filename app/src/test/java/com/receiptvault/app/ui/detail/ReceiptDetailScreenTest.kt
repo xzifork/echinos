@@ -194,7 +194,7 @@ class ReceiptDetailScreenTest {
         expanded: Boolean = false,
         showShareUnavailable: Boolean = false,
         isSavingToGallery: Boolean = false,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
     ) {
         composeRule.setContent {
@@ -210,7 +210,7 @@ class ReceiptDetailScreenTest {
                     sharing = SharingUi(
                         showShareUnavailable = showShareUnavailable,
                         isSavingToGallery = isSavingToGallery,
-                        saveQuestion = saveQuestion,
+                        pagesToSave = pagesToSave,
                         saveNoSpace = saveNoSpace,
                     ),
                     actions = detailActions(
@@ -767,7 +767,7 @@ class ReceiptDetailScreenTest {
 
     @Test
     fun saveQuestion_textsButtonsAndThumbnail_cancelAndSaveCallBack() {
-        setScreen(receipt(pages = 3), saveQuestion = SaveQuestion(3))
+        setScreen(receipt(pages = 3), pagesToSave = 3)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_QUESTION_DIALOG).assertIsDisplayed()
         composeRule.onNodeWithText("Save 3 pages to gallery?").assertIsDisplayed()
         // The title is the whole question: no other line.
@@ -784,7 +784,7 @@ class ReceiptDetailScreenTest {
     /** The question counts the pages that can be read, without naming the missing ones. */
     @Test
     fun saveQuestion_withMissingPages_countsTheReadablePages_only() {
-        setScreen(receipt(pages = 4, files = listOf(null, File("p2.jpg"), null, File("p4.jpg"))), saveQuestion = SaveQuestion(2))
+        setScreen(receipt(pages = 4, files = listOf(null, File("p2.jpg"), null, File("p4.jpg"))), pagesToSave = 2)
         composeRule.onNodeWithText("Save 2 pages to gallery?").assertIsDisplayed()
         composeRule.onAllNodesWithText("missing", substring = true).assertCountEquals(0)
         composeRule.onAllNodesWithText("of 4", substring = true).assertCountEquals(0)
@@ -792,13 +792,13 @@ class ReceiptDetailScreenTest {
 
     @Test
     fun saveQuestion_forASinglePage_saysPage() {
-        setScreen(receipt(pages = 1), saveQuestion = SaveQuestion(1))
+        setScreen(receipt(pages = 1), pagesToSave = 1)
         composeRule.onNodeWithText("Save 1 page to gallery?").assertIsDisplayed()
     }
 
     @Test
     fun aTapOutsideTheSaveQuestion_cancelsIt() {
-        setScreen(receipt(pages = 2), saveQuestion = SaveQuestion(2))
+        setScreen(receipt(pages = 2), pagesToSave = 2)
         tapOutsideTheDialog()
         assertEquals(listOf("saveDismiss"), calls)
     }
@@ -839,7 +839,7 @@ class ReceiptDetailScreenTest {
             trash = TrashedReceiptInfo(1_795_800_000_000L, daysLeft = 12),
             showShareUnavailable = true,
             isSavingToGallery = true,
-            saveQuestion = SaveQuestion(3),
+            pagesToSave = 3,
             saveNoSpace = SaveNoSpace(12_000_000L),
         )
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).assertCountEquals(0)

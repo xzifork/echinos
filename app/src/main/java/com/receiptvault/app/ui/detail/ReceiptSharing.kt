@@ -27,13 +27,6 @@ enum class ShareMessage {
     FAILED,
 }
 
-/**
- * "Save 3 pages to gallery?", asked before every save: [count] is the number of pages that can be read, which the save
- * copies.
- */
-@Immutable
-data class SaveQuestion(val count: Int)
-
 /** A short message after Save to gallery, shown once. */
 enum class SaveMessage {
     /** "Saved to the Receipt Vault folder.": every readable page is in the gallery. */
@@ -69,7 +62,7 @@ enum class ShareSheetOutcome {
  * - Share: [onShareClick] hands the checked pages to the screen ([pendingShare]), which starts Android's share sheet and
  *   reports back ([onShareSheetResult]), or says "No images to share." when none can be read. Further taps are ignored
  *   until the activity resumes ([onResumed]) or the attempt failed. The "Can't share" dialog is saved state.
- * - Save to gallery: [onSaveToGalleryClick] always asks first ([saveQuestion], saved state; "No images to save." when
+ * - Save to gallery: [onSaveToGalleryClick] always asks first ([pagesToSave], saved state; "No images to save." when
  *   none can be read). Its Save checks again (asking again when the number changed) and copies the pages to the gallery
  *   in [scope] ([isSavingToGallery]): the screen shows a blocking progress dialog and ignores Back meanwhile, then
  *   "Saved to the Receipt Vault folder.", "Couldn't save to gallery. Try again." or the "Not enough space"
@@ -117,14 +110,12 @@ class ReceiptSharing(
     /** Whether Share's page check is running (tests wait for it to finish). */
     internal val isShareCheckRunning: Boolean get() = shareJob?.isActive == true
 
-    private var saveCount: Int? by savedStateHandle.savedState(KEY_SAVE_COUNT, null)
-
-    /** "Save 3 pages to gallery?" is asking (null: no question). Saved state. */
-    var saveQuestion: SaveQuestion?
-        get() = saveCount?.let(::SaveQuestion)
-        private set(value) {
-            saveCount = value?.count
-        }
+    /**
+     * "Save 3 pages to gallery?", asked before every save: the number of pages that can be read, which the save copies
+     * (null: no question). Saved state.
+     */
+    var pagesToSave: Int? by savedStateHandle.savedState(KEY_SAVE_COUNT, null)
+        private set
 
     /**
      * A save to the gallery runs (its files are checked again, then copied): the screen shows its blocking progress
@@ -228,18 +219,18 @@ class ReceiptSharing(
      * "No images to save.". Ignored while a check or save runs or the question is open (a double tap asks once).
      */
     fun onSaveToGalleryClick() {
-        if (isSaveRunning || isSavingToGallery || saveQuestion != null || saveNoSpace != null) return
+        if (isSaveRunning || isSavingToGallery || pagesToSave != null || saveNoSpace != null) return
         val receipt = receipt() ?: return
         saveMessage = null
         saveJob = scope.launch {
             val plan = planToSave(receipt) ?: return@launch
             // Not over a write, the editor or another question that came up meanwhile.
-            if (isSaveStillWanted()) saveQuestion = SaveQuestion(plan.pages.size)
+            if (isSaveStillWanted()) pagesToSave = plan.pages.size
         }
     }
 
     fun onSaveDismiss() {
-        saveQuestion = null
+        pagesToSave = null
     }
 
     /**
@@ -248,17 +239,17 @@ class ReceiptSharing(
      * again. The outcome is a message, or the "Not enough space" dialog.
      */
     fun onSaveConfirm() {
-        val question = saveQuestion ?: return
+        val asked = pagesToSave ?: return
         if (isSaveRunning || isSavingToGallery) return
         val receipt = receipt() ?: return
-        saveQuestion = null
+        pagesToSave = null
         saveMessage = null
         isSavingToGallery = true
         saveJob = scope.launch {
             try {
                 val plan = planToSave(receipt) ?: return@launch
                 when {
-                    plan.pages.size != question.count -> saveQuestion = SaveQuestion(plan.pages.size)
+                    plan.pages.size != asked -> pagesToSave = plan.pages.size
                     // The screen may have moved on while the files were checked: then nothing is saved.
                     isSaveStillWanted() -> save(plan)
                 }
@@ -294,7 +285,7 @@ class ReceiptSharing(
 
     /** Whether a checked share may still go ahead: the screen has not moved on, and no save asks or says anything. */
     private fun isShareStillWanted(): Boolean =
-        receipt() != null && !isScreenBusy() && saveQuestion == null && saveNoSpace == null
+        receipt() != null && !isScreenBusy() && pagesToSave == null && saveNoSpace == null
 
     /** The same for a save and its question: also not while Share starts or says it can't share. */
     private fun isSaveStillWanted(): Boolean = isShareStillWanted() && pendingShare == null && !isShareUnavailableOpen

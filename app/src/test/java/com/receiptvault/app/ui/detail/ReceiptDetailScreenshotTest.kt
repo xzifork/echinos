@@ -109,7 +109,7 @@ class ReceiptDetailScreenshotTest {
         showDeletePermanentlyDialog: Boolean = false,
         showShareUnavailable: Boolean = false,
         isSavingToGallery: Boolean = false,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
     ) = setScreen(imageHeight) {
         ReceiptDetailScreen(
@@ -124,7 +124,7 @@ class ReceiptDetailScreenshotTest {
             sharing = SharingUi(
                 showShareUnavailable = showShareUnavailable,
                 isSavingToGallery = isSavingToGallery,
-                saveQuestion = saveQuestion,
+                pagesToSave = pagesToSave,
                 saveNoSpace = saveNoSpace,
             ),
             actions = detailActions(),
@@ -636,14 +636,14 @@ class ReceiptDetailScreenshotTest {
 
     @Test
     fun detail_save_question_dialog_light() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("detail_save_question_dialog_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
     fun detail_save_question_dialog_dark() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("detail_save_question_dialog_dark")
     }
 

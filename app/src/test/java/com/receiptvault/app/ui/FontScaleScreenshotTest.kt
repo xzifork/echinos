@@ -28,7 +28,6 @@ import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.EditorUi
 import com.receiptvault.app.ui.detail.ReceiptDetail
 import com.receiptvault.app.ui.detail.ReceiptDetailScreen
-import com.receiptvault.app.ui.detail.SaveQuestion
 import com.receiptvault.app.ui.detail.SharingUi
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeMessage
@@ -239,7 +238,7 @@ class FontScaleScreenshotTest {
         expanded: Boolean = false,
         showMoveToTrashDialog: Boolean = false,
         editor: EditorUi? = null,
-        saveQuestion: SaveQuestion? = null,
+        pagesToSave: Int? = null,
         isSavingToGallery: Boolean = false,
     ) = setScreen {
         ReceiptDetailScreen(
@@ -248,7 +247,7 @@ class FontScaleScreenshotTest {
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
             infoExpanded = expanded,
-            sharing = SharingUi(saveQuestion = saveQuestion, isSavingToGallery = isSavingToGallery),
+            sharing = SharingUi(pagesToSave = pagesToSave, isSavingToGallery = isSavingToGallery),
             actions = detailActions(),
         )
     }
@@ -376,7 +375,7 @@ class FontScaleScreenshotTest {
     @Test
     @Config(qualifiers = NARROW_PHONE)
     fun font200_narrow_save_question_dialog() {
-        detail(DetailSamples.scanTwoPages, saveQuestion = SaveQuestion(2))
+        detail(DetailSamples.scanTwoPages, pagesToSave = 2)
         captureScreen("font200_narrow_save_question_dialog")
     }
 

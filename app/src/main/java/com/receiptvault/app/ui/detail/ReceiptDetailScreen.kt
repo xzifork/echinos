@@ -170,7 +170,7 @@ data class SharingUi(
     /** The "Can't share" dialog: no app on the phone can receive images. */
     val showShareUnavailable: Boolean = false,
     /** "Save 3 pages to gallery?" is asking. */
-    val saveQuestion: SaveQuestion? = null,
+    val pagesToSave: Int? = null,
     /** A save to the gallery runs: the blocking "Saving…" dialog covers the screen and Back does nothing. */
     val isSavingToGallery: Boolean = false,
     /** The "Not enough space" dialog after a save. */
@@ -286,12 +286,12 @@ fun ReceiptDetailScreen(
         DeletePermanentlyDialog(receipt, actions.trash.onDeletePermanentlyConfirm, actions.trash.onDeletePermanentlyDismiss)
     }
     if (sharing.showShareUnavailable && trash == null) ShareUnavailableDialog(actions.sharing.onShareUnavailableOk)
-    if (sharing.saveQuestion != null && trash == null && editorUi == null) {
+    if (sharing.pagesToSave != null && trash == null && editorUi == null) {
         // A changed question (the files were checked again) is a new dialog, so it ignores taps for a moment again.
-        key(sharing.saveQuestion) {
+        key(sharing.pagesToSave) {
             SaveQuestionDialog(
                 receipt = receipt,
-                question = sharing.saveQuestion,
+                count = sharing.pagesToSave,
                 onConfirm = actions.sharing.onSaveConfirm,
                 onDismiss = actions.sharing.onSaveDismiss,
             )
@@ -439,13 +439,13 @@ private fun DialogThumbnail(receipt: ReceiptDetail) {
 @Composable
 private fun SaveQuestionDialog(
     receipt: ReceiptDetail,
-    question: SaveQuestion,
+    count: Int,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     val first = receipt.pages.firstOrNull { it.file != null } ?: receipt.pages.firstOrNull()
     ConfirmDialog(
-        title = pluralStringResource(R.plurals.gallery_save_question_title, question.count, question.count),
+        title = pluralStringResource(R.plurals.gallery_save_question_title, count, count),
         message = null,
         confirmLabel = stringResource(R.string.gallery_save_confirm),
         dismissLabel = stringResource(R.string.gallery_save_cancel),

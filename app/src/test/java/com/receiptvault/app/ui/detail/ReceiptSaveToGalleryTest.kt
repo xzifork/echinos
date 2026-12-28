@@ -346,7 +346,7 @@ class ReceiptSaveToGalleryTest {
         // Tapping To gallery again is ignored while it shows (the dialog covers the screen).
         composeRule.runOnUiThread { restored.sharing.onSaveToGalleryClick() }
         composeRule.waitForIdle()
-        assertNull(restored.sharing.saveQuestion)
+        assertNull(restored.sharing.pagesToSave)
     }
 
     @Test
@@ -399,7 +399,7 @@ class ReceiptSaveToGalleryTest {
             viewModel.sharing.onShareClick()
             viewModel.onEditClick()
         }
-        assertNull(viewModel.sharing.saveQuestion)
+        assertNull(viewModel.sharing.pagesToSave)
         assertEquals(false, viewModel.isMoveToTrashDialogOpen)
         assertNull(viewModel.editor)
         assertNull(viewModel.sharing.pendingShare)
@@ -525,7 +525,7 @@ class ReceiptSaveToGalleryTest {
         waitForQuestion()
 
         val restored = viewModel(receipt.id, handle = handle)
-        assertEquals(SaveQuestion(count = 2), restored.sharing.saveQuestion)
+        assertEquals(2, restored.sharing.pagesToSave)
         show(restored)
         waitForQuestion()
         composeRule.onNodeWithText("Save 2 pages to gallery?").assertIsDisplayed()
@@ -540,7 +540,7 @@ class ReceiptSaveToGalleryTest {
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).assertCountEquals(0)
         composeRule.runOnUiThread { inTrash.sharing.onSaveToGalleryClick() }
         composeRule.waitForIdle()
-        assertNull(inTrash.sharing.saveQuestion)
+        assertNull(inTrash.sharing.pagesToSave)
 
         val empty = runBlocking {
             database.receiptDao().insertReceiptWithPages(
