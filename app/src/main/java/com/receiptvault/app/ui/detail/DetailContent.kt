@@ -7,7 +7,6 @@ import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
 import java.io.File
-import java.time.LocalDate
 
 /** One page of the receipt screen. */
 @Immutable
@@ -93,9 +92,6 @@ data class DetailStatus(
     val failedPages: List<Int> = emptyList(),
     val canReadAgain: Boolean = false,
 )
-
-/** The user changed the receipt's date to [date], or emptied it (null). */
-data class CorrectedDate(val date: LocalDate?)
 
 /** How the receipt screen was opened: from the list, or from the trash. */
 enum class DetailMode {

@@ -27,6 +27,7 @@ import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.Region
+import com.receiptvault.app.ui.CorrectedDate
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
 import com.receiptvault.app.ui.readStatus

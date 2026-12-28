@@ -1,6 +1,5 @@
 package com.receiptvault.app.ui.error
 
-import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -13,6 +12,7 @@ import com.receiptvault.app.data.DatabaseBackupFailure
 import com.receiptvault.app.ui.components.SafetyLine
 import com.receiptvault.app.ui.components.SafetyScreen
 import com.receiptvault.app.ui.components.doNotUninstallLine
+import com.receiptvault.app.ui.spaceToFree
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 /** The code shown for a database that cannot be used (an identifier; never translated). */
@@ -51,10 +51,7 @@ fun DatabaseErrorScreen(
         failure.reason == DatabaseBackupFailure.Reason.NO_SPACE -> SafetyLine(
             icon = R.drawable.ic_storage,
             text = AnnotatedString(
-                stringResource(
-                    R.string.database_error_no_space,
-                    Formatter.formatShortFileSize(context, roundUpToWholeMegabytes(failure.missingBytes)),
-                ),
+                stringResource(R.string.database_error_no_space, spaceToFree(context, failure.missingBytes)),
             ),
             tag = DatabaseErrorTestTags.NEXT_STEP,
         )
@@ -73,15 +70,6 @@ fun DatabaseErrorScreen(
         buttonTag = DatabaseErrorTestTags.CLOSE,
         modifier = modifier.testTag(DatabaseErrorTestTags.SCREEN),
     )
-}
-
-/**
- * [bytes] rounded up to whole megabytes (the SI megabytes the platform's file-size formatter uses), at least one, so
- * the advice never asks for less than is missing.
- */
-internal fun roundUpToWholeMegabytes(bytes: Long): Long {
-    val megabyte = 1_000_000L
-    return maxOf(1L, (bytes + megabyte - 1) / megabyte) * megabyte
 }
 
 @Preview(showBackground = true)

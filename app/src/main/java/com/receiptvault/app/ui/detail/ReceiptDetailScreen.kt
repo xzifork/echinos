@@ -1,6 +1,5 @@
 package com.receiptvault.app.ui.detail
 
-import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,7 +58,7 @@ import com.receiptvault.app.ui.components.ConfirmDialog
 import com.receiptvault.app.ui.components.ConfirmStyle
 import com.receiptvault.app.ui.components.ProgressDialog
 import com.receiptvault.app.ui.components.ReceiptImage
-import com.receiptvault.app.ui.error.roundUpToWholeMegabytes
+import com.receiptvault.app.ui.spaceToFree
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 import java.time.LocalDate
@@ -480,9 +479,7 @@ private fun SaveQuestionDialog(
 @Composable
 private fun GallerySaveNoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
     val context = LocalContext.current
-    val message = bytesToFree?.let {
-        stringResource(R.string.gallery_save_no_space_free, Formatter.formatShortFileSize(context, roundUpToWholeMegabytes(it)))
-    }
+    val message = bytesToFree?.let { stringResource(R.string.gallery_save_no_space_free, spaceToFree(context, it)) }
     BlockingDialog(
         title = stringResource(R.string.no_space_title),
         message = message,

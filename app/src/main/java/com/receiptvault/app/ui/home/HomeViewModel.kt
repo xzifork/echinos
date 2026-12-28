@@ -20,9 +20,9 @@ import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.UnsupportedImageException
+import com.receiptvault.app.ui.CorrectedDate
 import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
-import com.receiptvault.app.ui.detail.CorrectedDate
 import com.receiptvault.app.ui.toRow
 import java.time.LocalDate
 import java.time.ZoneId
