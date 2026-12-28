@@ -54,7 +54,7 @@ class ReceiptTrashTest {
     private val files = ReceiptFiles(context.filesDir, context.cacheDir)
     private val clock = MutableClock(Instant.parse("2026-11-27T10:00:00Z"))
 
-    /** Stands in for AppContainer's check, true for FAILED and BACKUP_FAILED alike. */
+    /** Stands in for AppContainer's check, true for Failed and BackupFailed alike. */
     private val failed = AtomicBoolean(false)
     private var counter = 0
 

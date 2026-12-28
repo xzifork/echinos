@@ -47,7 +47,7 @@ import org.junit.runner.RunWith
 
 /**
  * The home list query failing after the database opened (an error that is not corruption) sets the database status to
- * FAILED in AppContainer, the same single source of truth every write path checks. From then on a scan result is not
+ * Failed in AppContainer, the same single source of truth every write path checks. From then on a scan result is not
  * saved and the database file stays byte-for-byte unchanged.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -79,7 +79,7 @@ class HomeListLoadFailureTest {
         val existingUuid = writeDatabaseWithOneReceipt()
         val originalBytes = databaseFile.readBytes()
 
-        // Real start-up: the container opens the file and the status becomes READY.
+        // Real start-up: the container opens the file and the status becomes Ready.
         container = AppContainer(context, databaseName)
         container.openDatabase()
         runBlocking { withTimeout(10_000) { container.databaseStatus.first { it != DatabaseStatus.Opening } } }
@@ -124,7 +124,7 @@ class HomeListLoadFailureTest {
         // The container's own repository refuses a save as well.
         try {
             runBlocking { container.receiptRepository.createReceipt(listOf(scan), ReceiptSource.SCAN) }
-            fail("The save must be refused while the database is FAILED")
+            fail("The save must be refused while the database is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }

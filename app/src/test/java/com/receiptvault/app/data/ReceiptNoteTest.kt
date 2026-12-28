@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * Notes: trimmed, blank stored as NULL, refused while the database is FAILED, and never blocked by a save.
+ * Notes: trimmed, blank stored as NULL, refused while the database is Failed, and never blocked by a save.
  *
  * Runs with a plain Application, so the app's own start-up cannot race the delete marker one test creates.
  */
@@ -153,7 +153,7 @@ class ReceiptNoteTest {
 
         try {
             repository.updateNote(id, "must not be written")
-            fail("The note write must be refused while the database is FAILED")
+            fail("The note write must be refused while the database is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }

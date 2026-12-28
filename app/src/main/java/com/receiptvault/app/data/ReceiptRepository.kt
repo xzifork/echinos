@@ -143,13 +143,13 @@ class ReceiptRepository(
      * source (an [IOException], not [UnsupportedImageException]). One failing page fails the whole receipt.
      * For an import, `captured_at` is the earliest photo time found in the pages' EXIF data, or the import time
      * (see [PhotoCaptureTime]); `added_at` is always the time of this call. Throws [DatabaseFailedException]
-     * without writing to the database once the status is FAILED.
+     * without writing to the database once the status is Failed.
      *
      * Two phases:
      * 1. Prepare, without the storage lock: copy, check and read every page into staging/<uuid>/, so a slow or
      *    stalled source never blocks deletes or other saves. A failure or cancellation here, or while waiting for
      *    the lock, deletes staging/<uuid>/ and commits nothing.
-     * 2. Commit, under the storage lock and not cancellable: the FAILED check, the move into receipts/, the
+     * 2. Commit, under the storage lock and not cancellable: the Failed check, the move into receipts/, the
      *    re-check and the insert.
      *
      * @return the new receipt's uuid.
@@ -157,7 +157,7 @@ class ReceiptRepository(
     suspend fun createReceipt(sources: List<Uri>, source: String): String = withContext(ioDispatcher) {
         require(sources.isNotEmpty()) { "A receipt needs at least one page" }
         require(source in ReceiptSource.ALL) { "Unknown source: $source" }
-        // Database already FAILED: touch nothing. The scanner's output stays in cacheDir.
+        // Database already Failed: touch nothing. The scanner's output stays in cacheDir.
         checkDatabaseUsable()
 
         // One clock reading: the time the receipt is added to the app, which for a scan is also its capture time.
@@ -189,7 +189,7 @@ class ReceiptRepository(
     /** Phase 2, under the storage lock and not cancellable: move into receipts/, re-check, insert. */
     private suspend fun commitLocked(staged: StagedReceipt, sources: List<Uri>) {
         val uuid = staged.entity.uuid
-        // FAILED meanwhile: nothing is committed (the caller deletes staging).
+        // Failed meanwhile: nothing is committed (the caller deletes staging).
         checkDatabaseUsable()
         moveRecheckAndInsert(staged.entity, staged.pageFileNames) { _, file -> file.isFile && file.length() > 0L }
 
@@ -215,9 +215,9 @@ class ReceiptRepository(
     /**
      * The steps a save and an import share, under the storage lock and not cancellable:
      * 1. Move staging/<uuid> into receipts/ atomically (the caller deletes staging if this fails).
-     * 2. Re-check every committed page file with [isComplete], then the status (it may have become FAILED meanwhile:
+     * 2. Re-check every committed page file with [isComplete], then the status (it may have become Failed meanwhile:
      *    then no row may be written), then insert all rows in one transaction.
-     * 3. Leak rather than lose: after a failure in 2, with the database FAILED the files are kept (no query may run);
+     * 3. Leak rather than lose: after a failure in 2, with the database Failed the files are kept (no query may run);
      *    otherwise the directory is removed only after a query shows no row with that uuid.
      */
     private suspend fun moveRecheckAndInsert(
@@ -236,8 +236,8 @@ class ReceiptRepository(
             dao.insertReceiptWithPages(entity, pageFileNames)
         } catch (e: Throwable) {
             if (isDatabaseFailed()) {
-                // No query may reach a FAILED database, so nothing proves there is no row: keep the files.
-                Log.w(TAG, "Database FAILED during the commit of receipt $uuid; keeping its files")
+                // No query may reach a Failed database, so nothing proves there is no row: keep the files.
+                Log.w(TAG, "Database Failed during the commit of receipt $uuid; keeping its files")
             } else {
                 removeUnreferencedReceiptDir(uuid)
             }
@@ -272,7 +272,7 @@ class ReceiptRepository(
      * delete markers and never takes the permanent-delete gate. The caller deletes what is left in staging/<uuid>/
      * afterwards.
      *
-     * 1. Database FAILED: throws [DatabaseFailedException] (the import stops; nothing is written).
+     * 1. Database Failed: throws [DatabaseFailedException] (the import stops; nothing is written).
      * 2. A row with this uuid exists: nothing is written.
      * 3. In the trash with its 30 days over now: not added.
      * 4. receipts/<uuid>/ exists without a row: the leftover rule. It is deleted only when it is a real directory whose
@@ -504,7 +504,7 @@ class ReceiptRepository(
             // 4. The marker: this delete was decided.
             files.writeDeleteMarker(uuid)
 
-            // 5. Failed now: nothing is deleted. The marker stays; the next start that reaches READY sees the row
+            // 5. Failed now: nothing is deleted. The marker stays; the next start that reaches Ready sees the row
             // and removes it.
             beforeRowDeleteForTest()
             checkDatabaseUsable()
@@ -525,7 +525,7 @@ class ReceiptRepository(
             afterRowDeleteForTest()
 
             // 7. Failed now: the row is gone, but the files and the marker are kept; the next start that reaches
-            // READY deletes both.
+            // Ready deletes both.
             if (isDatabaseFailed()) {
                 Log.w(TAG, "Database failed after deleting the row of receipt $uuid; its files are deleted later")
                 return@withContext Outcome.DELETED
@@ -540,7 +540,7 @@ class ReceiptRepository(
     /**
      * The 30-day rule (owner decision): deletes permanently every receipt that has been in the trash for at least
      * [TrashRetention.PERIOD], read once from the clock. Each candidate goes through [deletePermanently], so one
-     * restored after the candidates were read is never deleted. Called once per start, after READY and after
+     * restored after the candidates were read is never deleted. Called once per start, after Ready and after
      * [finishPendingDeletes], and never in a start that needed a safety copy. A receipt outside the trash is never a
      * candidate. A failing query or a failed database stops it; the next start tries again.
      */
@@ -555,15 +555,15 @@ class ReceiptRepository(
     }
 
     /**
-     * Finishes deletes that were interrupted (crash, failure or FAILED status), one delete marker at a time. Called
-     * once the database status is READY, never while it is OPENING or failed, and never in a start that needed a
+     * Finishes deletes that were interrupted (crash, failure or Failed status), one delete marker at a time. Called
+     * once the database status is Ready, never while it is Opening or failed, and never in a start that needed a
      * safety copy. Not a sweep: it only touches receipts the user confirmed for deletion, and deletes files only right
      * after a successful query proved the row is gone. A receipt directory without a marker is never touched.
      *
      * - Row exists (the delete never reached the row, or the receipt was restored before it did): only the marker is
      *   removed; the receipt stays intact where it is (in the list or in the trash).
      * - No row: the directory is deleted, then the marker.
-     * - Status FAILED, or the query fails: stop and keep every remaining marker and directory.
+     * - Status Failed, or the query fails: stop and keep every remaining marker and directory.
      * - A marker name that is not a canonical uuid: logged and left alone.
      */
     suspend fun finishPendingDeletes(): Unit = withContext(ioDispatcher) {
@@ -579,7 +579,7 @@ class ReceiptRepository(
                 continue
             }
             if (isDatabaseFailed()) {
-                Log.w(TAG, "Database FAILED; keeping the remaining delete markers")
+                Log.w(TAG, "Database Failed; keeping the remaining delete markers")
                 return
             }
             val rows = try {
@@ -597,7 +597,7 @@ class ReceiptRepository(
                 }
                 // The query proved the row is gone. Re-check the status right before deleting files.
                 if (isDatabaseFailed()) {
-                    Log.w(TAG, "Database FAILED; keeping the remaining delete markers")
+                    Log.w(TAG, "Database Failed; keeping the remaining delete markers")
                     return
                 }
                 finishFilesOfDeletedReceipt(name)
@@ -642,4 +642,4 @@ class ReceiptRepository(
  * A write was refused because the database status is [DatabaseStatus.Failed] or [DatabaseStatus.BackupFailed];
  * nothing was written to it.
  */
-class DatabaseFailedException : IllegalStateException("The database is unusable (FAILED); nothing was written")
+class DatabaseFailedException : IllegalStateException("The database is unusable (Failed); nothing was written")

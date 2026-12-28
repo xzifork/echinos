@@ -51,7 +51,7 @@ fun HomeRoute(
 
     if (state.loadFailed) {
         // The list query failed after the database opened (logged by HomeViewModel under "HomeListLoad"). The view
-        // model has also set the database status to FAILED, so AppContent switches to the same screen; this
+        // model has also set the database status to Failed, so AppContent switches to the same screen; this
         // covers the frame in between. An open failure never gets here, AppContent shows the error screen for it.
         DatabaseErrorScreen()
         return

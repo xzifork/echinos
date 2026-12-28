@@ -85,7 +85,7 @@ import org.robolectric.annotation.Config
 /**
  * Process death: [StateRestorationTester] saves all saveable state, throws the composition away (which also clears
  * the receipt screen's view model) and composes again from the saved state. The restored composition first sees
- * the database still OPENING, as after a real process restart.
+ * the database still Opening, as after a real process restart.
  *
  * Runs with a plain Application; the test builds its own container on its own database.
  */
@@ -108,7 +108,7 @@ class NavigationRestorationTest {
     @Volatile
     private var restoreGate: CountDownLatch? = null
 
-    /** Compositions after a restore see OPENING until this is cleared, as while the database opens. */
+    /** Compositions after a restore see Opening until this is cleared, as while the database opens. */
     private var holdRestoredCompositionsOpening by mutableStateOf(true)
     private lateinit var backStack: NavBackStack<NavKey>
 
@@ -240,7 +240,7 @@ class NavigationRestorationTest {
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SCREEN), timeoutMillis = 10_000)
     }
 
-    /** While OPENING, no screen exists at all. */
+    /** While Opening, no screen exists at all. */
     private fun assertNoScreen() {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SCREEN).assertCountEquals(0)

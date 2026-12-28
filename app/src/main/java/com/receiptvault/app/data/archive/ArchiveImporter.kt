@@ -287,7 +287,7 @@ class ArchiveImporter(
                 break
             }
             if (repository.isDatabaseFailed()) {
-                Log.w(TAG, "Database FAILED; the import stops")
+                Log.w(TAG, "Database Failed; the import stops")
                 break
             }
             when {

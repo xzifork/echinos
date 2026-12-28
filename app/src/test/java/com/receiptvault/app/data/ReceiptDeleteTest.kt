@@ -142,7 +142,7 @@ class ReceiptDeleteTest {
 
     private suspend fun trashIds() = database.receiptDao().observeTrash().first().map { it.id }
 
-    /** A new app start on the same database: the container opens it, reaches READY and finishes deletes. */
+    /** A new app start on the same database: the container opens it, reaches Ready and finishes deletes. */
     private suspend fun startApp(): AppContainer {
         database.close()
         val container = AppContainer(context, databaseName, clock).also { containers += it }
@@ -230,7 +230,7 @@ class ReceiptDeleteTest {
         assertIntact(saved)
         assertTrue("The marker stays", hasMarker(saved.uuid))
 
-        // The next start that reaches READY finds the row: it removes the marker and keeps the receipt in the trash.
+        // The next start that reaches Ready finds the row: it removes the marker and keeps the receipt in the trash.
         failed.set(false)
         startApp()
         assertFalse(hasMarker(saved.uuid))
@@ -304,7 +304,7 @@ class ReceiptDeleteTest {
         val (saved, ref) = savedInTrash(pages = 2)
         val kept = saveReceipt(pages = 1)
 
-        // The row is gone, so the delete counts as done; the files wait for a READY start.
+        // The row is gone, so the delete counts as done; the files wait for a Ready start.
         assertEquals(oneDeleted, repository(afterRowDelete = { failed.set(true) }).deletePermanently(listOf(ref)))
 
         assertNull(database.findReceiptByUuid(saved.uuid))

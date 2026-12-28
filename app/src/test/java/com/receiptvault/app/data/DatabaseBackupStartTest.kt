@@ -299,7 +299,7 @@ class DatabaseBackupStartTest {
         assertEquals(listOf("0001-v1-to-v${ReceiptDatabase.VERSION}"), entries())
     }
 
-    // --- Whoever opens first: a save while the status is still OPENING ---
+    // --- Whoever opens first: a save while the status is still Opening ---
 
     @Test
     fun aSaveAsTheFirstDatabaseAccess_stillMakesTheCopyBeforeTheMigration() {

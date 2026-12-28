@@ -46,7 +46,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * When the app starts text recognition runs: once the database is READY, after every save (scan or Photos), and when an
+ * When the app starts text recognition runs: once the database is Ready, after every save (scan or Photos), and when an
  * export or import ends; never before the database is open or after it failed. A run that cannot be started never fails
  * a save (docs/CONSTRAINTS.md, rule 18). An export opens its document only once the page being read is finished.
  */

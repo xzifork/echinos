@@ -47,9 +47,9 @@ enum class ReadingState {
  * It writes only the OCR columns of a page that still exists, by page id, and with them its receipt's
  * `extraction_version`: never an image or a value of the user's, and no files (images are decoded in memory).
  *
- * - Background start (docs/CONSTRAINTS.md, rule 6): unless the database is READY in this process (opened there by the
+ * - Background start (docs/CONSTRAINTS.md, rule 6): unless the database is Ready in this process (opened there by the
  *   app's screen), it returns at once without touching the database. It checks again before every write and stops when
- *   the database is no longer READY (rule 10).
+ *   the database is no longer Ready (rule 10).
  * - Export and import: no page is decoded while one runs (a crash during an export over an earlier backup would leave
  *   neither); the run stops, and the app starts a new one when the job ends. Each page is decoded and recognized under
  *   one lock, together with that check; an export takes the lock before it opens its document and an import before its
@@ -83,7 +83,7 @@ enum class ReadingState {
 class PageRecognition(
     private val dao: ReceiptDao,
     private val files: ReceiptFiles,
-    /** True while the database is READY in this process. */
+    /** True while the database is Ready in this process. */
     private val isDatabaseReady: () -> Boolean,
     /** True while an export or import runs (or shows its result). */
     private val isArchiveJobActive: () -> Boolean,
@@ -180,7 +180,7 @@ class PageRecognition(
     }
 
     private suspend fun readUntilDone() {
-        // Only once READY: a process Android started in the background must not use the flag up.
+        // Only once Ready: a process Android started in the background must not use the flag up.
         checkReady()
         if (skipThisProcess) throw StopRun("a recognition did not finish in the previous process; none is started in this one")
         if (dao.nextPageToRead(emptyList()) == null) {
@@ -287,7 +287,7 @@ class PageRecognition(
     }
 
     private fun checkReady() {
-        if (!isDatabaseReady()) throw StopRun("the database is no longer READY")
+        if (!isDatabaseReady()) throw StopRun("the database is no longer Ready")
     }
 
     private suspend fun write(block: suspend () -> Unit) {

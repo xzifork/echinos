@@ -91,7 +91,7 @@ class ArchiveImportFailureTest {
         val summary = vault.importBackup(backup)
 
         assertEquals(ImportSummary(), summary)
-        assertEquals("No query after FAILED", callsAtFailure, calls.get())
+        assertEquals("No query after Failed", callsAtFailure, calls.get())
         assertTrue(vault.stagingIsEmpty())
         assertTrue(vault.files.receiptsRoot.list().orEmpty().isEmpty())
     }
@@ -110,7 +110,7 @@ class ArchiveImportFailureTest {
         val summary = vault.importBackup(backup)
 
         assertEquals(ImportSummary(added = 1), summary)
-        assertEquals("No query after FAILED", callsAtFailure, calls.get())
+        assertEquals("No query after Failed", callsAtFailure, calls.get())
         vault.failed.set(false)
         assertNotNull(vault.database.findReceiptByUuid(uuids[0]))
         assertEquals(1, vault.pageFiles(uuids[0]).size)

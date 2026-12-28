@@ -139,7 +139,7 @@ fun HomeMessage.text(resources: Resources): String = when (this) {
  * current one).
  *
  * [onListLoadFailed] is called when the list query fails after the database opened. In the app it sets the
- * database status to FAILED ([AppContainer.markDatabaseFailed]), so the error screen is shown and no save
+ * database status to Failed ([AppContainer.markDatabaseFailed]), so the error screen is shown and no save
  * reaches the database for the rest of the session.
  */
 class HomeViewModel(
@@ -326,14 +326,14 @@ class HomeViewModel(
 
     /**
      * The scanner returned. An empty list means cancel: nothing is saved and no message is shown. While the
-     * database status is FAILED nothing is saved either (the error screen is showing); the scanner's output is
+     * database status is Failed nothing is saved either (the error screen is showing); the scanner's output is
      * left in cacheDir.
      */
     fun onScanFinished(pageUris: List<Uri>) {
         scannerLaunchInProgress = false
         if (pageUris.isEmpty()) return
         if (repository.isDatabaseFailed()) {
-            Log.w(TAG, "Scan result arrived while the database is FAILED; not saving it")
+            Log.w(TAG, "Scan result arrived while the database is Failed; not saving it")
             return
         }
         saveOneReceipt(pageUris, ReceiptSource.SCAN)
@@ -357,13 +357,13 @@ class HomeViewModel(
 
     /**
      * The picker returned [uris] in tap order. None (cancel): nothing happens. One: imported right away. Several:
-     * the "Combine / Import as N" question is shown. While the database status is FAILED nothing is imported.
+     * the "Combine / Import as N" question is shown. While the database status is Failed nothing is imported.
      */
     fun onImagesPicked(uris: List<Uri>) {
         pickerLaunchInProgress = false
         if (uris.isEmpty()) return
         if (repository.isDatabaseFailed()) {
-            Log.w(TAG, "Picked photos arrived while the database is FAILED; not importing them")
+            Log.w(TAG, "Picked photos arrived while the database is Failed; not importing them")
             return
         }
         if (uris.size == 1) saveOneReceipt(uris, ReceiptSource.IMPORT) else pendingImport.value = uris.toList()
@@ -429,7 +429,7 @@ class HomeViewModel(
         val uris = pendingImport.value ?: return null
         pendingImport.value = null
         if (repository.isDatabaseFailed()) {
-            Log.w(TAG, "The database is FAILED; not importing the picked photos")
+            Log.w(TAG, "The database is Failed; not importing the picked photos")
             return null
         }
         return uris
@@ -449,14 +449,14 @@ class HomeViewModel(
 
     /**
      * "Import as N receipts": N saves of one photo each, one after another in tap order. The list scrolls to the first
-     * created receipt once, after the last photo. Once the database is FAILED the remaining photos are not attempted
+     * created receipt once, after the last photo. Once the database is Failed the remaining photos are not attempted
      * (the error screen replaces everything).
      */
     private fun saveSeparately(uris: List<Uri>) = launchSave { isDuringSearch ->
         val created = mutableListOf<String>()
         for ((index, uri) in uris.withIndex()) {
             if (repository.isDatabaseFailed()) {
-                Log.w(TAG, "The database is FAILED; skipping the remaining ${uris.size - index} photos")
+                Log.w(TAG, "The database is Failed; skipping the remaining ${uris.size - index} photos")
                 return@launchSave
             }
             try {
@@ -515,7 +515,7 @@ class HomeViewModel(
         blockingProblem.value = problem
     }
 
-    /** The message for a failed save of one receipt, or null when the database is FAILED (its screen shows). */
+    /** The message for a failed save of one receipt, or null when the database is Failed (its screen shows). */
     private fun failureMessage(e: Exception, source: String): HomeMessage? = when {
         e is DatabaseFailedException || repository.isDatabaseFailed() -> null
         source == ReceiptSource.SCAN -> HomeMessage.SaveFailed

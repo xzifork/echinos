@@ -48,7 +48,7 @@ import kotlinx.coroutines.launch
  * Creating the container wipes filesDir/staging/ synchronously, before any save can start. Nothing else is wiped at
  * startup: not receipts/ and not the scanner's output in cacheDir, which may hold a scan whose result is delivered
  * after a process restart. Creating it opens nothing: [MainActivity] starts [openDatabase] when it is first created in
- * the process, and once the database is READY, deletes that were confirmed but interrupted are finished, the trash's
+ * the process, and once the database is Ready, deletes that were confirmed but interrupted are finished, the trash's
  * 30-day rule is applied and text recognition of the pending pages starts. A process another app starts in the
  * background to read a shared image, or that Android starts for leftover recognition work, runs none of it.
  *
@@ -168,7 +168,7 @@ class AppContainer(
 
     /**
      * Background text recognition of every pending page ([RecognitionWorker] runs it). It reads only while the database
-     * is READY in this process and no export or import runs; an export or import waits for the page being read before
+     * is Ready in this process and no export or import runs; an export or import waits for the page being read before
      * it writes.
      */
     val pageRecognition: PageRecognition = PageRecognition(
@@ -206,13 +206,13 @@ class AppContainer(
      * same way. A failure only sets [DatabaseStatus.Failed] (or [DatabaseStatus.BackupFailed]); the database file is
      * left exactly as it is.
      *
-     * Once the status is [DatabaseStatus.Ready] (never while OPENING or after a failure), deletes that were interrupted
+     * Once the status is [DatabaseStatus.Ready] (never while Opening or after a failure), deletes that were interrupted
      * are finished ([ReceiptRepository.finishPendingDeletes]; only receipts whose delete was confirmed are touched;
      * this is not a sweep), and then receipts that have been in the trash for 30 days are deleted permanently
      * ([ReceiptRepository.purgeExpiredTrash]). In a start whose open required a safety copy, neither runs: the copies
      * hold no image files, so a migration that went wrong must be seen before any file goes. Both run at the next start
      * (the next process whose screen opens). Text recognition ([pageRecognition]) is requested in every start once
-     * READY, again whenever an export or import ends, and whenever the app comes back to the screen; it writes only the
+     * Ready, again whenever an export or import ends, and whenever the app comes back to the screen; it writes only the
      * pages' OCR columns and what the rules found.
      *
      * @return the start-up work (open, finishing interrupted deletes, purge), or null when it was already started;
@@ -228,7 +228,7 @@ class AppContainer(
                 Log.e(TAG, "Database open failed; showing the database-error screen", e)
                 false
             }
-            // Only from OPENING: a corruption report or a failed safety copy during the open has already set the
+            // Only from Opening: a corruption report or a failed safety copy during the open has already set the
             // status, which must stay.
             val ready = opened && _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.Ready)
             if (!ready) {

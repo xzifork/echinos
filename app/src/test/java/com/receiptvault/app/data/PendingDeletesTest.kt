@@ -36,7 +36,7 @@ import org.robolectric.annotation.Config
 /**
  * Finishing interrupted deletes at app start is not a sweep: it only acts on receipts with a delete marker (the user
  * confirmed the delete), deletes files only right after a successful query proves the row is gone and only while
- * the database status is not FAILED, and runs only once the status is READY.
+ * the database status is not Failed, and runs only once the status is Ready.
  *
  * Runs with a plain Application, so the app's own start-up cannot race the markers these tests create.
  */
@@ -231,13 +231,13 @@ class PendingDeletesTest {
         files.writeDeleteMarker(rowlessUuid)
         database.close()
 
-        // OPENING: creating the container (as at every app start) touches nothing.
+        // Opening: creating the container (as at every app start) touches nothing.
         val container = AppContainer(context, databaseName).also { containers += it }
         assertEquals(DatabaseStatus.Opening, container.databaseStatus.value)
         assertTrue(dir.isDirectory)
         assertTrue(hasMarker(rowlessUuid))
 
-        // READY: the interrupted delete is finished.
+        // Ready: the interrupted delete is finished.
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
         assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         assertFalse(dir.exists())
@@ -249,7 +249,7 @@ class PendingDeletesTest {
     fun appStart_withADatabaseThatCannotOpen_deletesNothing() {
         val dir = rowlessReceiptDir(rowlessUuid)
         files.writeDeleteMarker(rowlessUuid)
-        // A database left by a newer build: Room cannot open it, so the status becomes FAILED.
+        // A database left by a newer build: Room cannot open it, so the status becomes Failed.
         database.openHelper.writableDatabase
         database.close()
         SQLiteDatabase.openDatabase(context.getDatabasePath(databaseName).path, null, SQLiteDatabase.OPEN_READWRITE)

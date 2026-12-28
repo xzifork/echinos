@@ -61,7 +61,7 @@ import kotlinx.coroutines.withContext
  *   ([CloseReason.RESTORED]); no row closes it in both ([CloseReason.GONE]). Room's answer, not a write's result,
  *   closes the screen and drives the "Moved to trash" and "Receipt restored" messages, so they also hold after the
  *   screen was recreated. The screen never closes on the initial [DetailContent.Loading] or on a query failure: a
- *   failing query calls [onLoadFailed], which sets the database status to FAILED, so the database-error screen replaces
+ *   failing query calls [onLoadFailed], which sets the database status to Failed, so the database-error screen replaces
  *   everything.
  * - The editor's writes, moves to the trash, restores and permanent deletes run in [writeScope] (application scope), so
  *   leaving the screen never cancels them; their outcome updates this view model's state directly (no one-shot event

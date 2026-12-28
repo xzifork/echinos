@@ -37,7 +37,7 @@ class ArchiveTestVault(
     val clock: MutableClock,
     val docs: TempDocuments = TempDocuments(),
 ) {
-    /** Stands in for AppContainer's check: true for FAILED and BACKUP_FAILED. */
+    /** Stands in for AppContainer's check: true for Failed and BackupFailed. */
     val failed = AtomicBoolean(false)
     val files = ReceiptFiles(context.filesDir, context.cacheDir)
 

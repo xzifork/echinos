@@ -81,7 +81,7 @@ object BackupTestTags {
 
 /**
  * [BackupViewModel]'s job surface while a job, the import's preview or a result is showing, and the dialogs when the
- * save or open screen cannot be shown. Drawn by AppContent above the back stack while the database is READY, so it
+ * save or open screen cannot be shown. Drawn by AppContent above the back stack while the database is Ready, so it
  * covers every screen; its BackHandler is composed after NavDisplay's, so Back never reaches the screen beneath.
  */
 @Composable

@@ -101,7 +101,7 @@ fun MutableList<NavKey>.close(key: NavKey): Boolean {
  * database-error screen (after a failed safety copy, its button and Back then call [onCloseApp]).
  *
  * - The back stack is created first, outside the status check, so after process death it is restored on the very
- *   first frame whatever the status is. The screens (and so every database query) exist only while READY.
+ *   first frame whatever the status is. The screens (and so every database query) exist only while Ready.
  * - [homeViewModel] is the activity-scoped instance, passed into the list entry explicitly: viewModel() inside an
  *   entry would create a second, entry-scoped instance that never sees a scan or picker result delivered to the
  *   activity. It also shows "Moved to trash" when a receipt screen closes because Room reports its receipt in the
@@ -217,7 +217,7 @@ fun AppContent(
                         }
                     }),
                 )
-                // Over every screen while a backup job is not idle; only while READY, so a database that fails during a
+                // Over every screen while a backup job is not idle; only while Ready, so a database that fails during a
                 // restore shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
                 backup?.let { BackupRoute(it.viewModel) }
             }

@@ -165,7 +165,7 @@ class ReceiptRepositoryConcurrencyTest {
 
         try {
             runBlocking { withTimeout(10_000) { repository().createReceipt(listOf(uri), ReceiptSource.IMPORT) } }
-            fail("The save must be refused once the status is FAILED")
+            fail("The save must be refused once the status is Failed")
         } catch (expected: DatabaseFailedException) {
             // Expected.
         }

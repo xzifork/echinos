@@ -14,7 +14,7 @@ import kotlinx.coroutines.ensureActive
 
 /**
  * Runs the rules ([ReceiptRules]) on every receipt whose pages are read and stores what they found. Part of a text
- * recognition run ([PageRecognition]), which checks before each write that the database is READY.
+ * recognition run ([PageRecognition]), which checks before each write that the database is Ready.
  *
  * It writes only the `extracted_` columns, the version of the rules and, once, the assumed currency: never a value of the
  * user's, nor `updated_at`. When the rules fail on a receipt, the version is stored all the same, so one receipt can

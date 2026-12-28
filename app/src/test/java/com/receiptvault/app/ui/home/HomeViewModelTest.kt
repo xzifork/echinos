@@ -785,7 +785,7 @@ class HomeViewModelTest {
         // No message: the database-error screen is showing.
         vm.assertNoMessage()
 
-        // While FAILED, a picked photo is not read at all.
+        // While Failed, a picked photo is not read at all.
         vm.onImagesPicked(listOf(photo("failed-later")))
         vm.onImagesPicked(listOf(photo("failed-later-0"), photo("failed-later-1")))
         assertFalse(vm.currentState().isSaving)
