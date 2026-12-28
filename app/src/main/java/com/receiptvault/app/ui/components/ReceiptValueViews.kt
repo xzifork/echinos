@@ -14,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -110,8 +111,10 @@ fun markedValue(text: String, isUnsure: Boolean): AnnotatedString {
 
 /** What TalkBack reads for a value: "$171.02, not sure". */
 @Composable
-fun spokenValue(text: String, isUnsure: Boolean): String =
-    if (isUnsure) stringResource(R.string.value_not_sure, text) else text
+fun spokenValue(text: String, isUnsure: Boolean): String = spokenValue(LocalResources.current, text, isUnsure)
+
+private fun spokenValue(resources: Resources, text: String, isUnsure: Boolean): String =
+    if (isUnsure) resources.getString(R.string.value_not_sure, text) else text
 
 /**
  * The first line of a list or trash row: the shop name and the total, or the [status] shown instead of them, and "New".
@@ -219,15 +222,14 @@ val ReadStatus.text: Int
  * or the [status] shown instead of them, and [added] ("Added Tue, Nov 17") when the row says so.
  */
 fun spokenValues(resources: Resources, values: ShownValues, status: ReadStatus?, date: String?, added: String?): String {
-    fun spoken(text: String, isUnsure: Boolean) = if (isUnsure) resources.getString(R.string.value_not_sure, text) else text
     val shown = if (status != null) {
         listOf(resources.getString(status.text))
     } else {
         listOf(
             values.merchant ?: resources.getString(R.string.value_no_merchant),
-            values.total?.let { spoken(it, values.isTotalUnsure) } ?: resources.getString(R.string.value_no_total),
+            values.total?.let { spokenValue(resources, it, values.isTotalUnsure) } ?: resources.getString(R.string.value_no_total),
         )
     }
-    val day = date?.let { spoken(it, values.isDateUnsure) } ?: resources.getString(R.string.value_no_date_description)
+    val day = date?.let { spokenValue(resources, it, values.isDateUnsure) } ?: resources.getString(R.string.value_no_date_description)
     return (shown + day + listOfNotNull(added)).joinToString(", ")
 }
