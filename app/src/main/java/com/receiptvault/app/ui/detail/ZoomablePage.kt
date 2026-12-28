@@ -90,17 +90,13 @@ internal class ZoomState {
     /** The page is longer than the screen and at 1×, so it scrolls. */
     val scrolls: Boolean get() = !zoom.isZoomed && contentSize.height > containerSize.height + 1f
 
-    /** How far down a long page the view is (0 to 1), and how much of the page it shows, for the scroll bar. */
-    val scrolled: Float
-        get() {
-            val limit = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
-            return if (limit <= 0f) 0f else ((limit - zoom.offset.y) / (2 * limit)).coerceIn(0f, 1f)
-        }
-    val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
+    /** How many pixels of a scrolling page lie above and below the view; 0 when it does not scroll. */
+    val restAbove: Float get() = if (scrolls) scrollLimit - zoom.offset.y else 0f
+    val restBelow: Float get() = if (scrolls) scrollLimit + zoom.offset.y else 0f
+    private val scrollLimit: Float get() = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
 
-    /** More of a scrolling page lies above or below the view. */
-    val hasMoreAbove: Boolean get() = scrolls && scrolled > 0f
-    val hasMoreBelow: Boolean get() = scrolls && scrolled < 1f
+    /** How much of the page the view shows (0 to 1), for the scroll bar. */
+    val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
 
     val transformableState = TransformableState { centroid, zoomChange, panChange, _ ->
         shown = null
@@ -202,7 +198,7 @@ internal fun ZoomablePage(
         modifier = modifier
             .drawBehind { drawScrollBar(zoomState, barColor) }
             .clipToBounds()
-            .scrollEdgeFades({ zoomState.hasMoreAbove }, { zoomState.hasMoreBelow }, deskColor, PageFade)
+            .scrollEdgeFades({ zoomState.restAbove }, { zoomState.restBelow }, deskColor, PageFade)
             .onSizeChanged { zoomState.onContainerSize(it.toSize()) }
             .pointerInput(zoomState, isCurrent) {
                 if (isCurrent) {
@@ -264,10 +260,11 @@ private val PageFade = 48.dp
 private fun DrawScope.drawScrollBar(state: ZoomState, color: Color) {
     if (!state.scrolls) return
     val height = (size.height * state.visiblePart).coerceAtLeast(24.dp.toPx())
+    val scrolled = state.restAbove / (state.restAbove + state.restBelow)
     drawRoundRect(
         color = color,
         alpha = 0.7f,
-        topLeft = Offset(size.width + 2.dp.toPx(), (size.height - height) * state.scrolled),
+        topLeft = Offset(size.width + 2.dp.toPx(), (size.height - height) * scrolled),
         size = Size(4.dp.toPx(), height),
         cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
     )
