@@ -1,7 +1,6 @@
 package com.receiptvault.app
 
 import android.content.Context
-import android.database.sqlite.SQLiteDatabase
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasTestTag
@@ -13,10 +12,14 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.DatabaseBackup
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptDatabase
+import com.receiptvault.app.testutil.corruptTheHeader
+import com.receiptvault.app.testutil.overwrite
+import com.receiptvault.app.testutil.readOnlyLong
+import com.receiptvault.app.testutil.walHasContent
+import com.receiptvault.app.testutil.withRawDatabase
 import com.receiptvault.app.ui.error.DatabaseErrorTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import java.io.File
-import java.io.RandomAccessFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -134,32 +137,21 @@ class DatabaseOpenFailureTest {
         fun writeNewerDatabase(context: Context) {
             val file = writeCurrentDatabase(context)
             // ... that a newer build has since upgraded to a newer version.
-            SQLiteDatabase.openDatabase(
-                file.path,
-                null,
-                SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
-            ).use { it.version = NEWER_VERSION }
+            withRawDatabase(file) { it.version = NEWER_VERSION }
             check(!walHasContent(file)) { "The test database must be fully checkpointed" }
             originalBytes = file.readBytes()
         }
 
         fun writeCorruptHeaderDatabase(context: Context) {
             val file = writeCurrentDatabase(context)
-            overwrite(file, offset = 0, length = SQLITE_HEADER_SIZE)
+            corruptTheHeader(file)
             originalBytes = file.readBytes()
         }
 
         fun writeCorruptTableDatabase(context: Context) {
             val file = writeCurrentDatabase(context)
-            val (rootPage, pageSize) = SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY)
-                .use { db ->
-                    val rootPage = db.rawQuery(
-                        "SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'receipts'",
-                        null,
-                    ).use { it.moveToFirst(); it.getLong(0) }
-                    val pageSize = db.rawQuery("PRAGMA page_size", null).use { it.moveToFirst(); it.getInt(0) }
-                    rootPage to pageSize
-                }
+            val rootPage = readOnlyLong(file, "SELECT rootpage FROM sqlite_master WHERE type = 'table' AND name = 'receipts'")
+            val pageSize = readOnlyLong(file, "PRAGMA page_size").toInt()
             check(rootPage > 1) { "The receipts table must not share the schema page" }
             check(!walHasContent(file)) { "The test database must be fully checkpointed" }
             overwrite(file, offset = (rootPage - 1) * pageSize, length = pageSize)
@@ -179,19 +171,5 @@ class DatabaseOpenFailureTest {
             check(!walHasContent(file)) { "The test database must be fully checkpointed" }
             return file
         }
-
-        /** Overwrites [length] bytes of [file] at [offset] with a garbage pattern. */
-        private fun overwrite(file: File, offset: Long, length: Int) {
-            RandomAccessFile(file, "rw").use { raf ->
-                raf.seek(offset)
-                raf.write(ByteArray(length) { 0xA5.toByte() })
-            }
-        }
-
-        private fun walHasContent(databaseFile: File): Boolean =
-            File(databaseFile.path + "-wal").let { it.exists() && it.length() > 0 }
-
-        /** The SQLite file header, including the "SQLite format 3" magic string. */
-        private const val SQLITE_HEADER_SIZE = 100
     }
 }

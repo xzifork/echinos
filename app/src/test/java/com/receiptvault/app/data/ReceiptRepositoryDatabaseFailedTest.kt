@@ -9,6 +9,7 @@ import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.walHasContent
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -78,7 +79,7 @@ class ReceiptRepositoryDatabaseFailedTest {
         val uuid = repository(db.receiptDao())
             .createReceipt(listOf(scannerOutputFile(context, "existing.jpg", jpegBytes())), ReceiptSource.SCAN)
         db.close()
-        assertFalse(walHasContent())
+        assertFalse(walHasContent(databaseFile))
         return uuid
     }
 
@@ -101,7 +102,7 @@ class ReceiptRepositoryDatabaseFailedTest {
         assertEquals(listOf(existingUuid), db.receiptDao().observeReceiptList().first().map { it.uuid })
         db.close()
         assertArrayEquals("The database file must not change", originalBytes, databaseFile.readBytes())
-        assertFalse("No write-ahead log may be left behind", walHasContent())
+        assertFalse("No write-ahead log may be left behind", walHasContent(databaseFile))
         // Leak rather than lose: the files already moved into receipts/ stay where they are, and so does the
         // scanner's output (it is only deleted after a commit).
         assertTrue(committedDir!!.isDirectory)
@@ -147,8 +148,6 @@ class ReceiptRepositoryDatabaseFailedTest {
         assertTrue("Files already in receipts/ are kept", committedDir!!.isDirectory)
         assertEquals(1, filesBelow(committedDir).size)
     }
-
-    private fun walHasContent(): Boolean = File(databaseFile.path + "-wal").let { it.exists() && it.length() > 0 }
 
     /** Delegates to the real DAO; the insert reports corruption (sets Failed) and throws without writing. */
     private class CorruptionOnInsertDao(

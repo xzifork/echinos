@@ -18,6 +18,7 @@ import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.walHasContent
 import java.io.File
 import java.time.Clock
 import java.time.Instant
@@ -139,7 +140,7 @@ class HomeListLoadFailureTest {
         }
         container.database.close()
         assertArrayEquals("The database file must not change", originalBytes, databaseFile.readBytes())
-        assertFalse("No write-ahead log may be left behind", walHasContent())
+        assertFalse("No write-ahead log may be left behind", walHasContent(databaseFile))
     }
 
     /** A real, closed database file holding one receipt, fully checkpointed (no write-ahead log content). */
@@ -154,11 +155,9 @@ class HomeListLoadFailureTest {
             ).createReceipt(listOf(scannerOutputFile(context, "existing.jpg", jpegBytes())), ReceiptSource.SCAN)
         }
         db.close()
-        check(!walHasContent()) { "The test database must be fully checkpointed" }
+        check(!walHasContent(databaseFile)) { "The test database must be fully checkpointed" }
         return uuid
     }
-
-    private fun walHasContent(): Boolean = File(databaseFile.path + "-wal").let { it.exists() && it.length() > 0 }
 
     /** Delegates to the real DAO, except that the list query fails with an error that is not corruption. */
     private class FailingListDao(real: ReceiptDao) : DelegatingReceiptDao(real) {

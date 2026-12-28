@@ -3,6 +3,7 @@ package com.receiptvault.app.testutil
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import java.io.File
+import java.io.RandomAccessFile
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertTrue
 
@@ -14,14 +15,12 @@ fun installV1Fixture(context: Context, name: String): File {
     val target = context.getDatabasePath(name)
     target.parentFile!!.mkdirs()
     listOf("", "-wal", "-shm", "-journal").forEach { File(target.path + it).delete() }
-    val stream = checkNotNull(DatabaseFilesMarker::class.java.classLoader!!.getResourceAsStream(V1_FIXTURE)) {
+    val stream = checkNotNull(context.classLoader.getResourceAsStream(V1_FIXTURE)) {
         "Missing test resource $V1_FIXTURE"
     }
     stream.use { input -> target.outputStream().use { input.copyTo(it) } }
     return target
 }
-
-private object DatabaseFilesMarker
 
 const val V1_FIXTURE = "databases/v1-from-main.db"
 
@@ -51,17 +50,17 @@ fun assertDatabaseUnchanged(before: DatabaseFileState, databaseFile: File) {
     }
 }
 
-/** Reads one long from [sql] through a read-only connection that never deletes a corrupt file. */
-fun readOnlyLong(databaseFile: File, sql: String): Long =
-    SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { db ->
-        db.rawQuery(sql, null).use { c ->
-            check(c.moveToFirst()) { "No result for $sql" }
-            c.getLong(0)
-        }
-    }
+/** Runs [block] on a read-only connection that never deletes a corrupt file. */
+private fun <T> readOnly(databaseFile: File, block: (SQLiteDatabase) -> T): T =
+    SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY) {}.use(block)
 
-fun readOnlyUserVersion(databaseFile: File): Int =
-    SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { it.version }
+fun readOnlyUserVersion(databaseFile: File): Int = readOnly(databaseFile) { it.version }
+
+/** The first value of [sql]'s first row, a number. */
+fun readOnlyLong(databaseFile: File, sql: String): Long = readOnlyRows(databaseFile, sql).first().first() as Long
+
+/** The first value of [sql]'s first row, a text. */
+fun readOnlyString(databaseFile: File, sql: String): String = readOnlyRows(databaseFile, sql).first().first() as String
 
 /** Runs [block] on a read-write connection to [databaseFile] without Room (and without its pre-open check). */
 fun <T> withRawDatabase(databaseFile: File, block: (SQLiteDatabase) -> T): T =
@@ -71,18 +70,21 @@ fun <T> withRawDatabase(databaseFile: File, block: (SQLiteDatabase) -> T): T =
         SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
     ) {}.use(block)
 
-/** Reads one string from [sql] through a read-only connection that never deletes a corrupt file. */
-fun readOnlyString(databaseFile: File, sql: String): String =
-    SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { db ->
-        db.rawQuery(sql, null).use { c ->
-            check(c.moveToFirst()) { "No result for $sql" }
-            c.getString(0)
-        }
-    }
+/** Whether anything is left in the write-ahead log of [databaseFile]. */
+fun walHasContent(databaseFile: File): Boolean = File(databaseFile.path + "-wal").length() > 0
 
-/** Every row of [sql] as a list of column values (Long, String or null), through a read-only connection. */
+/** Overwrites the SQLite file header, including the "SQLite format 3" magic string, with a garbage pattern. */
+fun corruptTheHeader(databaseFile: File) = overwrite(databaseFile, offset = 0, length = 100)
+
+/** Overwrites [length] bytes of [file] at [offset] with a garbage pattern. */
+fun overwrite(file: File, offset: Long, length: Int) = RandomAccessFile(file, "rw").use { raf ->
+    raf.seek(offset)
+    raf.write(ByteArray(length) { 0xA5.toByte() })
+}
+
+/** Every row of [sql] as a list of column values (Long, String or null). */
 fun readOnlyRows(databaseFile: File, sql: String): List<List<Any?>> =
-    SQLiteDatabase.openDatabase(databaseFile.path, null, SQLiteDatabase.OPEN_READONLY) {}.use { db ->
+    readOnly(databaseFile) { db ->
         db.rawQuery(sql, null).use { c ->
             buildList {
                 while (c.moveToNext()) {
@@ -112,22 +114,15 @@ fun readOnlyColumns(databaseFile: File, table: String): List<String> =
 fun installV1FixtureWithWalOnlyReceipt(context: Context, name: String): File {
     val target = installV1Fixture(context, name)
     val source = installV1Fixture(context, "wal_source_$name")
-    val sourceDb = SQLiteDatabase.openDatabase(
-        source.path,
-        null,
-        SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.ENABLE_WRITE_AHEAD_LOGGING,
-    )
-    try {
-        sourceDb.rawQuery("PRAGMA wal_autocheckpoint = 0", null).use { it.moveToFirst() }
-        sourceDb.execSQL(
+    withRawDatabase(source) { db ->
+        db.rawQuery("PRAGMA wal_autocheckpoint = 0", null).use { it.moveToFirst() }
+        db.execSQL(
             "INSERT INTO receipts (uuid, captured_at, captured_utc_offset_min, added_at, source, note) " +
                 "VALUES ('0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b', 1795800000000, 60, 1795800000000, 'scan', 'WAL only')",
         )
         source.copyTo(target, overwrite = true)
         File(source.path + "-wal").copyTo(File(target.path + "-wal"), overwrite = true)
-    } finally {
-        sourceDb.close()
     }
-    check(File(target.path + "-wal").length() > 0) { "The WAL must hold the receipt" }
+    check(walHasContent(target)) { "The WAL must hold the receipt" }
     return target
 }
