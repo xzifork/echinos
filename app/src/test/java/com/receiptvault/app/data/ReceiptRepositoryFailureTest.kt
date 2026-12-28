@@ -69,7 +69,7 @@ class ReceiptRepositoryFailureTest {
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(clockInstant, ZoneOffset.UTC),
         afterCommitForTest = afterCommit,
     )

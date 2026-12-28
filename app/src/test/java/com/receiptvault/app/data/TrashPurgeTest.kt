@@ -89,7 +89,7 @@ class TrashPurgeTest {
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
         beforeRowDeleteForTest = beforeRowDelete,
@@ -281,7 +281,7 @@ class TrashPurgeTest {
     fun aTimeZoneChangeBetweenTheMoveAndThePurge_changesNothing() = runTest {
         val berlinClock = MutableClock(start, ZoneId.of("Europe/Berlin"))
         val berlinRepo = ReceiptRepository(
-            database.receiptDao(), files, context.contentResolver, berlinClock, isDatabaseFailed = failed::get,
+            database.receiptDao(), files, ReceiptStager(files, context.contentResolver), berlinClock, isDatabaseFailed = failed::get,
         )
         val uris = listOf(scannerOutputFile(context, "tz.jpg", jpegBytes()))
         val uuid = berlinRepo.createReceipt(uris, ReceiptSource.SCAN)
@@ -290,7 +290,7 @@ class TrashPurgeTest {
         val movedAt = database.findReceiptByUuid(uuid)!!.deletedAt!!
 
         fun losAngelesRepo(at: Instant) = ReceiptRepository(
-            database.receiptDao(), files, context.contentResolver,
+            database.receiptDao(), files, ReceiptStager(files, context.contentResolver),
             MutableClock(at, ZoneId.of("America/Los_Angeles")), isDatabaseFailed = failed::get,
         )
         val thirtyDays = Instant.ofEpochMilli(movedAt).plus(Duration.ofDays(30))

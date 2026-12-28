@@ -76,10 +76,9 @@ class ArchiveTestVault(
     fun newRepository(): ReceiptRepository = ReceiptRepository(
         dao = wrapDao(database.receiptDao()),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver, headerCheck),
         clock = clock,
         isDatabaseFailed = failed::get,
-        hasReadableImageHeader = headerCheck,
         afterCommitForTest = { afterCommit(it) },
     ).also { repository = it }
 

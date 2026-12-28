@@ -72,9 +72,8 @@ class ReceiptRepositoryImportTest {
     private fun repository() = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver, headerCheckAcceptingHeic),
         clock = Clock.fixed(importInstant, zone),
-        hasReadableImageHeader = headerCheckAcceptingHeic,
     )
 
     private fun pageFiles(uuid: String): List<File> {

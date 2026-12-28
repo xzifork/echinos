@@ -16,6 +16,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptExtraction
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.RecognitionWorker
 import com.receiptvault.app.data.RecognizerModel
 import com.receiptvault.app.data.archive.ArchiveDocuments
@@ -122,7 +123,7 @@ class AppContainer(
     val receiptRepository: ReceiptRepository = ReceiptRepository(
         dao = dao,
         files = receiptFiles,
-        contentResolver = appContext.contentResolver,
+        stager = ReceiptStager(receiptFiles, appContext.contentResolver),
         clock = clock,
         isDatabaseFailed = ::isDatabaseFailed,
         onPagesAdded = ::requestRecognition,

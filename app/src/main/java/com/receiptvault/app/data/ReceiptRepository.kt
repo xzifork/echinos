@@ -1,6 +1,5 @@
 package com.receiptvault.app.data
 
-import android.content.ContentResolver
 import android.net.Uri
 import android.util.Log
 import java.io.File
@@ -43,7 +42,8 @@ import kotlinx.coroutines.withContext
 class ReceiptRepository(
     private val dao: ReceiptDao,
     private val files: ReceiptFiles,
-    private val contentResolver: ContentResolver,
+    /** Prepares a new receipt's files, the first phase of [createReceipt]. */
+    private val stager: ReceiptStager,
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /**
@@ -57,11 +57,6 @@ class ReceiptRepository(
      * backup, which pauses recognition; the app starts a run when the import ends.
      */
     private val onPagesAdded: () -> Unit = {},
-    /**
-     * The header check every page must pass: this phone can read the image's dimensions from its header. Replaceable
-     * only so tests can accept HEIC, whose headers Robolectric cannot read.
-     */
-    private val hasReadableImageHeader: (File) -> Boolean = ReceiptStager.Companion::hasImageBounds,
     /**
      * Test seam: runs once the prepare phase is complete, immediately before waiting for the storage lock (the wait
      * is the next and only suspension point), without the lock.
@@ -93,8 +88,6 @@ class ReceiptRepository(
      * an export. A restore never takes it either (export and restore never run at the same time).
      */
     private val permanentDeleteGate = Mutex()
-
-    private val stager = ReceiptStager(files, contentResolver, hasReadableImageHeader)
 
     /** Throws [DatabaseFailedException] once the database is failed: the check before every use of it. */
     fun checkDatabaseUsable() {

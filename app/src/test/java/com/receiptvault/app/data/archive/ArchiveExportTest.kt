@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
@@ -76,7 +77,7 @@ class ArchiveExportTest {
     }
 
     private val repo by lazy {
-        ReceiptRepository(database.receiptDao(), files, context.contentResolver, clock)
+        ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock)
     }
 
     private fun exporter(
@@ -533,7 +534,7 @@ class ArchiveExportTest {
         try {
             context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
             val restorer = ArchiveRestorer(
-                ReceiptRepository(emptyPhone.receiptDao(), files, context.contentResolver, clock),
+                ReceiptRepository(emptyPhone.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock),
                 files,
                 docs.documents,
                 clock,
@@ -585,7 +586,7 @@ class ArchiveExportTest {
             }
         }
         val exporter = ArchiveExporter(
-            repository = ReceiptRepository(odd, files, context.contentResolver, clock),
+            repository = ReceiptRepository(odd, files, ReceiptStager(files, context.contentResolver), clock),
             files = files,
             documents = docs.documents,
             clock = clock,
@@ -628,7 +629,7 @@ class ArchiveExportTest {
             override suspend fun allReceiptsWithPages(): List<ReceiptWithPages> = throw SQLiteException("disk I/O error")
         }
         val exporter = ArchiveExporter(
-            repository = ReceiptRepository(failing, files, context.contentResolver, clock),
+            repository = ReceiptRepository(failing, files, ReceiptStager(files, context.contentResolver), clock),
             files = files,
             documents = docs.documents,
             clock = clock,

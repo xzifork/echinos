@@ -13,6 +13,7 @@ import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveJobState
@@ -256,7 +257,7 @@ class RecognitionStartTest {
             val repository = ReceiptRepository(
                 dao = database.receiptDao(),
                 files = ReceiptFiles(context.filesDir, context.cacheDir),
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(ReceiptFiles(context.filesDir, context.cacheDir), context.contentResolver),
                 clock = clock,
                 onPagesAdded = { throw IllegalStateException("cannot start") },
             )

@@ -12,6 +12,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptListItem
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.filesBelow
@@ -90,7 +91,7 @@ class HomeListLoadFailureTest {
         val repository = ReceiptRepository(
             dao = FailingListDao(container.database.receiptDao()),
             files = files,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(files, context.contentResolver),
             clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
             isDatabaseFailed = container::isDatabaseFailed,
         )
@@ -148,7 +149,7 @@ class HomeListLoadFailureTest {
             ReceiptRepository(
                 dao = db.receiptDao(),
                 files = ReceiptFiles(context.filesDir, context.cacheDir),
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(ReceiptFiles(context.filesDir, context.cacheDir), context.contentResolver),
                 clock = Clock.fixed(Instant.parse("2026-11-20T09:00:00Z"), ZoneOffset.UTC),
             ).createReceipt(listOf(scannerOutputFile(context, "existing.jpg", jpegBytes())), ReceiptSource.SCAN)
         }

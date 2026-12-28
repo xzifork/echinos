@@ -76,7 +76,7 @@ class ReceiptTrashTest {
     private fun repository(dao: ReceiptDao = database.receiptDao()) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
         afterCommitForTest = {

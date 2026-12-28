@@ -34,6 +34,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.TrashedRef
@@ -141,7 +142,7 @@ class NavigationRestorationTest {
         ReceiptRepository(
             dao = dao,
             files = container.receiptFiles,
-            contentResolver = context.contentResolver,
+            stager = ReceiptStager(container.receiptFiles, context.contentResolver),
             clock = Clock.systemUTC(),
             isDatabaseFailed = container::isDatabaseFailed,
         )

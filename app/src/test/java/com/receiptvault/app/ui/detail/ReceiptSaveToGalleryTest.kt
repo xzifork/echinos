@@ -34,6 +34,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.SharedPage
 import com.receiptvault.app.testutil.findReceiptByUuid
@@ -104,7 +105,7 @@ class ReceiptSaveToGalleryTest {
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         files = ReceiptFiles(context.filesDir, context.cacheDir)
-        repository = ReceiptRepository(database.receiptDao(), files, context.contentResolver, clock)
+        repository = ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock)
     }
 
     @After

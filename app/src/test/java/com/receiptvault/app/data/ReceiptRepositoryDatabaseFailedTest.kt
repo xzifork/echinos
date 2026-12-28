@@ -57,7 +57,7 @@ class ReceiptRepositoryDatabaseFailedTest {
     private fun repository(dao: ReceiptDao, afterCommit: (File) -> Unit = {}) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
         afterCommitForTest = afterCommit,
         isDatabaseFailed = failed::get,

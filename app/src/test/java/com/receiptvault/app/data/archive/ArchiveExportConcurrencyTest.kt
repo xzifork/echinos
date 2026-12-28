@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.MutableClock
@@ -87,7 +88,7 @@ class ArchiveExportConcurrencyTest {
         docs.cleanUp()
     }
 
-    private val repo by lazy { ReceiptRepository(database.receiptDao(), files, context.contentResolver, clock) }
+    private val repo by lazy { ReceiptRepository(database.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock) }
 
     private val exporter by lazy {
         ArchiveExporter(

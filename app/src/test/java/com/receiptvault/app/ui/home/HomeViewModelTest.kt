@@ -16,6 +16,7 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEdit
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.ReceiptRules
@@ -121,7 +122,7 @@ class HomeViewModelTest {
     ) = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         afterCommitForTest = { saveGate?.await(10, TimeUnit.SECONDS) },
         isDatabaseFailed = isDatabaseFailed,
@@ -990,7 +991,7 @@ class HomeViewModelTest {
             ReceiptRepository(
                 dao = database.receiptDao(),
                 files = files,
-                contentResolver = context.contentResolver,
+                stager = ReceiptStager(files, context.contentResolver),
                 clock = Clock.fixed(Instant.parse("2026-10-31T23:30:00Z"), ZoneOffset.UTC),
             ).createReceipt(listOf(page("zone.jpg")), ReceiptSource.SCAN)
         }
@@ -1132,7 +1133,7 @@ class HomeViewModelTest {
                 .onStart { subscriptions.incrementAndGet() }
                 .onCompletion { subscriptions.decrementAndGet() }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         read(runBlocking { repo.createReceipt(listOf(page("quiet.jpg")), ReceiptSource.SCAN) }, "FRESH MARKET", "2026-10-03", "EGGS")
         runBlocking { repo.createReceipt(listOf(page("unread.jpg")), ReceiptSource.SCAN) }
         val before = Triple(database.allReceipts(), database.allPages(), filesBelow(context.filesDir))
@@ -1167,7 +1168,7 @@ class HomeViewModelTest {
         val dao = object : DelegatingReceiptDao(database.receiptDao()) {
             override fun observePageTexts() = real.observePageTexts().onStart { gate.await() }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         val uuid = runBlocking { repo.createReceipt(listOf(page("slow.jpg")), ReceiptSource.SCAN) }
         read(uuid, "FRESH MARKET", text = "EGGS")
         val vm = searching(viewModel(repo), "fresh")
@@ -1183,7 +1184,7 @@ class HomeViewModelTest {
         val dao = object : DelegatingReceiptDao(database.receiptDao()) {
             override fun observePageTexts(): Flow<List<PageText>> = flow { throw IOException("forced") }
         }
-        val repo = ReceiptRepository(dao, files, context.contentResolver, Clock.systemUTC())
+        val repo = ReceiptRepository(dao, files, ReceiptStager(files, context.contentResolver), Clock.systemUTC())
         val failures = AtomicInteger(0)
         val vm = observe(HomeViewModel(repo, files, preferences, saveScope, onListLoadFailed = { failures.incrementAndGet() }))
         searching(vm, "market")

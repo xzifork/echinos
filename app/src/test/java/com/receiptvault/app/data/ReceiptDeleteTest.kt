@@ -80,7 +80,7 @@ class ReceiptDeleteTest {
     ) = ReceiptRepository(
         dao = dao,
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
         beforeRowDeleteForTest = beforeRowDelete,

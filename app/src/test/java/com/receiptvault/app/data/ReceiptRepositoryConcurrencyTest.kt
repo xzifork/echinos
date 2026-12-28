@@ -79,7 +79,7 @@ class ReceiptRepositoryConcurrencyTest {
     ) = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
         isDatabaseFailed = failed::get,
         beforeStorageLockForTest = beforeStorageLock,

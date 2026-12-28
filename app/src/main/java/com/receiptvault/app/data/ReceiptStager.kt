@@ -24,7 +24,11 @@ class StagedReceipt(val entity: ReceiptEntity, val pageFileNames: List<String>)
 class ReceiptStager(
     private val files: ReceiptFiles,
     private val contentResolver: ContentResolver,
-    private val hasReadableImageHeader: (File) -> Boolean,
+    /**
+     * The header check every page must pass: this phone can read the image's dimensions from its header. Replaceable
+     * only so tests can accept HEIC, whose headers Robolectric cannot read.
+     */
+    private val hasReadableImageHeader: (File) -> Boolean = Companion::hasImageBounds,
 ) {
     /**
      * Copies every page of [sources] into staging/<uuid>/, detects its format from the staged bytes, renames it to its

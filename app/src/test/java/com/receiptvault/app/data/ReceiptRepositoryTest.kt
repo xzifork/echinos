@@ -55,7 +55,7 @@ class ReceiptRepositoryTest {
     private fun repository(zone: String = "Europe/Paris") = ReceiptRepository(
         dao = database.receiptDao(),
         files = files,
-        contentResolver = context.contentResolver,
+        stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(captureInstant, ZoneId.of(zone)),
     )
 
