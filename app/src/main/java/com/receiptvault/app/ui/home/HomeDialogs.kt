@@ -17,7 +17,6 @@ import com.receiptvault.app.ui.components.ChoiceTile
 import com.receiptvault.app.ui.components.SheetButtons
 import com.receiptvault.app.ui.components.SheetText
 import com.receiptvault.app.ui.components.SheetTitle
-import kotlinx.coroutines.flow.drop
 
 /** The sheets and dialogs over the list: the scan hint, the question after picking several photos, a blocking problem. */
 @Composable

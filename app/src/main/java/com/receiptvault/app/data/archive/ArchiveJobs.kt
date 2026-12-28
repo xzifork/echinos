@@ -151,7 +151,7 @@ class ArchiveJobs(
         // The database-error screen replaces everything.
         ArchiveJobState.Idle
     } catch (e: Throwable) {
-        Log.e(TAG, "The import stopped unexpectedly", e)
+        Log.e(TAG, "Checking or importing the file stopped unexpectedly", e)
         ArchiveJobState.ImportRefused(ImportRefusal.OTHER)
     }
 

@@ -217,8 +217,8 @@ fun AppContent(
                         }
                     }),
                 )
-                // Over every screen while a backup job is not idle; only while Ready, so a database that fails during a
-                // restore shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
+                // Over every screen while a backup job is not idle; only while Ready, so a database that fails during an
+                // import shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
                 backup?.let { BackupRoute(it.viewModel) }
             }
         }
