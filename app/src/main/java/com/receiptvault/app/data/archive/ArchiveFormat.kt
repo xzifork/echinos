@@ -108,7 +108,7 @@ object ArchiveFormat {
         "receipts.captured_utc_offset_min" to "the offset of \"captured_at\"",
         "receipts.added_at" to "\"added_at\" (UTC)",
         "receipts.source" to "\"source\"",
-        "receipts.note" to "\"note\" (restored through ReceiptRepository.normalizeNote)",
+        "receipts.note" to "\"note\" (restored through StoredValues.note)",
         "receipts.updated_at" to "\"updated_at\" (UTC)",
         "receipts.deleted_at" to "\"deleted_at\" (UTC) or null; an expired one is not restored",
         "receipts.extracted_merchant" to "not exported (found again from the image); NULL on import",

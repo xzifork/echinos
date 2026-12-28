@@ -11,6 +11,7 @@ import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveExporter
 import com.receiptvault.app.data.archive.ArchiveFormat
@@ -59,7 +60,7 @@ class ArchiveTestVault(
 
     /** Robolectric cannot read HEIC headers: accept a `.heic` page, check every other one as the app does. */
     private val headerCheck: (File) -> Boolean = { file ->
-        file.name.endsWith(".heic") || ReceiptRepository.hasImageBounds(file)
+        file.name.endsWith(".heic") || ReceiptStager.hasImageBounds(file)
     }
 
     private var counter = 0

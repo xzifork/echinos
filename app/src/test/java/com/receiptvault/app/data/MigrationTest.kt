@@ -511,6 +511,8 @@ class MigrationTest {
         val dao = database.receiptDao()
         assertEquals(listOf(6L, 4L, 3L, 2L, 1L), runBlocking { dao.observeReceiptList().first() }.map { it.id })
         assertEquals(emptyList<ReceiptListItem>(), runBlocking { dao.observeTrash().first() })
+        // An import must recognize every existing receipt.
+        assertEquals(fixtureReceipts.map { it.uuid }.toSet(), runBlocking { dao.receiptUuids() }.toSet())
         // The safety copy holds the version-1 bytes.
         assertArrayEquals(fixtureBytes, File(backupsRoot, "0001-v1-to-v${ReceiptDatabase.VERSION}/$fixtureName").readBytes())
         // Ids continue above the highest ever used (7, deleted before the fixture was saved).

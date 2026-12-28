@@ -59,6 +59,8 @@ class ArchiveRestoreFailureTest {
         override suspend fun allReceiptsWithPages(): List<ReceiptWithPages> =
             calls.incrementAndGet().let { real.allReceiptsWithPages() }
 
+        override suspend fun receiptUuids(): List<String> = calls.incrementAndGet().let { real.receiptUuids() }
+
         override suspend fun insertReceiptWithPages(receipt: ReceiptEntity, pageFileNames: List<String>): Long =
             calls.incrementAndGet().let { real.insertReceiptWithPages(receipt, pageFileNames) }
 

@@ -26,6 +26,8 @@ open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
 
     override suspend fun countByUuid(uuid: String): Int = real.countByUuid(uuid)
 
+    override suspend fun receiptUuids(): List<String> = real.receiptUuids()
+
     override suspend fun allReceiptsWithPages(): List<ReceiptWithPages> = real.allReceiptsWithPages()
 
     override fun observeReceiptWithPages(id: Long): Flow<ReceiptWithPages?> = real.observeReceiptWithPages(id)
@@ -73,11 +75,9 @@ open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
         merchant: String?,
         date: String?,
         total: String?,
-        setSign: Boolean,
         sign: String?,
         setCurrency: Boolean,
         currency: String?,
-        setNote: Boolean,
         note: String?,
         updatedAt: Long,
     ): Int = error("unused")

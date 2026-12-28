@@ -4,7 +4,7 @@ import android.app.Application
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.ReceiptRepository
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.testutil.ArchiveTestVault
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.TestArchiveReceipt
@@ -256,7 +256,7 @@ class ArchiveRestoreDamageTest {
         val file = vault.pageFiles(kept.receipt.uuid).single()
         assertArrayEquals(unreadable, file.readBytes())
         // This phone cannot read its header, so the receipt screen shows "This page can't be shown" for it.
-        assertFalse(ReceiptRepository.hasImageBounds(file))
+        assertFalse(ReceiptStager.hasImageBounds(file))
     }
 
     @Test

@@ -12,6 +12,7 @@ import java.time.Instant
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +62,22 @@ class ReceiptSaveEditTest {
         save(ReceiptEdit(currency = ShownCurrency.Printed("$")), values { it.copy(manualCurrency = null) })
         save(ReceiptEdit(note = "  ")) { it.copy(note = null) }
         assertEquals(untouched, vault.row(other))
+    }
+
+    @Test
+    fun changingTheNoteKeepsThePrintedSign_andChangingTheTotalCanClearIt() {
+        val uuid = vault.scan(jpegBytes())
+        vault.edit(uuid, ReceiptEdit(total = EditedTotal("12", ShownCurrency.Printed("kr"))))
+        vault.edit(uuid, ReceiptEdit(note = "  Keep this  "))
+        val withNote = vault.row(uuid)
+        assertEquals("Keep this", withNote.note)
+        assertEquals("kr", withNote.values.manualSign)
+
+        vault.edit(uuid, ReceiptEdit(total = EditedTotal("13", null)))
+        assertEquals(withNote.copy(values = withNote.values.copy(manualTotal = "13", manualSign = null)), vault.row(uuid))
+        vault.edit(uuid, ReceiptEdit(note = ""))
+        assertNull(vault.row(uuid).note)
+        assertEquals("13", vault.row(uuid).values.manualTotal)
     }
 
     @Test

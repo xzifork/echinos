@@ -255,7 +255,7 @@ class ReceiptRepositoryFailureTest {
             // Logged distinctly from other read failures, so a device log shows this case clearly.
             assertTrue(
                 name,
-                ShadowLog.getLogsForTag("ReceiptRepository").any { it.msg.startsWith("Read permission for the picked photo is gone") },
+                ShadowLog.getLogsForTag("ReceiptStager").any { it.msg.startsWith("Read permission for the picked photo is gone") },
             )
         }
     }
