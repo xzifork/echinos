@@ -41,6 +41,7 @@ class ReceiptListItemsTest {
                     DayStub.SameDay -> "="
                     is DayStub.NoDate -> if (stub.isRead) "-" else "..."
                 } + item.addedOn?.let { "+${it.dayOfMonth}" }.orEmpty()
+                else -> error("Only in a search: $item")
             }
         }
 

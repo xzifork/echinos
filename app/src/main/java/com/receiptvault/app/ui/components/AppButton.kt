@@ -178,7 +178,10 @@ private fun AppButtonStyle.colors(c: ReceiptVaultColors): Pair<Color, Color> = w
     AppButtonStyle.RedText -> Color.Transparent to c.red
 }
 
-/** A 48 dp icon-only button in ink, labelled for TalkBack by [contentDescription] (Back, ✕). */
+/**
+ * A 48 dp icon-only button in ink, labelled for TalkBack by [contentDescription] (Back, ✕). [iconModifier] is for an icon
+ * that is smaller or turned.
+ */
 @Composable
 fun AppIconButton(
     @DrawableRes icon: Int,
@@ -186,6 +189,7 @@ fun AppIconButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    iconModifier: Modifier = Modifier,
 ) {
     IconButton(
         onClick = onClick,
@@ -196,7 +200,7 @@ fun AppIconButton(
             disabledContentColor = ReceiptVaultTheme.colors.disabled,
         ),
     ) {
-        Icon(painter = painterResource(icon), contentDescription = contentDescription)
+        Icon(painter = painterResource(icon), contentDescription = contentDescription, modifier = iconModifier)
     }
 }
 

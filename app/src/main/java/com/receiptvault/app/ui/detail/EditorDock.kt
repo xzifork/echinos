@@ -13,20 +13,14 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
@@ -87,7 +81,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
@@ -100,6 +93,9 @@ import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
 import com.receiptvault.app.ui.components.AppButtonStyle
 import com.receiptvault.app.ui.components.AppIconButton
+import com.receiptvault.app.ui.components.DOCK_MAX_PART
+import com.receiptvault.app.ui.components.Dock
+import com.receiptvault.app.ui.components.TypedText
 import com.receiptvault.app.ui.components.UNSURE_MARK
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.components.spokenValue
@@ -158,8 +154,6 @@ internal fun EditorDock(ui: EditorUi, actions: EditorActions, screenHeight: Dp, 
     val colors = ReceiptVaultTheme.colors
     val editor = ui.editor
     val title = stringResource(R.string.edit_title)
-    val insets = WindowInsets.safeDrawing.asPaddingValues()
-    val bottom = insets.calculateBottomPadding()
     val error = when {
         editor.tab == EditorTab.TOTAL && editor.isAmountInvalid -> R.string.edit_invalid_amount
         ui.showSaveError -> R.string.edit_save_failed
@@ -167,22 +161,14 @@ internal fun EditorDock(ui: EditorUi, actions: EditorActions, screenHeight: Dp, 
     }
     // Above the keyboard an error may need all the height there is.
     val needsAll = error != null && editor.tab != EditorTab.DATE
-    val part = if (needsAll) 1f else if (editor.tab == EditorTab.DATE) DATE_MAX_PART else MAX_PART
-    val maxHeight = bottom + (screenHeight - insets.calculateTopPadding() - bottom) * part
-    Column(
-        modifier
-            .fillMaxWidth()
-            .heightIn(max = maxHeight)
-            .background(colors.surface)
-            .drawBehind {
-                val line = 1.dp.toPx()
-                drawLine(colors.hairline, Offset(0f, line / 2), Offset(size.width, line / 2), strokeWidth = line)
-            }
+    val part = if (needsAll) 1f else if (editor.tab == EditorTab.DATE) DATE_MAX_PART else DOCK_MAX_PART
+    Dock(
+        screenHeight = screenHeight,
+        maxPart = part,
+        modifier = modifier
             .tapGuard()
             .semantics { paneTitle = title }
-            .testTag(ReceiptDetailTestTags.EDITOR)
-            // Above the keyboard and the navigation bar.
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+            .testTag(ReceiptDetailTestTags.EDITOR),
     ) {
         DockHeader(
             close = {
@@ -262,8 +248,7 @@ internal fun EditorDock(ui: EditorUi, actions: EditorActions, screenHeight: Dp, 
     }
 }
 
-/** The part of the free height the editor may take. */
-private const val MAX_PART = 2f / 3
+/** The part of the free height the editor may take for the date. */
 private const val DATE_MAX_PART = 3f / 4
 
 /**
@@ -456,12 +441,10 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
     val text = editor.value(tab).text
     val isNote = tab == EditorTab.NOTE
     // The total opens selected, so typing replaces it, but never what was typed: this runs again after a rotation, too.
-    var typed by remember(tab) {
+    val typed = remember(tab) {
         val isUntouched = tab == EditorTab.TOTAL && text == editableAmount(editor.total.original)
-        mutableStateOf(TextFieldValue(text, if (isUntouched) TextRange(0, text.length) else TextRange(text.length)))
+        if (isUntouched) TypedText(text, TextRange(0, text.length)) else TypedText(text)
     }
-    // The view model holds the text; a button or ✕ changes it there.
-    val shown = if (typed.text == text) typed else TextFieldValue(text, TextRange(text.length))
     val focusRequester = remember { FocusRequester() }
     val inspection = LocalInspectionMode.current
     // Under the full list of currencies the field takes no keys; it has the focus again when that closes. Not in
@@ -472,11 +455,8 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
     // takes; a TextFieldState would be a second copy that could drift from it.
     @Suppress("DEPRECATION")
     BasicTextField(
-        value = shown,
-        onValueChange = {
-            typed = it
-            if (it.text != text) actions.onTextChange(it.text)
-        },
+        value = typed.shown(text),
+        onValueChange = { typed.onValueChange(it, actions.onTextChange) },
         readOnly = ui.isSaving,
         textStyle = if (isNote) {
             type.body.copy(color = colors.ink)

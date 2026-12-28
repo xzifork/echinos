@@ -34,16 +34,20 @@ import java.time.ZoneId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -64,8 +68,12 @@ data class ReceiptRow(
     val status: ReadStatus? = null,
     /** Every page was read, so a missing date is "No date". */
     val isRead: Boolean = true,
+    /** A page is not read yet; [isRead] is false also while only the rules have to run again. */
+    val hasUnreadPages: Boolean = false,
     /** The user's note, or null when there is none. */
     val note: String? = null,
+    /** The total in its stored form, for a search. */
+    val amount: String? = null,
     /** The receipt came with the latest arrival and has not been opened since ("New"). */
     val isNew: Boolean = false,
 )
@@ -158,8 +166,9 @@ fun HomeMessage.text(resources: Resources): String = when (this) {
  *
  * [savedStateHandle] (the activity's saved state) keeps the "New" marks ([KEY_NEW_MARKS]), "Last added"
  * ([KEY_LAST_ADDED]) and the blocking problem ([KEY_BLOCKING_PROBLEM]), so they survive rotation and a process killed in
- * the background. [reading] is what unread pages wait for ([com.receiptvault.app.data.PageRecognition.state]). [zone] is
- * the time zone the list is grouped in (the phone's current one).
+ * the background; so does the open [search]. [reading] is what unread pages wait for
+ * ([com.receiptvault.app.data.PageRecognition.state]). [zone] is the time zone the list is grouped in (the phone's
+ * current one).
  *
  * [onListLoadFailed] is called when the list query fails after the database opened. In the app it sets the
  * database status to FAILED ([AppContainer.markDatabaseFailed]), so the error screen is shown and no save
@@ -178,7 +187,7 @@ class HomeViewModel(
 
     private val savesInProgress = MutableStateFlow(0)
     private val scanHintVisible = MutableStateFlow(false)
-    private val messageChannel = Channel<HomeMessage>(Channel.BUFFERED)
+    private val pendingMessages = MutableStateFlow<List<HomeMessage>>(emptyList())
 
     /**
      * Several picked photos (in tap order) waiting for the "Combine / Import as N" answer. Kept in memory only: the
@@ -212,8 +221,23 @@ class HomeViewModel(
     /** True from an Import tap that opens the picker until its result (or a launch failure) arrives. */
     private var pickerLaunchInProgress = false
 
-    /** One-shot messages for the UI; each is delivered once. */
-    val messages: Flow<HomeMessage> = messageChannel.receiveAsFlow()
+    /**
+     * The messages for the UI, one after the other. Each is delivered once, except one that
+     * [stays until dismissed][HomeMessage.staysUntilDismissed]: it comes again when its collector ended before it was closed.
+     */
+    val messages: Flow<HomeMessage> = flow {
+        while (true) {
+            val message = pendingMessages.first { it.isNotEmpty() }.first()
+            if (!message.staysUntilDismissed) pendingMessages.update { it - message }
+            // Returns once the snackbar is gone.
+            emit(message)
+            if (message.staysUntilDismissed) pendingMessages.update { it - message }
+        }
+    }
+
+    /** What the query answered last: it shows until the query answers again when the screen comes back. */
+    @Volatile
+    private var lastState: ListState = ListState.Loading
 
     private val receipts: Flow<ListState> = combine<_, _, ListState>(repository.observeReceiptList(), reading) { items, state ->
         ListState.Loaded(
@@ -223,20 +247,25 @@ class HomeViewModel(
             },
         )
     }
+        .onEach { lastState = it }
         .flowOn(Dispatchers.IO)
-        .onStart { emit(ListState.Loading) }
+        .onStart { emit(lastState) }
         .catch { e ->
-            // Logged under its own tag and message: the database had opened, and the list query failed later.
-            // An open failure is logged by AppContainer, corruption by ReceiptDatabase.
-            Log.e(
-                LIST_LOAD_TAG,
-                "Receipt list query failed after the database opened; showing the database-error screen",
-                e,
-            )
-            // Block every write before anything else can happen: a scan result arriving now is not saved.
-            onListLoadFailed()
+            onQueryFailed(e)
             emit(ListState.Failed)
         }
+
+    private fun onQueryFailed(e: Throwable) {
+        // Logged under its own tag and message: the database had opened, and the list query failed later.
+        // An open failure is logged by AppContainer, corruption by ReceiptDatabase.
+        Log.e(
+            LIST_LOAD_TAG,
+            "Receipt list query failed after the database opened; showing the database-error screen",
+            e,
+        )
+        // Block every write before anything else can happen: a scan result arriving now is not saved.
+        onListLoadFailed()
+    }
 
     private val baseState = combine(receipts, savesInProgress, scanHintVisible, pendingImport, scrollTarget) { list, saves, hint, pending, scroll ->
         val rows = (list as? ListState.Loaded)?.rows
@@ -263,6 +292,25 @@ class HomeViewModel(
                 blockingProblem = problem,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
+
+    /** The search of the list. */
+    val search = HomeSearch(
+        savedStateHandle = savedStateHandle,
+        receipts = uiState.map { it.receipts }.filterNotNull().distinctUntilChanged(),
+        pageTexts = repository::observePageTexts,
+        scope = viewModelScope,
+        onLoadFailed = ::onQueryFailed,
+        zone = zone,
+    )
+
+    /**
+     * The search field was tapped. A corrected receipt the list has not scrolled to yet is given up: the list stays where it
+     * is until the search ends.
+     */
+    fun onSearchClick() {
+        scrollTarget.update { target -> target?.takeIf { it.date == null } }
+        search.open()
+    }
 
     /**
      * Scan tapped. Returns true when the caller should start the scanner now. Taps are ignored while a launch
@@ -379,9 +427,12 @@ class HomeViewModel(
         pendingImport.value = null
     }
 
-    /** The receipt screen closed because its receipt is now in the trash: "Moved to trash", once. */
+    /**
+     * The receipt screen closed because its receipt is now in the trash: "Moved to trash", once, and before any other
+     * message, which would read as the result of the move.
+     */
     fun onMovedToTrash() {
-        messageChannel.trySend(HomeMessage.MovedToTrash)
+        pendingMessages.update { listOf(HomeMessage.MovedToTrash) + it }
     }
 
     /**
@@ -401,10 +452,10 @@ class HomeViewModel(
 
     /**
      * The user changed the date of receipt [uuid] to [date] (null: emptied it): the list scrolls to its new place. In
-     * "Last added" it stays where it is.
+     * "Last added" it stays where it is, and during a search the list does, so it is where it was when the search ends.
      */
     fun onDateCorrected(uuid: String, date: LocalDate?) {
-        if (uuid !in lastAdded.value) scrollTarget.value = ScrollTarget(uuid, CorrectedDate(date))
+        if (uuid !in lastAdded.value && search.current == null) scrollTarget.value = ScrollTarget(uuid, CorrectedDate(date))
     }
 
     /** The list scrolled to [uuid]. Clears the target only if it is still [uuid] (a newer save keeps its own). */
@@ -424,16 +475,17 @@ class HomeViewModel(
 
     /** One receipt from [uris] (a scan, one photo, or "Combine"), saved in the application scope. */
     private fun saveOneReceipt(uris: List<Uri>, source: String) {
+        val isDuringSearch = search.current != null
         savesInProgress.update { it + 1 }
         saveScope.launch {
             try {
                 val uuid = repository.createReceipt(uris, source)
-                arrived(listOf(uuid))
+                arrived(listOf(uuid), isDuringSearch)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Could not save the receipt ($source)", e)
-                failureMessage(e, source)?.let { messageChannel.trySend(it) }
+                failureMessage(e, source)?.let { message -> pendingMessages.update { it + message } }
             } finally {
                 savesInProgress.update { it - 1 }
             }
@@ -446,6 +498,7 @@ class HomeViewModel(
      * Once the database is FAILED the remaining photos are not attempted (the error screen replaces everything).
      */
     private fun saveSeparately(uris: List<Uri>) {
+        val isDuringSearch = search.current != null
         savesInProgress.update { it + 1 }
         saveScope.launch {
             try {
@@ -463,9 +516,9 @@ class HomeViewModel(
                         Log.e(TAG, "Could not import photo ${index + 1} of ${uris.size}", e)
                     }
                 }
-                arrived(created)
+                arrived(created, isDuringSearch)
                 if (created.size < uris.size && !repository.isDatabaseFailed()) {
-                    messageChannel.trySend(HomeMessage.ImportedSome(imported = created.size, total = uris.size))
+                    pendingMessages.update { it + HomeMessage.ImportedSome(imported = created.size, total = uris.size) }
                 }
             } finally {
                 savesInProgress.update { it - 1 }
@@ -475,12 +528,13 @@ class HomeViewModel(
 
     /**
      * A save ended having created [created] (in tap order): the list scrolls to the first one and they become the
-     * batch and "Last added", together and on the main thread, because [SavedStateHandle.set] must run there. Nothing
-     * created: neither changes.
+     * batch and "Last added", together and on the main thread, because [SavedStateHandle.set] must run there. A save that
+     * started during a search ends it, so the new receipts are seen. Nothing created: nothing changes.
      */
-    private suspend fun arrived(created: List<String>) {
+    private suspend fun arrived(created: List<String>, isDuringSearch: Boolean) {
         if (created.isEmpty()) return
         withContext(Dispatchers.Main) {
+            if (isDuringSearch) search.close()
             setNewMarks(newMarks.value.replace(created))
             savedStateHandle[KEY_LAST_ADDED] = ArrayList(created)
             lastAdded.value = created.toList()
@@ -517,7 +571,9 @@ class HomeViewModel(
             values = shown,
             status = rowStatus(shown, reading),
             isRead = pendingCount == 0 && values.isExtracted,
+            hasUnreadPages = pendingCount > 0,
             note = note,
+            amount = values.total,
             thumbnail = thumbnailFileName?.let { receiptFiles.pageFileOrNull(uuid, it, TAG, id) },
         )
     }
@@ -534,7 +590,7 @@ class HomeViewModel(
     companion object {
         private const val TAG = "HomeViewModel"
         private const val LIST_LOAD_TAG = "HomeListLoad"
-        private const val STOP_TIMEOUT_MS = 5_000L
+        internal const val STOP_TIMEOUT_MS = 5_000L
 
         /** Saved-state key of the "New" marks' batch: the uuids of the latest arrival. */
         internal const val KEY_NEW_MARKS = "new_marks"

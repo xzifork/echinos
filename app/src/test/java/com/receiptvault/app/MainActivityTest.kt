@@ -71,8 +71,8 @@ class MainActivityTest {
     fun opensDatabaseAndShowsEmptyHome() {
         awaitHome()
         assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
-        composeRule.onNodeWithText(string(R.string.home_title)).assertIsDisplayed()
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty)), timeoutMillis = 10_000)
+        composeRule.onNodeWithText(string(R.string.home_title)).assertIsDisplayed()
     }
 
     @Test

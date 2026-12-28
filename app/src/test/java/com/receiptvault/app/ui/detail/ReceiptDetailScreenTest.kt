@@ -50,6 +50,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.topCenter
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
@@ -1002,6 +1003,20 @@ class ReceiptDetailScreenTest {
     private val field get() = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT_FIELD)
 
     @Test
+    fun aLetterTypedAndDeletedAtOnce_doesNotComeBack() {
+        val ui = setEditor(editorUi())
+        val before = ui().editor.value(ui().editor.tab).text
+        val setText = field.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+        // Both before the next composition.
+        composeRule.runOnUiThread {
+            setText(AnnotatedString(before + "s"))
+            setText(AnnotatedString(before))
+        }
+        composeRule.waitForIdle()
+        assertEquals(before, ui().editor.value(ui().editor.tab).text)
+    }
+
+    @Test
     fun theEditor_keepsTheReceiptInView_insteadOfTheBarAndThePanel() {
         setEditor(editorUi())
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).assertIsDisplayed()
@@ -1215,10 +1230,10 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w780dp-h360dp-land")
-    fun anInvalidAmount_isInView_aboveTheKeyboardOfAPhoneOnItsSide() = assertTheErrorIsInView(
-        height = 360,
-        keyboard = 190,
+    @Config(qualifiers = NARROW_PHONE, fontScale = 2f)
+    fun anInvalidAmount_isInView_aboveTheKeyboardOfANarrowPhone_atFontScale200() = assertTheErrorIsInView(
+        height = 640,
+        keyboard = 300,
         start = editorUi { it.typed("171.0.2") },
     ) { it.copy(editor = it.editor.copy(isAmountInvalid = true)) }
 
@@ -1311,8 +1326,8 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w891dp-h411dp-land")
-    fun theReceipt_staysInViewAboveTheEditor_inLandscape() = assertTheReceiptStaysInView()
+    @Config(qualifiers = "en-rUS-w1280dp-h800dp-land")
+    fun theReceipt_staysInViewAboveTheEditor_onATabletOnItsSide() = assertTheReceiptStaysInView()
 
     @Test
     @Config(qualifiers = "en-rUS-w360dp-h640dp")

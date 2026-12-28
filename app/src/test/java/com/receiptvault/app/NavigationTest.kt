@@ -4,17 +4,23 @@ import android.app.Activity
 import android.app.Application
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -23,11 +29,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
@@ -38,19 +46,26 @@ import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
+import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.HomeKey
 import com.receiptvault.app.ui.ReceiptDetailKey
 import com.receiptvault.app.ui.TrashKey
 import com.receiptvault.app.ui.TrashedReceiptKey
 import com.receiptvault.app.ui.close
+import com.receiptvault.app.ui.components.AppSnackbarTestTags
 import com.receiptvault.app.ui.detail.EditorTab
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
+import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.home.HomeViewModel
+import com.receiptvault.app.ui.home.SearchPanel
+import com.receiptvault.app.ui.home.SearchTestTags
+import com.receiptvault.app.ui.home.text
 import com.receiptvault.app.ui.openReceipt
 import com.receiptvault.app.ui.openTrash
 import com.receiptvault.app.ui.openTrashedReceipt
 import com.receiptvault.app.ui.trash.TrashTestTags
+import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
@@ -185,6 +200,76 @@ class NavigationTest {
         assertEquals(listOf<NavKey>(HomeKey), backStack.toList())
     }
 
+    /** Of receipts that were not saved: they come back, one after the other, until each was closed. */
+    @Test
+    fun messagesThatStay_comeBackAfterAReceiptAndARecreation_untilTheyAreClosed() {
+        listWithOneReceipt(pages = 1)
+        val missing = List(2) { Uri.fromFile(File(composeRule.activity.cacheDir, "missing_$it.jpg")) }
+        val first = string(R.string.save_failed)
+        val second = HomeMessage.ImportedSome(0, 2).text(composeRule.activity.resources)
+        fun assertShows(message: String?) {
+            if (message != null) composeRule.waitUntilExactlyOneExists(hasText(message), timeoutMillis = 10_000)
+            composeRule.waitForIdle()
+            for (other in listOf(first, second) - listOfNotNull(message).toSet()) composeRule.onAllNodesWithText(other).assertCountEquals(0)
+        }
+        fun close() = composeRule.onNodeWithTag(AppSnackbarTestTags.DISMISS).performClick()
+
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(missing.take(1)) }
+        assertShows(first)
+        // The second one arrives while the first one stands.
+        composeRule.runOnUiThread {
+            activityHomeViewModel.onImagesPicked(missing)
+            activityHomeViewModel.onImportSeparatelyChosen()
+        }
+        composeRule.waitUntil(10_000) { !activityHomeViewModel.uiState.value.isSaving }
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertShows(first)
+        recreate()
+        assertShows(first)
+
+        close()
+        assertShows(second)
+        recreate()
+        assertShows(second)
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertShows(second)
+
+        close()
+        assertShows(null)
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        recreate()
+        assertShows(null)
+    }
+
+    @Test
+    fun movedToTrash_showsBeforeAMessageThatStays_whichThenComesBack() {
+        listWithOneReceipt(pages = 1)
+        val failed = string(R.string.save_failed)
+        val moved = string(R.string.moved_to_trash)
+        val missing = Uri.fromFile(File(composeRule.activity.cacheDir, "missing.jpg"))
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(listOf(missing)) }
+        composeRule.waitUntilExactlyOneExists(hasText(failed), timeoutMillis = 10_000)
+        openTheReceipt()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).performClick()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM).performClick()
+
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(hasText(failed) or hasText(moved)).fetchSemanticsNodes().isNotEmpty()
+        }
+        composeRule.onNodeWithText(moved).assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasText(failed), timeoutMillis = 15_000)
+        composeRule.onNodeWithTag(AppSnackbarTestTags.DISMISS).performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithText(failed).assertCountEquals(0)
+        composeRule.onAllNodesWithText(moved).assertCountEquals(0)
+    }
+
     @Test
     fun recreation_keepsTheReceiptScreenAndItsCurrentPage() {
         listWithOneReceipt(pages = 3)
@@ -254,6 +339,113 @@ class NavigationTest {
         // Without the editor, Back leaves the receipt as before.
         Espresso.pressBack()
         assertOnTheList()
+    }
+
+    // --- The search ---
+
+    /** Searches for the note of the one receipt with one, of two. */
+    private fun searchForTheNote() {
+        listWithOneReceipt(pages = 1)
+        runBlocking {
+            val repository = container.receiptRepository
+            repository.updateNote(repository.observeReceiptList().first().single().id, "Hallway paint")
+            repository.createReceipt(listOf(scannerOutputFile(composeRule.activity, "nav_other.jpg", jpegBytes())), ReceiptSource.SCAN)
+        }
+        awaitRows(2)
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).performClick()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).performTextInput("hallway")
+        assertSearching()
+    }
+
+    private fun awaitRows(count: Int) = composeRule.waitUntil(10_000) {
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == count
+    }
+
+    private fun assertSearching() {
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assert(hasText("hallway"))
+        awaitRows(1)
+    }
+
+    @Test
+    fun aSearch_isStillThere_afterAResult_aRotationAndAKilledProcess_andBackEndsItOnly() {
+        searchForTheNote()
+        openTheReceipt()
+        Espresso.pressBack()
+        assertOnTheList()
+        assertSearching()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assertIsNotFocused()
+        recreate()
+        assertSearching()
+        recreateWithNewViewModels()
+        assertSearching()
+
+        Espresso.pressBack()
+        awaitRows(2)
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).assertIsDisplayed()
+        assertFalse(composeRule.activity.isFinishing)
+    }
+
+    @Test
+    fun aSearch_isAsItWas_afterMoreThanFiveSecondsAway() {
+        listWithOneReceipt(pages = 1)
+        val repository = container.receiptRepository
+        runBlocking {
+            repeat(30) { repository.createReceipt(listOf(scannerOutputFile(composeRule.activity, "nav_many_$it.jpg", jpegBytes())), ReceiptSource.SCAN) }
+            repository.observeReceiptList().first().forEach { repository.updateNote(it.id, "Paint ${it.id}.") }
+        }
+        composeRule.onNodeWithTag(SearchTestTags.OPEN).performClick()
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).performTextInput("paint")
+        /** The first row and its place; null without rows. */
+        fun position() = composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true).fetchSemanticsNodes()
+            .firstOrNull()?.let { it.config[SemanticsProperties.Text].single().text to it.boundsInRoot.top }
+        composeRule.waitUntil(10_000) { position() != null }
+        composeRule.onNodeWithTag(HomeTestTags.LIST).performScrollToIndex(15)
+        composeRule.onNodeWithTag(SearchTestTags.filter(SearchPanel.DATE)).performClick()
+        composeRule.waitForIdle()
+        val before = position()
+        assertEquals("Paint 16.", before?.first)
+
+        fun assertAsItWas() {
+            // The queries answer again meanwhile.
+            repeat(20) {
+                composeRule.waitForIdle()
+                assertEquals(before, position())
+                composeRule.onNodeWithTag(SearchTestTags.panel(SearchPanel.DATE)).assertIsDisplayed()
+                composeRule.onNodeWithTag(SearchTestTags.FIELD).assertIsNotFocused()
+                Thread.sleep(25)
+            }
+        }
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        shadowOf(Looper.getMainLooper()).idleFor(AWAY_SECONDS, TimeUnit.SECONDS)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        assertAsItWas()
+
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SCREEN), timeoutMillis = 10_000)
+        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(SearchTestTags.FIELD).fetchSemanticsNodes().isEmpty() }
+        shadowOf(Looper.getMainLooper()).idleFor(AWAY_SECONDS, TimeUnit.SECONDS)
+        Espresso.pressBack()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        assertAsItWas()
+    }
+
+    @Test
+    fun aResultMovedToTheTrash_leavesTheResults_andTheSearchEndsWithTheLastReceipt() {
+        searchForTheNote()
+        openTheReceipt()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).performClick()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM).performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.FIELD), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(SearchTestTags.FIELD).assert(hasText("hallway"))
+        awaitRows(0)
+
+        val repository = container.receiptRepository
+        runBlocking { repository.moveToTrash(repository.observeReceiptList().first().single().id) }
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.EMPTY), timeoutMillis = 10_000)
+        runBlocking { repository.observeTrash().first().forEach { repository.restoreFromTrash(it.id) } }
+        composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
+        awaitRows(2)
     }
 
     // --- The info strip remembers whether it was expanded ---
@@ -549,12 +741,19 @@ class NavigationTest {
         Espresso.pressBack()
         assertOnTheList()
 
-        // A scan result delivered to the activity's HomeViewModel (as the scanner's result launcher does), for a
-        // page that blocks while it is read and then turns out unreadable.
-        val activityViewModel = ViewModelProvider(
-            composeRule.activity,
-            HomeViewModel.factory(container),
-        )[HomeViewModel::class.java]
+        // The list screen observes that same instance: it shows the progress bar, then the error message.
+        val release = startABlockedSave()
+        release.countDown()
+        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.save_failed)), timeoutMillis = 10_000)
+        composeRule.onAllNodesWithTag(HomeTestTags.SAVING).assertCountEquals(0)
+        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().assertIsDisplayed()
+    }
+
+    /**
+     * A scan result delivered to the activity's HomeViewModel (as the scanner's result launcher does), for a page that
+     * blocks while it is read, until the returned latch is released, and then turns out unreadable.
+     */
+    private fun startABlockedSave(): CountDownLatch {
         val page = Uri.parse("content://com.receiptvault.test/blocked/page.jpg")
         val release = CountDownLatch(1)
         // The repository reads through the application's ContentResolver.
@@ -564,14 +763,25 @@ class NavigationTest {
                 override fun read(): Int = throw IOException("unreadable test page")
             }
         }
-        composeRule.runOnUiThread { activityViewModel.onScanFinished(listOf(page)) }
-
-        // The list screen observes that same instance: it shows the progress bar, then the error message.
+        composeRule.runOnUiThread { activityHomeViewModel.onScanFinished(listOf(page)) }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SAVING), timeoutMillis = 10_000)
+        return release
+    }
+
+    /** A backup made meanwhile would miss the receipt. */
+    @Test
+    fun exportAndImport_areOffWhileAReceiptIsSaved() {
+        listWithOneReceipt(pages = 1)
+        val release = startABlockedSave()
+
+        composeRule.onNodeWithTag(HomeTestTags.MORE).performClick()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.MENU), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(HomeTestTags.MENU_EXPORT).assertIsNotEnabled()
+        composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsNotEnabled()
+
         release.countDown()
-        composeRule.waitUntilExactlyOneExists(hasText(string(R.string.save_failed)), timeoutMillis = 10_000)
-        composeRule.onAllNodesWithTag(HomeTestTags.SAVING).assertCountEquals(0)
-        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).onFirst().assertIsDisplayed()
+        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.MENU_EXPORT) and isEnabled(), timeoutMillis = 10_000)
+        composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsEnabled()
     }
 
     // --- "New" marks ---
@@ -759,5 +969,10 @@ class NavigationTest {
         Espresso.pressBack()
         assertOnTheList()
         assertEquals(0, markedRows())
+    }
+
+    private companion object {
+        /** The search's query runs on for 5 seconds without its screen, and the list's, which it reads, for 5 more. */
+        const val AWAY_SECONDS = 11L
     }
 }

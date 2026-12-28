@@ -103,6 +103,9 @@ class ReceiptRepository(
 
     fun observeReceiptList(): Flow<List<ReceiptListItem>> = dao.observeReceiptList()
 
+    /** The text read from the receipts that are not in the trash, page by page: for a search, which only reads. */
+    fun observePageTexts(): Flow<List<PageText>> = dao.observePageTexts()
+
     /** The trash, most recently moved to the trash first. */
     fun observeTrash(): Flow<List<ReceiptListItem>> = dao.observeTrash()
 

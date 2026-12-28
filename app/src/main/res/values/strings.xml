@@ -74,6 +74,48 @@
         <item quantity="other">%d pages</item>
     </plurals>
 
+    <!-- Search: the field in place of the app's title. While it is empty it names the filters that are set. -->
+    <string name="search_hint">Search receipts</string>
+    <!-- %1$s: a month or a year, "Oct 2026". -->
+    <string name="search_hint_date">Search in %1$s</string>
+    <!-- %1$s and %2$s: amounts, "40". -->
+    <string name="search_hint_total">Search totals %1$s – %2$s</string>
+    <string name="search_hint_total_from">Search totals from %1$s</string>
+    <string name="search_hint_total_to">Search totals up to %1$s</string>
+    <string name="search_hint_both">Search with 2 filters</string>
+    <!-- TalkBack's name for the "←" that ends the search. -->
+    <string name="search_close">End search</string>
+    <!-- The filter buttons. A chosen filter replaces the name, for a total as in the next three. -->
+    <string name="search_date">Date</string>
+    <string name="search_total">Total</string>
+    <string name="search_total_range">%1$s – %2$s</string>
+    <string name="search_total_from">From %1$s</string>
+    <string name="search_total_to">Up to %1$s</string>
+    <!-- What TalkBack reads for a filter button with a filter: "Date, Oct 2026", and for its ✕. -->
+    <string name="search_filter_description">%1$s, %2$s</string>
+    <string name="search_filter_remove">Remove %1$s</string>
+    <!-- The date panel: the arrows beside the year (TalkBack) and the button that takes the whole year. -->
+    <string name="search_previous_year">Previous year</string>
+    <string name="search_next_year">Next year</string>
+    <string name="search_all_of_year">All of %1$s</string>
+    <!-- The total panel's two fields. -->
+    <string name="search_from">From</string>
+    <string name="search_to">To</string>
+    <!-- The header above the receipts found only by the text on them; TalkBack also reads the line that matches. -->
+    <string name="search_in_text">Found in the text</string>
+    <string name="search_row_description_text">%1$s, in the text: %2$s</string>
+    <!-- No receipt matches: how many are not read yet, or a tip for words alone; with one or two filters, a button that keeps the words. -->
+    <string name="search_nothing">No receipts found</string>
+    <string name="search_nothing_words">Try fewer letters, the total or a word on the receipt.</string>
+    <plurals name="search_nothing_unread">
+        <item quantity="one">%d receipt not read yet.</item>
+        <item quantity="other">%d receipts not read yet.</item>
+    </plurals>
+    <plurals name="search_remove_filters">
+        <item quantity="one">Remove filter</item>
+        <item quantity="other">Remove filters</item>
+    </plurals>
+
     <!-- One-time hint before the first scan -->
     <string name="scan_hint_title">Your first scan needs internet once</string>
     <string name="scan_hint_message">Google Play services downloads the scanner. Receipt Vault stays offline.</string>
