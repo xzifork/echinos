@@ -58,6 +58,7 @@ import coil3.compose.LocalPlatformContext
 import coil3.request.ImageRequest
 import coil3.size.Precision
 import com.receiptvault.app.R
+import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import kotlin.math.roundToInt
@@ -86,8 +87,8 @@ internal class ZoomState {
 
     private val contentSize: Size get() = ZoomMath.pageSize(imageSize, containerSize)
 
-    /** The page is longer than the screen at 1×, so it scrolls. */
-    val isLong: Boolean get() = contentSize.height > containerSize.height + 1f
+    /** The page is longer than the screen and at 1×, so it scrolls. */
+    val scrolls: Boolean get() = !zoom.isZoomed && contentSize.height > containerSize.height + 1f
 
     /** How far down a long page the view is (0 to 1), and how much of the page it shows, for the scroll bar. */
     val scrolled: Float
@@ -96,6 +97,10 @@ internal class ZoomState {
             return if (limit <= 0f) 0f else ((limit - zoom.offset.y) / (2 * limit)).coerceIn(0f, 1f)
         }
     val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
+
+    /** More of a scrolling page lies above or below the view. */
+    val hasMoreAbove: Boolean get() = scrolls && scrolled > 0f
+    val hasMoreBelow: Boolean get() = scrolls && scrolled < 1f
 
     val transformableState = TransformableState { centroid, zoomChange, panChange, _ ->
         shown = null
@@ -147,7 +152,7 @@ internal class ZoomState {
 
 /**
  * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls,
- * with a scroll bar beside it) and zoomable.
+ * with a scroll bar beside it, and fades into the desk where it goes on) and zoomable.
  *
  * The image is decoded at its original size (Coil caps it at 4096 px on the longest side), so text stays sharp
  * when zoomed. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
@@ -192,10 +197,12 @@ internal fun ZoomablePage(
             .build()
     }
     val barColor = ReceiptVaultTheme.colors.fadedInk
+    val deskColor = ReceiptVaultTheme.colors.desk
     Box(
         modifier = modifier
             .drawBehind { drawScrollBar(zoomState, barColor) }
             .clipToBounds()
+            .scrollEdgeFades({ zoomState.hasMoreAbove }, { zoomState.hasMoreBelow }, deskColor, PageFade)
             .onSizeChanged { zoomState.onContainerSize(it.toSize()) }
             .pointerInput(zoomState, isCurrent) {
                 if (isCurrent) {
@@ -206,7 +213,7 @@ internal fun ZoomablePage(
             .scrollable(
                 state = rememberScrollableState(zoomState::scrollBy),
                 orientation = Orientation.Vertical,
-                enabled = isCurrent && !zoomed && zoomState.isLong,
+                enabled = isCurrent && zoomState.scrolls,
             )
             // At 1× a one-finger drag is not consumed, so the pager can swipe; a pinch always zooms.
             .transformable(
@@ -250,9 +257,12 @@ internal fun ZoomablePage(
     }
 }
 
+/** The height of a long page's fades: enough to see on white paper on the light desk, with the lines in it still legible. */
+private val PageFade = 48.dp
+
 /** The scroll bar of a long page at 1×, in the gutter right of the page, between it and the next page's edge. */
 private fun DrawScope.drawScrollBar(state: ZoomState, color: Color) {
-    if (!state.isLong || state.zoom.isZoomed) return
+    if (!state.scrolls) return
     val height = (size.height * state.visiblePart).coerceAtLeast(24.dp.toPx())
     drawRoundRect(
         color = color,

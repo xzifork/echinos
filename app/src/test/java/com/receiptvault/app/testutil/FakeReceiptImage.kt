@@ -24,12 +24,17 @@ fun ThemeWithFakeImages(image: Bitmap, content: @Composable () -> Unit) {
     }
 }
 
-/** A white paper receipt with grey text lines, standing in for a scanned page in screenshots. */
-fun fakeReceiptBitmap(width: Int = 240, height: Int = 320): Bitmap {
+/**
+ * A white paper receipt with grey text lines, standing in for a scanned page in screenshots; or, when [isDark], a
+ * screenshot of a receipt in an app's dark mode.
+ */
+fun fakeReceiptBitmap(width: Int = 240, height: Int = 320, isDark: Boolean = false): Bitmap {
     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bitmap)
-    canvas.drawColor(android.graphics.Color.rgb(250, 249, 245))
-    val paint = Paint().apply { color = android.graphics.Color.rgb(120, 120, 120) }
+    canvas.drawColor(if (isDark) android.graphics.Color.rgb(18, 18, 18) else android.graphics.Color.rgb(250, 249, 245))
+    val paint = Paint().apply {
+        color = if (isDark) android.graphics.Color.rgb(200, 200, 200) else android.graphics.Color.rgb(120, 120, 120)
+    }
     val unit = width / 240f
     canvas.drawRect(70f * unit, 24f * unit, 170f * unit, 40f * unit, paint)
     var y = 70f * unit

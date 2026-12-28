@@ -16,17 +16,26 @@ import androidx.compose.ui.unit.dp
  * broken layout. Nothing is drawn while everything fits. Put it before `verticalScroll([state])` in the same chain, so
  * it draws over the viewport, not over the scrolled content.
  */
-fun Modifier.scrollEdgeFades(state: ScrollState, color: Color, height: Dp = 32.dp): Modifier = drawWithContent {
+fun Modifier.scrollEdgeFades(state: ScrollState, color: Color, height: Dp = 32.dp): Modifier =
+    scrollEdgeFades({ state.canScrollBackward }, { state.canScrollForward }, color, height)
+
+/** The same for content that scrolls without a [ScrollState]: [moreAbove] and [moreBelow] say what lies beyond an edge. */
+fun Modifier.scrollEdgeFades(
+    moreAbove: () -> Boolean,
+    moreBelow: () -> Boolean,
+    color: Color,
+    height: Dp,
+): Modifier = drawWithContent {
     drawContent()
     val fade = minOf(height.toPx(), size.height / 3f)
     if (fade <= 0f) return@drawWithContent
-    if (state.canScrollBackward) {
+    if (moreAbove()) {
         drawRect(
             brush = Brush.verticalGradient(listOf(color, color.copy(alpha = 0f)), startY = 0f, endY = fade),
             size = Size(size.width, fade),
         )
     }
-    if (state.canScrollForward) {
+    if (moreBelow()) {
         val top = size.height - fade
         drawRect(
             brush = Brush.verticalGradient(listOf(color.copy(alpha = 0f), color), startY = top, endY = size.height),
