@@ -6,8 +6,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -27,6 +25,7 @@ import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.capturePixels
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
@@ -236,7 +235,7 @@ class ReceiptDetailScreenshotTest {
 
     /** The viewer's pixels from top to bottom in the empty left margin of the page's paper. */
     private fun marginOfThePage(): List<Color> {
-        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).captureToImage().toPixelMap()
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
         val x = with(composeRule.density) { 20.dp.roundToPx() }
         return List(pixels.height) { pixels[x, it] }
     }
@@ -586,10 +585,9 @@ class ReceiptDetailScreenshotTest {
     fun theEditor_fadesOut_whereItIsCutOff() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
         composeRule.applyInsets(keyboard = 300.dp)
-        val image = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).captureToImage()
-        val pixels = image.toPixelMap()
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).capturePixels()
         fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
-        val end = image.height - px(300)
+        val end = pixels.height - px(300)
         val outline = pixels[px(17), end - px(24)]
         val atTheEnd = pixels[px(17), end - 2]
         val background = pixels[px(8), end - 2]

@@ -8,13 +8,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.capturePixels
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -44,7 +43,7 @@ class ScrollFadesTest {
     private fun fadesAt(position: Int): Pair<Int, Int> {
         composeRule.runOnIdle { runBlocking { scroll.scrollTo(position) } }
         composeRule.waitForIdle()
-        val pixels = composeRule.onNodeWithTag("view").captureToImage().toPixelMap()
+        val pixels = composeRule.onNodeWithTag("view").capturePixels()
         val tinted = List(pixels.height) { pixels[10, it] != Color.Black }
         return tinted.takeWhile { it }.size to tinted.takeLastWhile { it }.size
     }
