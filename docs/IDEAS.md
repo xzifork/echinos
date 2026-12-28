@@ -78,6 +78,10 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 - A button that reads any saved receipt again by hand.
 
+## Checking uncertain values (not decided)
+
+- An entry "Check receipts" in the ⋮ menu, where the user can settle the dates and totals marked "?" one by one when they have time.
+
 ## Page editing and version history (not decided)
 
 - Formerly step ④d, removed from the roadmap on 2026-12-02: add, delete and reorder the pages of a saved receipt.
