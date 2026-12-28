@@ -1,6 +1,6 @@
 # Step ⑦ — Search and filters
 
-Approved by the owner, 2026-12-27. Numbers in brackets are the drawings in `docs/plans/step-7-search/`, each light and dark. The drawings still show "Similar spelling", which the owner left out, and differ in the lines below the results (8, 9), which the owner removed later the same day, the text for no match and the year row of the date panel; the text here counts.
+Approved by the owner, 2026-12-27. Numbers in brackets are the design drawings, which were deleted when the step was finished (they are in git history). They still show "Similar spelling", which the owner left out, and differ in the lines below the results (8, 9), which the owner removed later the same day, the text for no match and the year row of the date panel; the text here counts.
 
 ## What changes for the owner
 
