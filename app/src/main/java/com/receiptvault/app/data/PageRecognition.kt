@@ -93,7 +93,7 @@ class PageRecognition(
      */
     private val ensureModel: suspend () -> ReadingState,
     /**
-     * The words of one decoded page or piece of a page, their corners in it turned upright by the rotation. Throws
+     * The words of one decoded page or piece of a page, their corners in it as it is given, before the rotation. Throws
      * [RecognitionModelMissingException] when the model is missing, [RecognitionTimeoutException] when it takes too long.
      */
     private val recognize: suspend (bitmap: Bitmap, rotationDegrees: Int) -> List<LineReconstruction.Word>,

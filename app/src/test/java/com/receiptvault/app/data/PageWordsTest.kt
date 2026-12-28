@@ -221,6 +221,8 @@ class PageWordsTest {
                 assertEquals(name, listOf(seen(street), seen(moz)).places(), page.words.places())
                 assertEquals(name, listOf(200 to 240, if (isOnItsSide) 100 to 240 else 200 to 120), sizes)
                 assertEquals(name, rotations[0], rotations[1])
+                // The corners are in the image as it is stored, also when it is turned by its orientation.
+                assertEquals(name, 200 to 240, page.width to page.height)
             }
         }
     }

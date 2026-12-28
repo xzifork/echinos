@@ -14,7 +14,7 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
-/** The words found on a page's image, their corners in the upright image of [width] × [height]. */
+/** The words found on a page's image, their corners in an image of [width] × [height]; a photo's can be on its side, as it is stored. */
 internal class PageWords(val words: List<LineReconstruction.Word>, val width: Int, val height: Int)
 
 /**
@@ -74,9 +74,7 @@ internal suspend fun readWords(
     if (max(bitmap.width, bitmap.height) < LONG_PAGE * min(bitmap.width, bitmap.height)) {
         val scale = scale(bitmap.width, bitmap.height)
         val page = bitmap.replacedBy(Matrix().apply { setScale(flip * scale, scale) })
-        val isUpright = rotation % 180 == 0
-        val words = read(page, rotation)
-        return PageWords(words, if (isUpright) page.width else page.height, if (isUpright) page.height else page.width)
+        return PageWords(read(page, rotation), page.width, page.height)
     }
 
     val page = bitmap.replacedBy(Matrix().apply { setScale(flip, 1f); postRotate(rotation.toFloat()) })

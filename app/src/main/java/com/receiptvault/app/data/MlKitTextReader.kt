@@ -27,7 +27,7 @@ class MlKitTextReader {
     private val tasks = OneTaskAtATime(TIMEOUT_MS)
 
     /**
-     * The words of [bitmap] turned upright by [rotationDegrees], their corners in the upright image. Throws
+     * The words of [bitmap] turned upright by [rotationDegrees], their corners in it before it is turned. Throws
      * [RecognitionModelMissingException] when the model is not on the phone, [RecognitionTimeoutException] when this
      * recognition takes longer than [TIMEOUT_MS].
      */
