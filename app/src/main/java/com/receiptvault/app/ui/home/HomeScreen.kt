@@ -642,7 +642,7 @@ private fun ReceiptListRow(item: HomeListItem.Receipt, onClick: () -> Unit) {
 }
 
 /**
- * The receipt's day: the number (22/24 700, lighter and with "?" when it may be wrong) and the weekday, or the month and
+ * The receipt's day: the number (lighter and with "?" when it may be wrong) and the weekday, or the month and
  * year; nothing when the row above shows the same day; "–" without a date. At least 48 dp wide, and with a large font
  * wide enough for a year and for a "?" that ends before the thumbnail. Hidden from TalkBack (the row's label has the date).
  */

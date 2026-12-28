@@ -143,7 +143,6 @@ internal fun GrabHandle(width: Dp, modifier: Modifier = Modifier) {
     )
 }
 
-/** A sheet's title (19/25 700). */
 @Composable
 fun SheetTitle(text: String, modifier: Modifier = Modifier) {
     DialogTitle(text, modifier.padding(bottom = 8.dp))

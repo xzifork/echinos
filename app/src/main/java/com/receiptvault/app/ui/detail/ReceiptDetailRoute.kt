@@ -43,8 +43,7 @@ import java.time.LocalDate
  * Share: when the view model hands over a checked share ([ReceiptSharing.pendingShare]), this starts Android's
  * share sheet with [startActivity] (the activity's own; replaced only by tests) and reports how it went: no app at all
  * (`ActivityNotFoundException`) shows "Can't share", any other failure "Couldn't open the share sheet.". Every resume
- * of the activity (for example back from the share sheet) lets Share be tapped again. Save to gallery's messages
- * ("Saved to the Receipt Vault folder.", "No images to save.", "Couldn't save to gallery. Try again.") are shown here.
+ * of the activity (for example back from the share sheet) lets Share be tapped again.
  */
 @Composable
 fun ReceiptDetailRoute(

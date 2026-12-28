@@ -24,7 +24,6 @@ object ReceiptVaultShapes {
     /** Cards on full-screen surfaces (stat rows, the "keep the app open" card) and choice tiles. */
     val card = RoundedCornerShape(12.dp)
 
-    /** Dialogs. */
     val dialog = RoundedCornerShape(16.dp)
 
     /** Bottom sheets: only the top corners are rounded. */
@@ -33,7 +32,6 @@ object ReceiptVaultShapes {
     /** The "New" tag and the problem-code chip. */
     val tag = RoundedCornerShape(6.dp)
 
-    /** The snackbar. */
     val snackbar = RoundedCornerShape(12.dp)
 
     /** The 56 dp icon tile on the safety screen. */

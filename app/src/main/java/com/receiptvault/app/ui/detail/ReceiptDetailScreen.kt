@@ -85,7 +85,6 @@ object ReceiptDetailTestTags {
     const val STATUS_LINE = "detail_status_line"
     const val STATUS_BUTTON = "detail_status_button"
 
-    /** The editor below the receipt. */
     const val EDITOR = "detail_editor"
     const val EDIT_FIELD = "detail_edit_field"
     const val EDIT_CLEAR = "detail_edit_clear"
@@ -116,25 +115,19 @@ object ReceiptDetailTestTags {
     const val DELETE_PERMANENTLY_CONFIRM = "detail_delete_permanently_confirm"
     const val DELETE_PERMANENTLY_CANCEL = "detail_delete_permanently_cancel"
 
-    /** The info strip's Share (active mode only). */
     const val SHARE = "detail_share"
 
-    /** The "Can't share" dialog. */
     const val SHARE_UNAVAILABLE_DIALOG = "detail_share_unavailable_dialog"
     const val SHARE_UNAVAILABLE_OK = "detail_share_unavailable_ok"
 
-    /** The info strip's "To gallery" (active mode only). */
     const val SAVE_TO_GALLERY = "detail_save_to_gallery"
 
-    /** "Save 3 pages to gallery?" */
     const val SAVE_QUESTION_DIALOG = "detail_save_question_dialog"
     const val SAVE_CONFIRM = "detail_save_confirm"
     const val SAVE_CANCEL = "detail_save_cancel"
 
-    /** The blocking "Saving…" dialog while a save to the gallery runs. */
     const val SAVING_DIALOG = "detail_saving_dialog"
 
-    /** The "Not enough space" dialog after Save to gallery. */
     const val SAVE_NO_SPACE_DIALOG = "gallery_save_no_space_dialog"
     const val SAVE_NO_SPACE_OK = "gallery_save_no_space_ok"
 }
@@ -198,7 +191,6 @@ data class SharingUi(
  *   permanently" asks first.
  *
  * @param isWriting a move, restore or permanent delete is running: their buttons are disabled.
- * @param infoExpanded whether the info strip is expanded.
  * @param initialPage the page shown first (the current page is saveable, so it survives rotation and process
  *   death); used by screenshots.
  */
@@ -365,7 +357,6 @@ private fun DetailAppBar(
     )
 }
 
-/** "Move to trash?" */
 @Composable
 private fun MoveToTrashDialog(receipt: ReceiptDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     ConfirmDialog(
@@ -418,7 +409,6 @@ private fun ShareUnavailableDialog(onOk: () -> Unit) {
     )
 }
 
-/** "Discard changes?" */
 @Composable
 private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
     ConfirmDialog(

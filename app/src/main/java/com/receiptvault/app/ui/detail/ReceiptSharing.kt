@@ -173,7 +173,6 @@ class ReceiptSharing(
             when (plan) {
                 null -> failShare(ShareMessage.FAILED)
                 SharePlan.NoImages -> failShare(ShareMessage.NO_IMAGES)
-                // The pages that can be read, without a question.
                 is SharePlan.Ready -> pendingShare = plan
             }
         }
@@ -216,7 +215,6 @@ class ReceiptSharing(
         shareStarting = false
     }
 
-    /** OK on "Can't share". */
     fun onShareUnavailableOk() {
         isShareUnavailableOpen = false
     }
@@ -240,7 +238,6 @@ class ReceiptSharing(
         }
     }
 
-    /** Cancel (or Back, or a tap outside) on the question: nothing is saved. */
     fun onSaveDismiss() {
         saveQuestion = null
     }
@@ -291,7 +288,6 @@ class ReceiptSharing(
         saveMessage = null
     }
 
-    /** OK (or Back, or a tap outside) on "Not enough space". */
     fun onSaveNoSpaceOk() {
         saveNoSpace = null
     }

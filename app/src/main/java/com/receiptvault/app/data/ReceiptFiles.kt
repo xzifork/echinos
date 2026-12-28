@@ -66,11 +66,9 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         return requirePageFileName("${requireUuid(pageUuid, "page")}.$extension")
     }
 
-    /** filesDir/receipts/<uuid>. */
     fun receiptDir(uuid: String): File =
         requireInside(receiptsRoot, File(receiptsRoot, requireReceiptUuid(uuid)))
 
-    /** filesDir/receipts/<uuid>/<fileName>. */
     open fun pageFile(uuid: String, fileName: String): File {
         val dir = receiptDir(uuid)
         return requireInside(dir, File(dir, requirePageFileName(fileName)))
@@ -90,11 +88,9 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         null
     }
 
-    /** filesDir/staging/<uuid>. */
     fun stagingDir(uuid: String): File =
         requireInside(stagingRoot, File(stagingRoot, requireReceiptUuid(uuid)))
 
-    /** filesDir/staging/<uuid>/<fileName>. */
     fun stagingPageFile(uuid: String, fileName: String): File {
         val dir = stagingDir(uuid)
         return requireInside(dir, File(dir, requirePageFileName(fileName)))

@@ -189,7 +189,6 @@ object DialogTestTags {
     const val DISMISS = "dialog_dismiss"
     const val OK = "dialog_ok"
 
-    /** The box holding a confirmation's receipt thumbnail. */
     const val THUMBNAIL = "dialog_thumbnail"
 }
 
@@ -242,13 +241,11 @@ fun AppDialog(
     }
 }
 
-/** A dialog's or sheet's title, 19/25 700 in ink. */
 @Composable
 fun DialogTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = ReceiptVaultTheme.type.dialogTitle, color = ReceiptVaultTheme.colors.ink, modifier = modifier)
 }
 
-/** A dialog's or sheet's line of text, body in faded ink. */
 @Composable
 fun DialogMessage(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = ReceiptVaultTheme.type.body, color = ReceiptVaultTheme.colors.fadedInk, modifier = modifier)

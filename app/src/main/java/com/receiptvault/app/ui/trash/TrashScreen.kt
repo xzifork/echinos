@@ -219,7 +219,6 @@ private fun TrashList(
                     .testTag(TrashTestTags.HEADER)
                     .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
             ) {
-                // "3 receipts." in bold ink, then the 30-day rule.
                 Text(
                     text = buildAnnotatedString {
                         withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = colors.ink)) { append(count) }
@@ -370,7 +369,7 @@ private fun rememberStubWidth(): Dp {
 }
 
 /**
- * The days left: the number (22/24 700) with "days left" under it, red at 3 or fewer; once the 30 days are over, a red
+ * The days left: the number with "days left" under it, red at 3 or fewer; once the 30 days are over, a red
  * warning icon instead (the text column says "Deleting soon"). TalkBack reads "12 days left", or nothing for the icon.
  */
 @Composable

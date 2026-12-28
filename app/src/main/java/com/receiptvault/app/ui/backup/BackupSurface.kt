@@ -58,10 +58,8 @@ import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 object BackupTestTags {
-    /** The job surface. */
     const val SURFACE = "backup_surface"
 
-    /** The segmented progress bar. */
     const val PROGRESS = JobSurfaceTestTags.PROGRESS
 
     /** The current stage: its label and its amount ("Saving the file", "120 MB of 1.2 GB"). */
@@ -209,7 +207,6 @@ private fun Modifier.consumeAllPointerInput(): Modifier = pointerInput(Unit) {
     }
 }
 
-/** Keeps the screen on while composed: `View.keepScreenOn`, the Compose form of FLAG_KEEP_SCREEN_ON. */
 @Composable
 private fun KeepScreenOn() {
     val view = LocalView.current
@@ -278,10 +275,6 @@ private fun ProgressContent(state: BackupDialogState.Progress, onCancel: () -> U
     }
 }
 
-/**
- * The import's preview: "Import this file?" with the export date and what the import adds, Cancel and Import; or
- * "Nothing to import" with the date, the receipts already here and OK.
- */
 @Composable
 private fun QuestionContent(
     state: BackupDialogState.ImportQuestion,
@@ -392,11 +385,6 @@ private fun CancelledContent(@StringRes title: Int, onOk: () -> Unit, content: @
     )
 }
 
-/**
- * The import's result: "Import finished" with "Added" (and those of them in the trash), "Already on this phone" and
- * "Couldn't add" (then "Import another copy of the file to add them.") and Done; after a Cancel "Import cancelled"
- * with "Added" only, "Import the file again to add the rest." and OK.
- */
 @Composable
 private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
     val texts = rememberStatTexts()
@@ -445,7 +433,6 @@ private fun ImportErrorContent(state: BackupDialogState.ImportError, onOk: () ->
     }
 }
 
-/** A result: its content, then one full-width button (Done or OK; neutral after a Cancel). */
 @Composable
 private fun ResultSurface(
     title: String,
@@ -477,14 +464,12 @@ private fun RowScope.FullWidthButton(text: String, onClick: () -> Unit, style: A
     )
 }
 
-/** The rows card with the space under it before the lines. */
 @Composable
 private fun ResultRows(rows: List<StatRow>) {
     StatRows(rows, Modifier.fillMaxWidth())
     Spacer(Modifier.height(12.dp))
 }
 
-/** "Problem code export-write", the code in ink 500. */
 @Composable
 private fun ProblemCode(code: String) {
     ProblemCodeChip(

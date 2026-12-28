@@ -18,7 +18,6 @@ import com.receiptvault.app.ui.editableAmount
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
 
-/** The editor's tabs. */
 enum class EditorTab { MERCHANT, TOTAL, DATE, NOTE }
 
 /** The tabs of the values, in the order the keyboard's key and "Edit" go through them. */

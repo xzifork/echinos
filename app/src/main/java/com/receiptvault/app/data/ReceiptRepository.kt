@@ -251,7 +251,6 @@ class ReceiptRepository(
      */
     class ImportedPage(val fileName: String, val bytes: Long, val sha256: String)
 
-    /** What [commitImportedReceipt] did. */
     sealed interface ImportCommitResult {
         /** Added, to the list or (with a `deleted_at`) to the trash. */
         data object Added : ImportCommitResult
@@ -422,7 +421,6 @@ class ReceiptRepository(
 
     /** The outcome of [restoreFromTrash]. */
     enum class RestoreResult {
-        /** The receipt left the trash. */
         RESTORED,
 
         /** It was already out of the trash (restored meanwhile); shown like a success. */

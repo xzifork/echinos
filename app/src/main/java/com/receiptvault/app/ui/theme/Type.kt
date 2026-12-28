@@ -14,27 +14,27 @@ import androidx.compose.ui.unit.sp
  */
 @Immutable
 data class ReceiptVaultType(
-    /** Full-screen surface titles ("Export finished"), 24/30 700. */
+    /** Full-screen surface titles ("Export finished"). */
     val surfaceTitle: TextStyle,
-    /** The list's day number and the trash's days left, 22/24 700, tabular. */
+    /** The list's day number and the trash's days left. */
     val dayStub: TextStyle,
-    /** App-bar titles, 19/24 700. */
+    /** App-bar titles. */
     val appBar: TextStyle,
-    /** Dialog and sheet titles, 19/25 700. */
+    /** Dialog and sheet titles. */
     val dialogTitle: TextStyle,
-    /** A row's time and the month header, 15/20 700, tabular (the header's year is 400). */
+    /** A row's time and the month header (the header's year is 400). */
     val rowTime: TextStyle,
-    /** Button labels, 14/20 500. */
+    /** Button labels. */
     val button: TextStyle,
-    /** The capture bar's button labels, 15/20 500. */
+    /** The capture bar's button labels. */
     val captureButton: TextStyle,
-    /** Body text, 14/21 400. */
+    /** Body text. */
     val body: TextStyle,
-    /** Meta lines such as "2 pages", 12.5/18 400. */
+    /** Meta lines such as "2 pages". */
     val meta: TextStyle,
-    /** Small labels (stub weekday, "days left"), 11/14 500. */
+    /** Small labels (stub weekday, "days left"). */
     val smallLabel: TextStyle,
-    /** The "New" tag, 11/14 700. */
+    /** The "New" tag. */
     val tag: TextStyle,
 ) {
     /** Every style by name (ThemeTokensTest checks their weights and font families). */

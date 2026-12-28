@@ -99,7 +99,6 @@ sealed interface HomeMessage {
      */
     val staysUntilDismissed: Boolean get() = this == SaveFailed || this is ImportedSome
 
-    /** A message with fixed text. */
     sealed class Fixed(@param:StringRes val text: Int) : HomeMessage
 
     /** A scan could not be saved. */
@@ -121,7 +120,6 @@ sealed interface HomeMessage {
     data class ImportedSome(val imported: Int, val total: Int) : HomeMessage
 }
 
-/** The text of [message] as the snackbar shows it. */
 fun HomeMessage.text(resources: Resources): String = when (this) {
     is HomeMessage.Fixed -> resources.getString(text)
     is HomeMessage.ImportedSome -> {
@@ -264,7 +262,6 @@ class HomeViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), HomeUiState())
 
-    /** The search of the list. */
     val search = HomeSearch(
         savedStateHandle = savedStateHandle,
         receipts = uiState.map { it.receipts }.filterNotNull().distinctUntilChanged(),
@@ -323,7 +320,6 @@ class HomeViewModel(
         setBlockingProblem(problem)
     }
 
-    /** OK on a blocking problem's dialog: it closes. */
     fun onBlockingProblemAcknowledged() {
         setBlockingProblem(null)
     }

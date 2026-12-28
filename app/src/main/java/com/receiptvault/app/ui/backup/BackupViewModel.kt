@@ -171,7 +171,6 @@ class BackupViewModel(
         if (uri != null) jobs.checkImport(uri)
     }
 
-    /** Import on the preview: the import starts. */
     fun onConfirmImport() = jobs.confirmImport()
 
     fun onImportPickerUnavailable() {
@@ -179,13 +178,10 @@ class BackupViewModel(
         setBlockingProblem(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE)
     }
 
-    /** OK on a blocking problem's dialog: it closes. */
     fun onBlockingProblemAcknowledged() = setBlockingProblem(null)
 
-    /** Cancel while a job runs, or Cancel (and Back) on the preview. */
     fun onCancel() = jobs.cancel()
 
-    /** Done or OK on a result, or OK on "Nothing to import". */
     fun onOk() = jobs.acknowledge()
 
     private fun setBlockingProblem(problem: BackupBlockingProblem?) {

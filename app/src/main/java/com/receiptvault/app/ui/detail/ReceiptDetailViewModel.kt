@@ -179,7 +179,6 @@ class ReceiptDetailViewModel(
     var writeFailure: WriteFailure? by mutableStateOf(null)
         private set
 
-    /** Share and Save to gallery. */
     val sharing = ReceiptSharing(
         receiptId = receiptId,
         savedStateHandle = savedStateHandle,
@@ -237,7 +236,6 @@ class ReceiptDetailViewModel(
     /** The current tab's field holds [text] (a date in its stored form). */
     fun onEditorTextChange(text: String) = edit { it.typed(text) }
 
-    /** One of the current tab's buttons, holding [value]. */
     fun onSuggestionClick(value: String) = edit { it.suggestionTapped(value) }
 
     /** The keyboard's key: the current value is right; goes to the next missing or marked value, else saves. */
@@ -247,7 +245,6 @@ class ReceiptDetailViewModel(
         if (next != null) edit { it.copy(tab = next) } else onEditSave()
     }
 
-    /** "More…" in the currency menu. */
     fun onCurrencyListOpen() {
         if (editor != null && !isEditSaving) isCurrencyListOpen = true
     }
@@ -256,7 +253,6 @@ class ReceiptDetailViewModel(
         isCurrencyListOpen = false
     }
 
-    /** A currency was picked, in the menu or the list. */
     fun onCurrencyPicked(currency: ShownCurrency) {
         isCurrencyListOpen = false
         edit { it.copy(currency = currency) }
@@ -345,7 +341,6 @@ class ReceiptDetailViewModel(
         }
     }
 
-    /** "Move to trash" in the app bar (opened from the list): asks first. */
     fun onMoveToTrashClick() {
         if (mode != DetailMode.ACTIVE || isWriting || sharing.isSavingToGallery) return
         isMoveToTrashDialogOpen = true
@@ -381,7 +376,6 @@ class ReceiptDetailViewModel(
         }
     }
 
-    /** "Delete permanently" (opened from the trash): asks first. */
     fun onDeletePermanentlyClick() {
         if (mode != DetailMode.TRASHED || isWriting) return
         isDeletePermanentlyDialogOpen = true

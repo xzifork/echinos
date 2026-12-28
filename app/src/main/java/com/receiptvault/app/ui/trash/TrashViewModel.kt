@@ -84,7 +84,6 @@ sealed interface TrashMessage {
     data class EmptyFailed(val count: Int) : TrashMessage
 }
 
-/** The text of [message] as the snackbar shows it. */
 fun TrashMessage.text(resources: Resources): String = when (this) {
     TrashMessage.Restored -> resources.getString(R.string.receipt_restored)
     TrashMessage.RestoreFailed -> resources.getString(R.string.restore_failed)
@@ -186,7 +185,6 @@ class TrashViewModel(
         messageChannel.trySend(TrashMessage.Restored)
     }
 
-    /** "Empty trash": asks first. */
     fun onEmptyTrashClick() {
         if (rows.value.isNullOrEmpty() || isEmptying) return
         isEmptyTrashDialogOpen = true

@@ -67,7 +67,7 @@ object JobSurfaceTestTags {
 }
 
 /**
- * The full-screen surface of export and import: the [title] (24/30 700) with its [icon], then [content], then [footer]
+ * The full-screen surface of export and import: the [title] with its [icon], then [content], then [footer]
  * (for example "Keep the app open…"), pushed to the bottom of the screen when there is room; content and footer scroll
  * together when they are taller than the window (very large font), with a fade at an edge that has more content beyond
  * it. The [bottomBar]'s buttons stay fixed at the bottom. It draws on the screen background and pads itself by the
@@ -149,7 +149,6 @@ fun JobSurface(
     }
 }
 
-/** Where a job stage stands. */
 enum class StageState { Done, Current, Upcoming }
 
 /**

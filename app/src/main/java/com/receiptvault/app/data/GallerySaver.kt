@@ -23,7 +23,6 @@ import kotlinx.coroutines.withContext
 
 /** How a save to the gallery ended. */
 sealed interface GallerySaveResult {
-    /** Every page is in the gallery. */
     data class Saved(val count: Int) : GallerySaveResult
 
     /**

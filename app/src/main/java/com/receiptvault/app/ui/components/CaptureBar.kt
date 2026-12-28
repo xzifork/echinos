@@ -105,7 +105,6 @@ fun CaptureBar(
                 },
             )
         }
-        // The 1 dp line on top; while saving, the moving line covers it.
         if (isSaving) {
             IndeterminateLine(
                 color = colors.accent,

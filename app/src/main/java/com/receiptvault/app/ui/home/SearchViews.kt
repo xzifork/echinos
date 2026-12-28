@@ -374,7 +374,6 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
     }
 }
 
-/** The size of the icons beside the filters' names. */
 private val SMALL_ICON = 18.dp
 
 /**

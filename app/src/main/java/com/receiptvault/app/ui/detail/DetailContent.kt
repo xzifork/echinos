@@ -26,13 +26,10 @@ data class DetailPage(
 @Immutable
 data class TimeLine(val kind: Kind, val millis: Long) {
     enum class Kind {
-        /** "Scanned" with <captured_at>. */
         SCANNED,
 
-        /** "Photo taken" with <captured_at>: an imported photo's own capture time. */
+        /** An imported photo's own capture time. */
         PHOTO_TAKEN,
-
-        /** "Added" with <added_at>. */
         ADDED,
     }
 }
