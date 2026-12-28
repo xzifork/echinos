@@ -39,7 +39,7 @@ class ArchiveTestVault(
 ) {
     /** Stands in for AppContainer's check: true for Failed and BackupFailed. */
     val failed = AtomicBoolean(false)
-    val files = ReceiptFiles(context.filesDir, context.cacheDir)
+    val files: ReceiptFiles = HookedReceiptFiles(context, afterCommit = { afterCommit(it) })
 
     var database: ReceiptDatabase
         private set
@@ -79,7 +79,6 @@ class ArchiveTestVault(
         stager = ReceiptStager(files, context.contentResolver, headerCheck),
         clock = clock,
         isDatabaseFailed = failed::get,
-        afterCommitForTest = { afterCommit(it) },
     ).also { repository = it }
 
     fun exporter(

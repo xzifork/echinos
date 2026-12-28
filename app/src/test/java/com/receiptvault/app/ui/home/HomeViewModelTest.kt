@@ -21,6 +21,7 @@ import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.allPages
 import com.receiptvault.app.testutil.allReceipts
 import com.receiptvault.app.testutil.avifBytes
@@ -92,7 +93,7 @@ class HomeViewModelTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
-        files = ReceiptFiles(context.filesDir, context.cacheDir)
+        files = HookedReceiptFiles(context, afterCommit = { saveGate?.await(10, TimeUnit.SECONDS) })
         preferences = AppPreferences(context)
         saveScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
@@ -124,7 +125,6 @@ class HomeViewModelTest {
         files = files,
         stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
-        afterCommitForTest = { saveGate?.await(10, TimeUnit.SECONDS) },
         isDatabaseFailed = isDatabaseFailed,
     )
 

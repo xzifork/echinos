@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -56,7 +57,13 @@ class ReceiptNoteTest {
     @Before
     fun setUp() {
         database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
-        files = ReceiptFiles(context.filesDir, context.cacheDir)
+        files = HookedReceiptFiles(
+            context,
+            afterCommit = {
+                saveReachedGate?.countDown()
+                saveGate?.await(10, TimeUnit.SECONDS)
+            },
+        )
     }
 
     @After
@@ -72,10 +79,6 @@ class ReceiptNoteTest {
             stager = ReceiptStager(files, context.contentResolver),
             clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
             isDatabaseFailed = failed::get,
-            afterCommitForTest = {
-                saveReachedGate?.countDown()
-                saveGate?.await(10, TimeUnit.SECONDS)
-            },
         )
     }
 

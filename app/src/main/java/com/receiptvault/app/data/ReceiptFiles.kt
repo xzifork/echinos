@@ -131,7 +131,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * power loss. Returns true when the directory is gone afterwards; a directory that does not exist counts as
      * already gone. Throws (before anything is deleted) if [uuid] or the path is invalid.
      */
-    fun deleteReceiptDir(uuid: String): Boolean {
+    open fun deleteReceiptDir(uuid: String): Boolean {
         val dir = receiptDir(uuid)
         if (!Files.exists(dir.toPath(), LinkOption.NOFOLLOW_LINKS)) return true
         val gone = FileTrees.deleteTree(dir)
@@ -146,7 +146,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * Writes the delete marker of [uuid] (keeps it if it already exists), then syncs filesDir/pending-deletes so it
      * survives a power loss. Throws if the marker cannot be written; nothing has been deleted then.
      */
-    fun writeDeleteMarker(uuid: String) {
+    open fun writeDeleteMarker(uuid: String) {
         val marker = deleteMarker(uuid)
         if (!pendingDeletesRoot.isDirectory) {
             Files.createDirectories(pendingDeletesRoot.toPath())
@@ -182,7 +182,7 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * Atomically moves filesDir/staging/<uuid> to filesDir/receipts/<uuid> (a rename within filesDir), then
      * syncs filesDir/receipts so the rename survives a power loss.
      */
-    fun commitStaging(uuid: String) {
+    open fun commitStaging(uuid: String) {
         val from = stagingDir(uuid)
         val to = receiptDir(uuid)
         if (!from.isDirectory) throw IOException("Nothing staged for $uuid")

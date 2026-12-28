@@ -7,6 +7,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.MutableClock
 import com.receiptvault.app.testutil.assertSameBytes
 import com.receiptvault.app.testutil.bytesBelow
@@ -50,7 +51,13 @@ class ReceiptTrashTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private lateinit var database: ReceiptDatabase
-    private val files = ReceiptFiles(context.filesDir, context.cacheDir)
+    private val files = HookedReceiptFiles(
+        context,
+        afterCommit = {
+            saveReachedGate?.countDown()
+            saveGate?.await(10, TimeUnit.SECONDS)
+        },
+    )
     private val clock = MutableClock(Instant.parse("2026-11-27T10:00:00Z"))
 
     /** Stands in for AppContainer's check, true for Failed and BackupFailed alike. */
@@ -78,10 +85,6 @@ class ReceiptTrashTest {
         stager = ReceiptStager(files, context.contentResolver),
         clock = clock,
         isDatabaseFailed = failed::get,
-        afterCommitForTest = {
-            saveReachedGate?.countDown()
-            saveGate?.await(10, TimeUnit.SECONDS)
-        },
     )
 
     private val repo by lazy { repository() }

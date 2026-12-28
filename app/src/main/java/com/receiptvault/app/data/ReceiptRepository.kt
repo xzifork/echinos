@@ -57,21 +57,6 @@ class ReceiptRepository(
      * backup, which pauses recognition; the app starts a run when the import ends.
      */
     private val onPagesAdded: () -> Unit = {},
-    /**
-     * Test seam: runs once the prepare phase is complete, immediately before waiting for the storage lock (the wait
-     * is the next and only suspension point), without the lock.
-     */
-    private val beforeStorageLockForTest: (stagingDir: File) -> Unit = {},
-    /** Test seam: runs after the move into receipts/ and before the pre-insert re-check. */
-    private val afterCommitForTest: (receiptDir: File) -> Unit = {},
-    /** Test seam: runs after the delete marker is written, before the status re-check that precedes the row delete. */
-    private val beforeRowDeleteForTest: () -> Unit = {},
-    /** Test seam: runs after the row delete and before the status re-check that precedes the directory delete. */
-    private val afterRowDeleteForTest: () -> Unit = {},
-    /** Test seam: runs between the purge's candidate query and its first delete. */
-    private val afterPurgeCandidatesForTest: (List<TrashedRef>) -> Unit = {},
-    /** Deletes filesDir/receipts/<uuid>; replaceable only so tests can make the directory delete fail. */
-    private val deleteReceiptDir: (uuid: String) -> Boolean = files::deleteReceiptDir,
 ) {
     /**
      * Serializes the operations that touch both files and rows (saves, permanent deletes, finishing interrupted
@@ -168,7 +153,6 @@ class ReceiptRepository(
         val uuid = files.newReceiptUuid()
         try {
             val staged = stager.prepare(uuid, sources, source, now, zone)
-            beforeStorageLockForTest(files.stagingDir(uuid))
             storageMutex.withLock {
                 // Once files start moving, finish the save even if the caller is cancelled.
                 withContext(NonCancellable) { commitLocked(staged, sources) }
@@ -228,7 +212,6 @@ class ReceiptRepository(
         val uuid = entity.uuid
         files.commitStaging(uuid)
         try {
-            afterCommitForTest(files.receiptDir(uuid))
             pageFileNames.forEachIndexed { index, name ->
                 if (!isComplete(index, files.pageFile(uuid, name))) throw IOException("Committed page file missing: $name")
             }
@@ -355,7 +338,7 @@ class ReceiptRepository(
             return
         }
         if (rows == 0) {
-            if (!deleteReceiptDir(uuid)) Log.w(TAG, "Could not fully delete the unsaved receipt $uuid")
+            if (!files.deleteReceiptDir(uuid)) Log.w(TAG, "Could not fully delete the unsaved receipt $uuid")
         } else {
             Log.w(TAG, "Receipt $uuid has a row after a failed save; keeping its files")
         }
@@ -506,7 +489,6 @@ class ReceiptRepository(
 
             // 5. Failed now: nothing is deleted. The marker stays; the next start that reaches Ready sees the row
             // and removes it.
-            beforeRowDeleteForTest()
             checkDatabaseUsable()
 
             // 6. The row, only if it is still in the trash with the same deleted_at (page rows go with it). If this
@@ -522,7 +504,6 @@ class ReceiptRepository(
                     return@withContext Outcome.SKIPPED
                 }
             }
-            afterRowDeleteForTest()
 
             // 7. Failed now: the row is gone, but the files and the marker are kept; the next start that reaches
             // Ready deletes both.
@@ -548,7 +529,6 @@ class ReceiptRepository(
         checkDatabaseUsable()
         val cutoff = TrashRetention.cutoff(clock.instant().toEpochMilli())
         val candidates = dao.findTrashedUpTo(cutoff)
-        afterPurgeCandidatesForTest(candidates)
         val result = deletePermanently(candidates)
         Log.i(TAG, "Trash purge: ${result.deleted} deleted, ${result.skipped} skipped, ${result.failed} failed")
         result
@@ -614,7 +594,7 @@ class ReceiptRepository(
      */
     private fun finishFilesOfDeletedReceipt(uuid: String) {
         val gone = try {
-            deleteReceiptDir(uuid)
+            files.deleteReceiptDir(uuid)
         } catch (e: Exception) {
             Log.w(TAG, "Could not delete the files of receipt $uuid", e)
             false

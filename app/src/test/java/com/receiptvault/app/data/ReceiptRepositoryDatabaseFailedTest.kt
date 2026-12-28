@@ -6,6 +6,7 @@ import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.HookedReceiptFiles
 import com.receiptvault.app.testutil.filesBelow
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -55,12 +56,11 @@ class ReceiptRepositoryDatabaseFailedTest {
 
     private fun openDatabase(): ReceiptDatabase = ReceiptDatabase.build(context, databaseName).also { opened += it }
 
-    private fun repository(dao: ReceiptDao, afterCommit: (File) -> Unit = {}) = ReceiptRepository(
+    private fun repository(dao: ReceiptDao, files: ReceiptFiles = this.files) = ReceiptRepository(
         dao = dao,
         files = files,
         stager = ReceiptStager(files, context.contentResolver),
         clock = Clock.fixed(Instant.parse("2026-11-27T10:00:00Z"), ZoneOffset.UTC),
-        afterCommitForTest = afterCommit,
         isDatabaseFailed = failed::get,
     )
 
@@ -94,7 +94,16 @@ class ReceiptRepositoryDatabaseFailedTest {
         val scan = scannerOutputFile(context, "late.jpg", jpegBytes())
         var committedDir: File? = null
         // ... then corruption was reported while the files were being copied and moved.
-        val repo = repository(db.receiptDao(), afterCommit = { dir -> committedDir = dir; failed.set(true) })
+        val repo = repository(
+            db.receiptDao(),
+            HookedReceiptFiles(
+                context,
+                afterCommit = { dir ->
+                    committedDir = dir
+                    failed.set(true)
+                },
+            ),
+        )
 
         assertSaveRefused(repo, listOf(scan))
 
@@ -135,7 +144,7 @@ class ReceiptRepositoryDatabaseFailedTest {
         // Corruption reported by the insert itself: the status becomes Failed and the insert throws.
         val dao = CorruptionOnInsertDao(db.receiptDao(), failed)
         var committedDir: File? = null
-        val repo = repository(dao, afterCommit = { committedDir = it })
+        val repo = repository(dao, HookedReceiptFiles(context, afterCommit = { committedDir = it }))
 
         try {
             repo.createReceipt(listOf(scannerOutputFile(context, "a.jpg", jpegBytes())), ReceiptSource.SCAN)
