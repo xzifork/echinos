@@ -296,7 +296,7 @@ class PageRecognitionTest {
         run()
 
         assertEquals(OcrStatus.PENDING, seen!!.ocrStatus)
-        assertEquals(1, seen!!.ocrAttempts)
+        assertEquals(1, seen.ocrAttempts)
     }
 
     @Test

@@ -353,7 +353,7 @@ class DatabaseBackupStartTest {
         assertEquals(1, receiptDirs.size)
         assertEquals(1, receiptDirs.single().listFiles().orEmpty().count { it.isFile && it.length() > 0 })
         assertEquals(1, dao!!.inserts.get())
-        assertEquals("No cleanup query may reach the database", 0, dao!!.countByUuidCalls.get())
+        assertEquals("No cleanup query may reach the database", 0, dao.countByUuidCalls.get())
         assertDatabaseUnchanged(before, databaseFile)
         assertEquals(5L, receiptCount(databaseFile))
 

@@ -117,7 +117,7 @@ fun shownSign(currency: ShownCurrency): String = when (currency) {
 }
 
 /** English names, as the app's text is English, with the signs of the phone's region ("$" is its own dollar). */
-private fun currencyLocale(): Locale = Locale("en", Locale.getDefault(Locale.Category.FORMAT).country)
+private fun currencyLocale(): Locale = Locale.forLanguageTag("en-${Locale.getDefault(Locale.Category.FORMAT).country}")
 
 /** A currency the user can pick; [sign] is what will stand before the amount, or null when that is the [code]. */
 @Immutable

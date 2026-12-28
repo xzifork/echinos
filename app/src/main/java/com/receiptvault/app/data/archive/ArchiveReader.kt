@@ -243,7 +243,9 @@ class ArchiveReader(private val limits: Limits = Limits()) {
         /** Reads the rest of the source (after the last entry) and returns the length and SHA-256 of all of it. */
         fun drainSource(): Pair<Long, String> {
             guarded {
-                while (counting.read(buffer) >= 0) Unit
+                while (counting.read(buffer) >= 0) {
+                    // Only counted and hashed.
+                }
             }
             return counting.count to counting.sha256Hex()
         }

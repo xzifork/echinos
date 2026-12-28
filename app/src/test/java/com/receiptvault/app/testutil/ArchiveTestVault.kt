@@ -41,9 +41,9 @@ class ArchiveTestVault(
     val failed = AtomicBoolean(false)
     val files = ReceiptFiles(context.filesDir, context.cacheDir)
 
-    lateinit var database: ReceiptDatabase
+    var database: ReceiptDatabase
         private set
-    lateinit var repository: ReceiptRepository
+    var repository: ReceiptRepository
         private set
 
     /** Wraps the DAO of every new repository (counting or failing calls). */

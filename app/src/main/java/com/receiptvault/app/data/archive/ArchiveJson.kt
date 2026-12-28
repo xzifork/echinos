@@ -300,7 +300,7 @@ object ArchiveJson {
             uuid = receiptUuid,
             source = source!!,
             capturedAtMillis = capturedAt!!.epochMillis,
-            capturedOffsetMinutes = capturedAt!!.offsetMinutes,
+            capturedOffsetMinutes = capturedAt.offsetMinutes,
             addedAtMillis = addedAt!!,
             updatedAtMillis = updatedAt!!,
             deletedAtMillis = deletedAt,

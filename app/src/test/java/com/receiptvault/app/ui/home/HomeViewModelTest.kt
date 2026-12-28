@@ -857,7 +857,7 @@ class HomeViewModelTest {
         assertTrue(items.single { it.row.uuid == uuid }.row.isNew)
         assertEquals(state.receipts, items.map { it.row })
         // The scan stands under "Last added", above the older one's month.
-        assertEquals(HomeListItem.LastAddedHeader, state.listItems!!.first())
+        assertEquals(HomeListItem.LastAddedHeader, state.listItems.first())
         assertEquals(uuid, items.first().row.uuid)
     }
 
