@@ -70,6 +70,10 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 - The owner's version: names the user typed are added to the app's list of known shop names and matched just as strictly. The owner left it out of step ⑥.
 
+## Reading with an AI through the user's own API key (not decided)
+
+- The user can enter an API key of their own, and an AI reads their receipts for better results. For users with unused API credit; a Claude Max plan, for example, includes some. This would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+
 ## Default currency symbol (not decided)
 
 - The user can set a default currency symbol, for receipts on which the currency cannot be seen.
