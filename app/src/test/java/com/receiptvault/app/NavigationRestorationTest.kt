@@ -35,13 +35,12 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptStager
-import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.testutil.DelegatingReceiptDao
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.findReceiptByUuid
-import com.receiptvault.app.testutil.jpegBytes
-import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.saveScan
 import com.receiptvault.app.testutil.updateNote
 import com.receiptvault.app.ui.AppContent
 import com.receiptvault.app.ui.HomeKey
@@ -149,9 +148,7 @@ class NavigationRestorationTest {
     }
 
     private fun saveReceipt(pages: Int): Long = runBlocking {
-        val uris = (0 until pages).map { scannerOutputFile(context, "restore_$it.jpg", jpegBytes()) }
-        val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        container.database.findReceiptByUuid(uuid)!!.id
+        container.database.findReceiptByUuid(container.saveScan(pages))!!.id
     }
 
     private lateinit var homeViewModel: HomeViewModel
@@ -226,7 +223,7 @@ class NavigationRestorationTest {
 
     /** Opens the trash and the receipt [id] in it, through the back stack the screens use. */
     private fun openTheTrashedReceipt(id: Long) {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         composeRule.runOnUiThread {
             backStack.openTrash()
             backStack.openTrashedReceipt(id)
@@ -505,7 +502,7 @@ class NavigationRestorationTest {
         val uuid = runBlocking { container.receiptRepository.observeTrash().first() }.single().uuid
         restoreGate = CountDownLatch(1)
         setContent(StateRestorationTester(composeRule))
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         composeRule.runOnUiThread { backStack.openTrash() }
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.RESTORE), timeoutMillis = 10_000)
 

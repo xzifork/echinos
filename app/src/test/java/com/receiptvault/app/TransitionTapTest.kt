@@ -13,16 +13,14 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
-import com.receiptvault.app.data.ReceiptSource
-import com.receiptvault.app.testutil.jpegBytes
-import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.awaitTheList
+import com.receiptvault.app.testutil.saveScan
+import com.receiptvault.app.testutil.saveTrashedScan
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.trash.TrashTestTags
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -46,20 +44,6 @@ class TransitionTapTest {
     val composeRule = createAndroidComposeRule<MainActivity>()
 
     private val container get() = (composeRule.activity.application as ReceiptVaultApp).container
-
-    private fun awaitTheList() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } } }
-    }
-
-    private fun saveReceipt(name: String, toTrash: Boolean) = runBlocking {
-        val uris = listOf(scannerOutputFile(composeRule.activity, "$name.jpg", jpegBytes()))
-        val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-        if (toTrash) {
-            val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
-            check(container.receiptRepository.moveToTrash(id))
-        }
-    }
 
     private fun bounds(tag: String): Rect = composeRule.onNodeWithTag(tag).fetchSemanticsNode().boundsInRoot
 
@@ -120,9 +104,9 @@ class TransitionTapTest {
 
     @Test
     fun aTapOnTheTrashSlidingAway_neverAsksToEmptyTheTrash_andOneAfterTheSlideOpensTheMenu() {
-        awaitTheList()
-        saveReceipt("first", toTrash = true)
-        saveReceipt("second", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveTrashedScan() }
+        runBlocking { container.saveTrashedScan() }
         val point = openTheTrashOverTheMoreButton()
 
         // Three frames (48 ms) into the trash's 250 ms slide: Empty trash has hardly moved.
@@ -137,8 +121,8 @@ class TransitionTapTest {
 
     @Test
     fun aTapOnTheFirstFrameAfterLeavingTheTrash_neverReachesTheTrash() {
-        awaitTheList()
-        saveReceipt("only", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveTrashedScan() }
         val point = openTheTrashOverTheMoreButton()
 
         composeRule.mainClock.autoAdvance = false
@@ -152,9 +136,9 @@ class TransitionTapTest {
 
     @Test
     fun aTapOnTheListWhereTheTrashHasSlidAway_reachesTheList() {
-        awaitTheList()
-        saveReceipt("kept", toTrash = false)
-        saveReceipt("trashed", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan() }
+        runBlocking { container.saveTrashedScan() }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         val row = bounds(HomeTestTags.RECEIPT_ROW)
         // The row's left edge, which the trash uncovers first.
@@ -174,8 +158,8 @@ class TransitionTapTest {
 
     @Test
     fun aTapRightAfterOpeningAReceipt_neverReachesTheListBeneathIt() {
-        awaitTheList()
-        saveReceipt("open", toTrash = false)
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan() }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         val backup = bounds(HomeTestTags.MORE).center
 
@@ -209,9 +193,9 @@ class TransitionTapTest {
 
     @Test
     fun afterARotation_aTapOnTheListWhereTheTrashHasSlidAway_stillReachesTheList() {
-        awaitTheList()
-        saveReceipt("kept", toTrash = false)
-        saveReceipt("trashed", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveScan() }
+        runBlocking { container.saveTrashedScan() }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         val row = bounds(HomeTestTags.RECEIPT_ROW)
         val point = Offset(row.left + 4f, row.center.y)
@@ -247,8 +231,8 @@ class TransitionTapTest {
 
     @Test
     fun aCancelledBackGesture_keepsTheTrash_andItsEmptyTrashStillWorks() {
-        awaitTheList()
-        saveReceipt("kept", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveTrashedScan() }
         val point = openTheTrashOverTheMoreButton()
 
         backStarted()
@@ -272,8 +256,8 @@ class TransitionTapTest {
 
     @Test
     fun aCompletedBackGesture_showsTheList_andATapOnTheTrashStillSlidingAwayDoesNothing() {
-        awaitTheList()
-        saveReceipt("gesture", toTrash = true)
+        composeRule.awaitTheList()
+        runBlocking { container.saveTrashedScan() }
         val point = openTheTrashOverTheMoreButton()
 
         backStarted()

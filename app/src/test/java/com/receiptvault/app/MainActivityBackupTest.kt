@@ -23,10 +23,10 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.testutil.BackupTestApp
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
@@ -85,11 +85,6 @@ class MainActivityBackupTest {
     }
 
     private fun string(id: Int) = composeRule.activity.getString(id)
-
-    private fun awaitHome() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } } }
-    }
 
     private fun saveReceipt(vararg pages: ByteArray): String = runBlocking {
         val uris = pages.mapIndexed { i, bytes -> scannerOutputFile(composeRule.activity, "backup_flow_${System.nanoTime()}_$i.jpg", bytes) }
@@ -198,7 +193,7 @@ class MainActivityBackupTest {
 
     @Test
     fun export_saveScreen_progress_saved_done_andARotationKeepsEachState() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(noisyJpegBytes(), noisyJpegBytes())
         // Hold the export in its write step so its progress can be seen.
         holdExports()
@@ -234,7 +229,7 @@ class MainActivityBackupTest {
 
     @Test
     fun anExportDuringASearch_holdsEveryReceipt() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes(width = 40))
         saveReceipt(jpegBytes(width = 41))
         composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
@@ -250,7 +245,7 @@ class MainActivityBackupTest {
 
     @Test
     fun import_openScreen_preview_import_summary_andTheReceiptsAreInTheList() {
-        awaitHome()
+        composeRule.awaitTheList()
         val kept = saveReceipt(jpegBytes(width = 40))
         val deleted = saveReceipt(jpegBytes(width = 41), jpegBytes(width = 42))
         val deletedBytes = runBlocking {
@@ -313,7 +308,7 @@ class MainActivityBackupTest {
 
     @Test
     fun cancelOnThePreview_closesIt_andAddsNothing() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         assertTrue(container.archiveJobs.startExport(app.docs.uri("backup.zip")))
         runBlocking { withTimeout(20_000) { container.archiveJobs.state.first { it is ArchiveJobState.ExportFinished } } }
@@ -342,7 +337,7 @@ class MainActivityBackupTest {
 
     @Test
     fun aForeignFile_showsTheErrorDialog_andNothingChanges() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         app.docs.file(app.docs.uri("photos.zip")).writeBytes(ByteArray(500) { it.toByte() })
 
@@ -361,7 +356,7 @@ class MainActivityBackupTest {
 
     @Test
     fun noAppToSaveOrOpenFiles_isADialogWithOk_thatSurvivesRecreation() {
-        awaitHome()
+        composeRule.awaitTheList()
         // Strict like a real phone: an intent that no app resolves throws ActivityNotFoundException.
         shadowOf(composeRule.activity.application).checkActivities(true)
 
@@ -393,7 +388,7 @@ class MainActivityBackupTest {
 
     @Test
     fun whileAJobRuns_touchesAndTalkBackDoNotReachTheList_andBackStaysInTheApp() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         val scan = boundsOf(HomeTestTags.SCAN_FAB)
@@ -457,7 +452,7 @@ class MainActivityBackupTest {
 
     @Test
     fun cancelDuringAnExport_showsExportCancelled_untilOk() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         startHeldExport()
 
@@ -476,7 +471,7 @@ class MainActivityBackupTest {
 
     @Test
     fun overAReceiptScreen_backDoesNotPopIt() {
-        awaitHome()
+        composeRule.awaitTheList()
         saveReceipt(jpegBytes())
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(HomeTestTags.RECEIPT_ROW).performClick()

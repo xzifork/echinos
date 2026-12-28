@@ -15,20 +15,18 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.receiptvault.app.data.DatabaseStatus
-import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.testutil.awaitTheList
 import com.receiptvault.app.testutil.clearFileProviderRootCache
-import com.receiptvault.app.testutil.jpegBytes
+import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.pagesOfReceipt
-import com.receiptvault.app.testutil.scannerOutputFile
+import com.receiptvault.app.testutil.saveScan
+import com.receiptvault.app.testutil.saveTrashedScan
 import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
 import com.receiptvault.app.ui.home.HomeTestTags
 import com.receiptvault.app.ui.trash.TrashTestTags
 import java.io.File
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -58,12 +56,10 @@ class ShareNavigationTest {
 
     /** Saves a receipt with [pages] pages, opens it from the list and returns its stored page files. */
     private fun openAReceipt(pages: Int): List<File> {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
+        composeRule.awaitTheList()
         val files = runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
-            val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "share_nav_$it.jpg", jpegBytes()) }
-            val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-            val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
+            val uuid = container.saveScan(pages)
+            val id = container.database.findReceiptByUuid(uuid)!!.id
             container.database.pagesOfReceipt(id).map { container.receiptFiles.pageFile(uuid, it.fileName) }
         }
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
@@ -165,14 +161,8 @@ class ShareNavigationTest {
 
     @Test
     fun aReceiptOpenedFromTheTrash_hasNoShare() {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
-            val uris = listOf(scannerOutputFile(composeRule.activity, "share_trash.jpg", jpegBytes()))
-            val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
-            val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
-            check(container.receiptRepository.moveToTrash(id))
-        }
+        composeRule.awaitTheList()
+        runBlocking { container.saveTrashedScan() }
         composeRule.tapMenuEntry(HomeTestTags.MENU_TRASH)
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.ROW), timeoutMillis = 10_000)
         // A tap on the row's left part (its days left), away from its Restore button.
