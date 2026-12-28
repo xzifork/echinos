@@ -167,21 +167,17 @@ class HomeViewModel(
     /** The receipt the list scrolls to next; cleared only by [onScrolledToReceipt] or replaced by a newer one. */
     private val scrollTarget = MutableStateFlow<ScrollTarget?>(null)
 
+    /** The receipts of the latest save, in their saved order ("Last added"). */
+    private val lastAdded: StateFlow<List<String>> = savedStateHandle.getStateFlow(KEY_LAST_ADDED, ArrayList())
+
     /**
-     * The receipts of the latest save, in their saved order ("Last added"). Mirrors [KEY_LAST_ADDED]; written on the main
-     * thread only.
+     * The receipts marked "New": those of the latest arrival (every receipt the latest save created, or one restored from
+     * the trash) that were not opened since. UI state only: never in the database, the archive or the preferences.
      */
-    private val lastAdded = MutableStateFlow<List<String>>(savedStateHandle.get<ArrayList<String>>(KEY_LAST_ADDED).orEmpty())
+    private val newMarks: StateFlow<List<String>> = savedStateHandle.getStateFlow(KEY_NEW_MARKS, ArrayList())
 
-    /** The latest arrival's receipts. Mirrors [KEY_NEW_MARKS]; written on the main thread only. */
-    private val newMarks = MutableStateFlow(NewMarks(savedStateHandle.get<ArrayList<String>>(KEY_NEW_MARKS).orEmpty()))
-
-    /** Mirrors [KEY_BLOCKING_PROBLEM]. */
-    private val blockingProblem = MutableStateFlow(
-        savedStateHandle.get<String>(KEY_BLOCKING_PROBLEM)?.let { name ->
-            HomeBlockingProblem.entries.firstOrNull { it.name == name }
-        },
-    )
+    private val blockingProblem = savedStateHandle.getStateFlow<String?>(KEY_BLOCKING_PROBLEM, null)
+        .map { name -> HomeBlockingProblem.entries.firstOrNull { it.name == name } }
 
     /** True from a Scan tap that starts the scanner until its result (or failure) arrives. */
     private var scannerLaunchInProgress = false
@@ -401,7 +397,7 @@ class HomeViewModel(
      * The receipt [uuid] was opened (its screen was actually added to the back stack): its "New" mark goes away.
      */
     fun onReceiptOpened(uuid: String) {
-        setNewMarks(newMarks.value.remove(uuid))
+        savedStateHandle[KEY_NEW_MARKS] = ArrayList(newMarks.value - uuid)
     }
 
     /**
@@ -409,7 +405,7 @@ class HomeViewModel(
      * new batch. The list does not scroll to it. Main thread only (it writes saved state).
      */
     fun onRestoredFromTrash(uuid: String) {
-        setNewMarks(newMarks.value.replace(listOf(uuid)))
+        savedStateHandle[KEY_NEW_MARKS] = arrayListOf(uuid)
     }
 
     /**
@@ -497,22 +493,14 @@ class HomeViewModel(
         if (created.isEmpty()) return
         withContext(Dispatchers.Main) {
             if (isDuringSearch) search.close()
-            setNewMarks(newMarks.value.replace(created))
+            savedStateHandle[KEY_NEW_MARKS] = ArrayList(created)
             savedStateHandle[KEY_LAST_ADDED] = ArrayList(created)
-            lastAdded.value = created.toList()
             scrollTarget.value = ScrollTarget(created.first())
         }
     }
 
-    private fun setNewMarks(marks: NewMarks) {
-        if (marks == newMarks.value) return
-        savedStateHandle[KEY_NEW_MARKS] = ArrayList(marks.uuids)
-        newMarks.value = marks
-    }
-
     private fun setBlockingProblem(problem: HomeBlockingProblem?) {
         savedStateHandle[KEY_BLOCKING_PROBLEM] = problem?.name
-        blockingProblem.value = problem
     }
 
     /** The message for a failed save of one receipt, or null when the database is Failed (its screen shows). */
