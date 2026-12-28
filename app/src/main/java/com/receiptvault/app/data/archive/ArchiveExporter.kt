@@ -7,6 +7,7 @@ import com.receiptvault.app.data.PageRecognition
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptWithPages
+import com.receiptvault.app.data.Utf16
 import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
@@ -228,7 +229,7 @@ class ArchiveExporter(
                 deletedAtMillis = r.deletedAt,
                 note = r.note?.let { note ->
                     // UTF-8 cannot encode a lone surrogate: the backup gets U+FFFD in its place; the phone's note stays.
-                    ArchiveJson.replaceLoneSurrogates(note).also {
+                    Utf16.replaceLoneSurrogates(note).also {
                         if (it != note) Log.w(TAG, "Receipt ${r.uuid}: its note has an unpaired surrogate; exported with U+FFFD")
                     }
                 },

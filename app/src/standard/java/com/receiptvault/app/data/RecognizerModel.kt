@@ -10,9 +10,6 @@ import com.google.android.gms.common.moduleinstall.ModuleInstall
 import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
 import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
-import kotlinx.coroutines.suspendCancellableCoroutine
 
 /**
  * Standard build: text recognition uses the model Google Play services keeps and updates. Play services downloads it
@@ -78,13 +75,7 @@ class RecognizerModel(
                 playServices = {
                     readingState(GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(context.applicationContext))
                 },
-                isAvailable = {
-                    suspendCancellableCoroutine { continuation ->
-                        modules.areModulesAvailable(api())
-                            .addOnSuccessListener { continuation.resume(it.areModulesAvailable()) }
-                            .addOnFailureListener { continuation.resumeWithException(it) }
-                    }
-                },
+                isAvailable = { modules.areModulesAvailable(api()).await().areModulesAvailable() },
                 requestInstall = { onFinished ->
                     val listener = object : InstallStatusListener {
                         override fun onInstallStatusUpdated(update: ModuleInstallStatusUpdate) {

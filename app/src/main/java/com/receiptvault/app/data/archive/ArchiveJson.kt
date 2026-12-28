@@ -6,6 +6,7 @@ import android.util.JsonWriter
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptValues
+import com.receiptvault.app.data.Utf16
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -124,43 +125,9 @@ object ArchiveJson {
             TimeCodec.canFormat(receipt.addedAtMillis, 0) &&
             TimeCodec.canFormat(receipt.updatedAtMillis, 0) &&
             (receipt.deletedAtMillis == null || TimeCodec.canFormat(receipt.deletedAtMillis, 0)) &&
-            (receipt.note == null || isWellFormedUtf16(receipt.note)) &&
+            (receipt.note == null || Utf16.isWellFormed(receipt.note)) &&
             receipt.pages.map { it.id }.toSet().size == receipt.pages.size &&
             receipt.pages.all { ReceiptFiles.isCanonicalUuid(it.id) && it.bytes > 0 && ArchiveFormat.isSha256Hex(it.sha256) }
-
-    /** [text] with every unpaired surrogate replaced by U+FFFD (the replacement character); unchanged otherwise. */
-    fun replaceLoneSurrogates(text: String): String {
-        if (isWellFormedUtf16(text)) return text
-        val out = StringBuilder(text.length)
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (Character.isHighSurrogate(c) && i + 1 < text.length && Character.isLowSurrogate(text[i + 1])) {
-                out.append(c).append(text[i + 1])
-                i += 2
-                continue
-            }
-            out.append(if (Character.isSurrogate(c)) '\uFFFD' else c)
-            i++
-        }
-        return out.toString()
-    }
-
-    /** True when [text] has no unpaired surrogate. */
-    fun isWellFormedUtf16(text: String): Boolean {
-        var i = 0
-        while (i < text.length) {
-            val c = text[i]
-            if (Character.isHighSurrogate(c)) {
-                if (i + 1 >= text.length || !Character.isLowSurrogate(text[i + 1])) return false
-                i += 2
-                continue
-            }
-            if (Character.isLowSurrogate(c)) return false
-            i++
-        }
-        return true
-    }
 
     private fun jsonWriter(out: OutputStream): JsonWriter {
         val encoder = Charsets.UTF_8.newEncoder()

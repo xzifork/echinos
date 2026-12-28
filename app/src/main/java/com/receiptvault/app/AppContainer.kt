@@ -72,7 +72,7 @@ class AppContainer(
     /** What the recognizer's model is waiting for, if anything; replaceable only so tests can fake it. */
     ensureRecognizerModel: (suspend () -> ReadingState)? = null,
     /** Starts a text recognition run ([RecognitionWorker.enqueue]); replaceable only so tests can watch or fail it. */
-    enqueueRecognition: ((Context) -> Unit)? = null,
+    private val enqueueRecognition: (Context) -> Unit = RecognitionWorker::enqueue,
 ) {
     private val appContext: Context = context.applicationContext
 
@@ -118,8 +118,6 @@ class AppContainer(
     )
 
     private val dao: ReceiptDao = wrapDao(database.receiptDao())
-
-    private val enqueueRecognition: (Context) -> Unit = enqueueRecognition ?: RecognitionWorker::enqueue
 
     val receiptRepository: ReceiptRepository = ReceiptRepository(
         dao = dao,
@@ -256,14 +254,16 @@ class AppContainer(
             }
             try {
                 receiptRepository.finishPendingDeletes()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
                 Log.e(TAG, "Could not finish interrupted deletes; retrying at the next start", e)
             }
             try {
                 receiptRepository.purgeExpiredTrash()
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (e is CancellationException) throw e
                 Log.e(TAG, "The trash purge stopped; the rest is purged at a later start", e)
             }
         }
