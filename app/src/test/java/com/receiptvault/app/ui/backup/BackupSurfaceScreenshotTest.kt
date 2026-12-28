@@ -14,8 +14,10 @@ import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeScreenScreenshotTest
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.home.receiptListItems
 import java.time.ZoneId
 import java.util.Locale
@@ -67,13 +69,10 @@ class BackupSurfaceScreenshotTest {
             ThemeWithFakeImages(receiptImage) {
                 Box {
                     HomeScreen(
-                        items = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                        isSaving = false,
-                        showScanHint = false,
-                        onScanClick = {},
-                        onImportClick = {},
-                        onScanHintConfirm = {},
-                        onScanHintDismiss = {},
+                        state = HomeUiState(
+                            listItems = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                        ),
+                        actions = homeActions(),
                     )
                     overlay()
                 }

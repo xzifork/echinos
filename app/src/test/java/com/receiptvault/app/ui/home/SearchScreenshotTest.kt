@@ -20,6 +20,7 @@ import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.ReceiptRow
 import java.time.ZoneId
 import java.util.Locale
@@ -96,17 +97,13 @@ class SearchScreenshotTest(private val suffix: String, private val isLarge: Bool
         composeRule.setContent {
             ThemeWithFakeImages(receiptImage) {
                 HomeScreen(
-                    items = receiptListItems(rows, emptyList(), ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                    isSaving = false,
-                    showScanHint = false,
-                    onScanClick = {},
-                    onImportClick = {},
-                    onScanHintConfirm = {},
-                    onScanHintDismiss = {},
-                    readingNotice = readingNotice,
+                    state = HomeUiState(
+                        listItems = receiptListItems(rows, emptyList(), ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                        readingNotice = readingNotice,
+                    ),
+                    actions = homeActions(onSearchChange = { edit -> search = search?.let(edit) }),
                     search = search,
                     searchResults = search?.let { remember(it) { ScreenshotSamples.searchResults(it, rows) } },
-                    onSearchChange = { edit -> search = search?.let(edit) },
                 )
             }
         }

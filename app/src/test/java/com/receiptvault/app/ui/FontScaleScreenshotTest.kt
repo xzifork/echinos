@@ -18,6 +18,7 @@ import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.backup.BackupDialogState
 import com.receiptvault.app.ui.backup.BackupSamples
@@ -33,6 +34,7 @@ import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import com.receiptvault.app.ui.home.HomeMessage
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeScreenScreenshotTest
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.home.receiptListItems
 import com.receiptvault.app.ui.home.showHomeMessage
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -105,14 +107,11 @@ class FontScaleScreenshotTest {
     private fun home(receipts: List<ReceiptRow>, importChoiceCount: Int? = null, menuOpen: Boolean = false) =
         setScreen {
             HomeScreen(
-                items = receiptListItems(receipts, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
-                importChoiceCount = importChoiceCount,
+                state = HomeUiState(
+                    listItems = receiptListItems(receipts, ScreenshotSamples.lastAdded, ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE)),
+                    importChoiceCount = importChoiceCount,
+                ),
+                actions = homeActions(),
                 initialMenuOpen = menuOpen,
             )
         }
@@ -152,17 +151,14 @@ class FontScaleScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(
-                    ScreenshotSamples.homeRows,
-                    ScreenshotSamples.lastAdded,
-                    ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE),
+                state = HomeUiState(
+                    listItems = receiptListItems(
+                        ScreenshotSamples.homeRows,
+                        ScreenshotSamples.lastAdded,
+                        ZoneId.of(HomeScreenScreenshotTest.SAMPLE_ZONE),
+                    ),
                 ),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             LaunchedEffect(Unit) { snackbarHostState.showHomeMessage(HomeMessage.SaveFailed, resources) }

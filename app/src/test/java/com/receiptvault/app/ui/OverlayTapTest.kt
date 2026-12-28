@@ -25,11 +25,13 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.testutil.tapOutsideTheLatestDialog
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.components.AppSnackbarTestTags
 import com.receiptvault.app.ui.home.HomeScreen
 import com.receiptvault.app.ui.home.HomeTestTags
+import com.receiptvault.app.ui.home.HomeUiState
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.trash.TrashRow
 import com.receiptvault.app.ui.trash.TrashScreen
@@ -303,21 +305,21 @@ class OverlayTapTest {
         composeRule.setContent {
             ReceiptVaultTheme {
                 HomeScreen(
-                    items = emptyList(),
-                    isSaving = false,
-                    showScanHint = scanHint,
-                    onScanClick = {
-                        calls += "scan"
-                        scanHint = true
-                    },
-                    onImportClick = { calls += "import" },
-                    onScanHintConfirm = { calls += "hintConfirm" },
-                    onScanHintDismiss = {
-                        calls += "hintDismiss"
-                        scanHint = false
-                    },
-                    onExportClick = { calls += "export" },
-                    onImportBackupClick = { calls += "import backup" },
+                    state = HomeUiState(listItems = emptyList(), showScanHint = scanHint),
+                    actions = homeActions(
+                        onScanClick = {
+                            calls += "scan"
+                            scanHint = true
+                        },
+                        onImportClick = { calls += "import" },
+                        onScanHintConfirm = { calls += "hintConfirm" },
+                        onScanHintDismiss = {
+                            calls += "hintDismiss"
+                            scanHint = false
+                        },
+                        onExportClick = { calls += "export" },
+                        onImportBackupClick = { calls += "import backup" },
+                    ),
                 )
             }
         }

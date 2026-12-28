@@ -19,6 +19,7 @@ import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.captureNotBlank
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.homeActions
 import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.error.DatabaseErrorScreen
 import java.time.ZoneId
@@ -115,13 +116,10 @@ class HomeScreenScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                state = HomeUiState(
+                    listItems = receiptListItems(ScreenshotSamples.homeRows, ScreenshotSamples.lastAdded, ZoneId.of(SAMPLE_ZONE)),
+                ),
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             // As HomeRoute shows it: it stays until its ✕ is tapped.
@@ -293,13 +291,10 @@ class HomeScreenScreenshotTest {
         composeRule.mainClock.autoAdvance = false
         setScreen {
             HomeScreen(
-                items = receiptListItems(ScreenshotSamples.homeRows, emptyList(), ZoneId.of(SAMPLE_ZONE)),
-                isSaving = false,
-                showScanHint = false,
-                onScanClick = {},
-                onImportClick = {},
-                onScanHintConfirm = {},
-                onScanHintDismiss = {},
+                state = HomeUiState(
+                    listItems = receiptListItems(ScreenshotSamples.homeRows, emptyList(), ZoneId.of(SAMPLE_ZONE)),
+                ),
+                actions = homeActions(),
                 snackbarHostState = snackbarHostState,
             )
             LaunchedEffect(Unit) { snackbarHostState.showSnackbar(text) }
@@ -340,17 +335,16 @@ class HomeScreenScreenshotTest {
         lastAdded: List<String> = ScreenshotSamples.lastAdded,
     ) = setScreen {
         HomeScreen(
-            items = receiptListItems(receipts, lastAdded, ZoneId.of(SAMPLE_ZONE)),
-            isSaving = isSaving,
-            showScanHint = showScanHint,
-            onScanClick = {},
-            onImportClick = {},
-            onScanHintConfirm = {},
-            onScanHintDismiss = {},
-            importChoiceCount = importChoiceCount,
-            blockingProblem = blockingProblem,
+            state = HomeUiState(
+                listItems = receiptListItems(receipts, lastAdded, ZoneId.of(SAMPLE_ZONE)),
+                isSaving = isSaving,
+                showScanHint = showScanHint,
+                importChoiceCount = importChoiceCount,
+                blockingProblem = blockingProblem,
+                readingNotice = readingNotice,
+            ),
+            actions = homeActions(),
             initialMenuOpen = menuOpen,
-            readingNotice = readingNotice,
             listState = remember { listState ?: LazyListState() },
         )
     }

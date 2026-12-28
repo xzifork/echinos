@@ -62,43 +62,41 @@ fun HomeRoute(
     val hasNone = state.receipts?.isEmpty() == true
     LaunchedEffect(hasNone) { if (hasNone) search.close() }
     HomeScreen(
-        items = state.listItems,
-        isSaving = state.isSaving,
-        showScanHint = state.showScanHint,
-        onScanClick = { if (viewModel.onScanClick(scanLauncher.playServicesAvailable())) scanLauncher.launch() },
-        onImportClick = { if (viewModel.onImportClick()) showPhotoPicker() },
-        onScanHintConfirm = { if (viewModel.onScanHintConfirmed()) scanLauncher.launch() },
-        onScanHintDismiss = viewModel::onScanHintDismissed,
-        onReceiptClick = { id ->
-            if (onReceiptClick(id)) {
-                state.receipts?.firstOrNull { it.id == id }?.let { viewModel.onReceiptOpened(it.uuid) }
-            }
+        state = state,
+        actions = remember(viewModel, scanLauncher, showPhotoPicker, onReceiptClick, onTrashClick, backup, context) {
+            HomeActions(
+                onReceiptClick = { id ->
+                    if (onReceiptClick(id)) {
+                        state.receipts?.firstOrNull { it.id == id }?.let { viewModel.onReceiptOpened(it.uuid) }
+                    }
+                },
+                onScrolledToReceipt = viewModel::onScrolledToReceipt,
+                onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
+                onBlockingProblemOk = viewModel::onBlockingProblemAcknowledged,
+                capture = CaptureActions(
+                    onScanClick = { if (viewModel.onScanClick(scanLauncher.playServicesAvailable())) scanLauncher.launch() },
+                    onImportClick = { if (viewModel.onImportClick()) showPhotoPicker() },
+                    onScanHintConfirm = { if (viewModel.onScanHintConfirmed()) scanLauncher.launch() },
+                    onScanHintDismiss = viewModel::onScanHintDismissed,
+                    onCombine = viewModel::onCombineChosen,
+                    onImportSeparately = viewModel::onImportSeparatelyChosen,
+                    onImportChoiceDismiss = viewModel::onImportChoiceDismissed,
+                ),
+                menu = HomeMenuActions(
+                    onExportClick = {
+                        if (backup != null && backup.viewModel.onExportClick()) {
+                            backup.showSaveScreen(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
+                        }
+                    },
+                    onImportClick = { if (backup != null && backup.viewModel.onImportClick()) backup.showOpenScreen() },
+                    onTrashClick = onTrashClick,
+                ),
+                search = SearchActions(onOpen = viewModel::onSearchClick, onChange = search::change, onClose = search::close),
+            )
         },
         search = search.current,
         searchResults = searchResults,
-        onSearchClick = viewModel::onSearchClick,
-        onSearchChange = search::change,
-        onSearchClose = search::close,
-        importChoiceCount = state.importChoiceCount,
-        onCombine = viewModel::onCombineChosen,
-        onImportSeparately = viewModel::onImportSeparatelyChosen,
-        onImportChoiceDismiss = viewModel::onImportChoiceDismissed,
-        readingNotice = state.readingNotice,
-        onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
-        scrollToReceiptUuid = state.scrollToReceiptUuid,
-        onScrolledToReceipt = viewModel::onScrolledToReceipt,
-        onTrashClick = onTrashClick,
-        onExportClick = {
-            if (backup != null && backup.viewModel.onExportClick()) {
-                backup.showSaveScreen(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
-            }
-        },
-        onImportBackupClick = {
-            if (backup != null && backup.viewModel.onImportClick()) backup.showOpenScreen()
-        },
         backupEnabled = backup != null && backupSurface == null && !state.isSaving,
-        blockingProblem = state.blockingProblem,
-        onBlockingProblemOk = viewModel::onBlockingProblemAcknowledged,
         snackbarHostState = snackbarHostState,
     )
 }
