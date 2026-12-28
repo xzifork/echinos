@@ -176,8 +176,8 @@ class ReceiptFilesTest {
     }
 
     @Test
-    fun rejectsReceiptsDirectoryReplacedBySymlinkAfterRootsWereCached() {
-        files.receiptDir(uuid) // caches the resolved roots
+    fun rejectsReceiptsDirectoryReplacedBySymlinkAfterAnEarlierCall() {
+        files.receiptDir(uuid)
         val outside = Files.createTempDirectory("outside").toFile()
         val link = File(context.filesDir, "receipts")
         link.deleteRecursively()

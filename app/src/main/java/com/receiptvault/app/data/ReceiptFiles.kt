@@ -37,11 +37,6 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
     private val filesRoot: File = filesDir.canonicalFile
     private val cacheRoot: File = cacheDir.canonicalFile
 
-    // Canonical forms, resolved once on first use (not per call); symlinks are still followed when resolved.
-    private val canonicalReceiptsRoot: File by lazy { receiptsRoot.canonicalFile }
-    private val canonicalStagingRoot: File by lazy { stagingRoot.canonicalFile }
-    private val canonicalPendingDeletesRoot: File by lazy { pendingDeletesRoot.canonicalFile }
-
     /** filesDir/receipts: committed receipt directories. */
     val receiptsRoot: File = File(filesRoot, RECEIPTS_DIR)
 
@@ -214,19 +209,14 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         return file.isFile && file.delete()
     }
 
+    /**
+     * [candidate], once it resolves inside [parent] (one of the roots above, or a receipt directory checked against its
+     * root) and [parent] inside filesDir. Compares canonical paths, so neither a symlink nor ".." can escape.
+     */
     private fun requireInside(parent: File, candidate: File): File {
-        // Every receipt path must resolve inside filesDir/receipts, filesDir/staging or filesDir/pending-deletes,
-        // which themselves must resolve inside filesDir (canonical paths, so symlinks and ".." cannot escape).
-        val parentCanonical = parent.canonicalFile
-        val root = when {
-            isSameOrInside(canonicalReceiptsRoot, parentCanonical) -> canonicalReceiptsRoot
-            isSameOrInside(canonicalStagingRoot, parentCanonical) -> canonicalStagingRoot
-            isSameOrInside(canonicalPendingDeletesRoot, parentCanonical) -> canonicalPendingDeletesRoot
-            else -> throw IllegalArgumentException("Not a receipt path: $parent")
-        }
-        require(isStrictlyInside(filesRoot, root)) { "$root resolves outside filesDir" }
-        val canonical = candidate.canonicalFile
-        require(isStrictlyInside(parentCanonical, canonical)) { "$candidate resolves outside $parent" }
+        val canonicalParent = parent.canonicalFile
+        require(isStrictlyInside(filesRoot, canonicalParent)) { "$parent resolves outside filesDir" }
+        require(isStrictlyInside(canonicalParent, candidate.canonicalFile)) { "$candidate resolves outside $parent" }
         return candidate
     }
 
@@ -269,11 +259,8 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
             return name
         }
 
+        /** Both arguments must already be canonical. */
         private fun isStrictlyInside(parent: File, child: File): Boolean =
             child.path.startsWith(parent.path + File.separator)
-
-        /** Both arguments must already be canonical. */
-        private fun isSameOrInside(parent: File, child: File): Boolean =
-            child.path == parent.path || isStrictlyInside(parent, child)
     }
 }
