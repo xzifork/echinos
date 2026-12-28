@@ -214,6 +214,12 @@ class ReceiptDetailScreenshotTest {
         composeRule.waitForIdle()
     }
 
+    /** Zooms in, or back out, at the page's left edge, so its margin stays where [marginOfThePage] looks. */
+    private fun doubleTapPage() {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { doubleClick(Offset(20.dp.toPx(), centerY)) }
+        composeRule.waitForIdle()
+    }
+
     @Test
     fun detail_long_paper_light() = longPage("paper_light")
 
@@ -253,12 +259,10 @@ class ReceiptDetailScreenshotTest {
         assertEquals("in the middle", true to true, fadedEdges())
         scrollPage(0.9f)
         assertEquals("at the end", true to false, fadedEdges())
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
-            // At its left edge, so the page's margin stays where it is looked at.
-            doubleClick(Offset(20.dp.toPx(), centerY))
-        }
-        composeRule.waitForIdle()
+        doubleTapPage()
         assertEquals("zoomed", false to false, fadedEdges())
+        doubleTapPage()
+        assertTrue("back at 1x", fadedEdges().first)
     }
 
     /** Beside the editor little of the page is left to read: the fades still show, and leave most of it clear. */

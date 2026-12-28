@@ -25,6 +25,8 @@ class ZoomMathTest {
     fun scaleIsClampedBetweenOneAndFive() {
         assertEquals(1f, ZoomMath.clampScale(0.2f))
         assertEquals(1f, ZoomMath.clampScale(1f))
+        // Where the double tap's animation back to 1x ends.
+        assertEquals(1f, ZoomMath.clampScale(1.0000001f))
         assertEquals(3f, ZoomMath.clampScale(3f))
         assertEquals(5f, ZoomMath.clampScale(5f))
         assertEquals(5f, ZoomMath.clampScale(12f))

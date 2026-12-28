@@ -29,6 +29,7 @@ data class Zoom(val scale: Float, val offset: Offset) {
 object ZoomMath {
     const val MIN_SCALE = 1f
     const val MAX_SCALE = 5f
+    private const val ROUNDING = 1e-5f
 
     /** The least part of the container's width a page shown whole must fill. */
     const val MIN_FITTED_WIDTH = 0.75f
@@ -36,7 +37,9 @@ object ZoomMath {
     /** A double tap at 1× zooms to this scale at the tapped point. */
     const val DOUBLE_TAP_SCALE = 2.5f
 
-    fun clampScale(scale: Float): Float = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+    /** Within the limits; a scale that is 1× but for a rounding error of the many steps of an animation is 1×. */
+    fun clampScale(scale: Float): Float =
+        if (scale < MIN_SCALE + ROUNDING) MIN_SCALE else scale.coerceAtMost(MAX_SCALE)
 
     /**
      * The size of content with [intrinsic] size fitted into [container] (ContentScale.Fit). An unknown or empty
