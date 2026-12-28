@@ -104,18 +104,22 @@ class CancelSignal {
 /** The owner tapped Cancel; the job stops at the next safe point. Not a coroutine cancellation. */
 class JobCancelledException : Exception("Cancelled")
 
-/**
- * Throttles progress reports to at most one every [intervalMillis], except [force]d ones (a new phase, the end).
- */
-internal class ProgressThrottle(private val intervalMillis: Long = 100, private val nanoTime: () -> Long = System::nanoTime) {
-    private var last = Long.MIN_VALUE
+/** Passes a job's progress on to [report]: the start of every stage, and in between at most one report every 100 ms. */
+internal class ProgressReports<T>(private val report: (T) -> Unit) {
+    private var lastNanos = System.nanoTime()
 
-    fun shouldReport(force: Boolean = false): Boolean {
-        val now = nanoTime()
-        if (force || last == Long.MIN_VALUE || now - last >= intervalMillis * 1_000_000) {
-            last = now
-            return true
-        }
-        return false
+    /** A new stage begins. */
+    fun stage(progress: T) {
+        lastNanos = System.nanoTime()
+        report(progress)
+    }
+
+    /** The current stage goes on. */
+    fun update(progress: T) {
+        if (System.nanoTime() - lastNanos >= INTERVAL_NANOS) stage(progress)
+    }
+
+    private companion object {
+        const val INTERVAL_NANOS = 100_000_000L
     }
 }

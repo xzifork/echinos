@@ -138,16 +138,15 @@ class ArchiveImporter(
             if (!cancel.waitAtMost(recognitionWaitMs, awaitRecognitionIdle)) {
                 throw ArchiveRefusedException(ImportRefusal.RECOGNITION_STUCK, "Text recognition did not finish its page")
             }
-            val throttle = ProgressThrottle()
-            val report: (ImportProgress, Boolean) -> Unit = { p, force -> if (throttle.shouldReport(force)) onProgress(p) }
+            val progress = ProgressReports(onProgress)
             var items: List<Item> = emptyList()
             try {
                 openArchive(uri, cancel).use { session ->
                     items = plan(session.index.receipts)
-                    phaseA(session, items, cancel, report)
+                    phaseA(session, items, cancel, progress)
                 }
                 beforePhaseBForTest()
-                phaseB(items, cancel, report)
+                phaseB(items, cancel, progress)
             } finally {
                 items.forEach(::clearStaging)
             }
@@ -158,12 +157,12 @@ class ArchiveImporter(
         session: ArchiveReader.Session,
         items: List<Item>,
         cancel: CancelSignal,
-        report: (ImportProgress, Boolean) -> Unit,
+        progress: ProgressReports<ImportProgress>,
     ) {
         val total = session.index.manifest.imageBytes
-        report(ImportProgress(ImportPhase.CHECKING, 0, total), true)
+        progress.stage(ImportProgress(ImportPhase.CHECKING, 0, total))
         readImages(session, items, cancel) {
-            report(ImportProgress(ImportPhase.CHECKING, session.imageBytesRead, total), false)
+            progress.update(ImportProgress(ImportPhase.CHECKING, session.imageBytesRead, total))
         }
         // An addition that misses a page in the archive is damaged.
         for ((receiptIndex, pages) in session.missingEntries().groupBy { it.receiptIndex }) {
@@ -272,7 +271,7 @@ class ArchiveImporter(
     private suspend fun phaseB(
         items: List<Item>,
         cancel: CancelSignal,
-        report: (ImportProgress, Boolean) -> Unit,
+        progress: ProgressReports<ImportProgress>,
     ): ImportSummary {
         var added = 0
         var addedToTrash = 0
@@ -280,7 +279,7 @@ class ArchiveImporter(
         var failed = 0
         var cancelled = false
         val total = items.size.toLong()
-        report(ImportProgress(ImportPhase.ADDING, 0, total), true)
+        progress.stage(ImportProgress(ImportPhase.ADDING, 0, total))
         for ((index, item) in items.withIndex()) {
             if (cancel.isCancelled) {
                 Log.i(TAG, "Import cancelled after $index of ${items.size} receipts")
@@ -322,7 +321,7 @@ class ArchiveImporter(
                     if (repository.isDatabaseFailed()) break
                 }
             }
-            report(ImportProgress(ImportPhase.ADDING, index + 1L, total), false)
+            progress.update(ImportProgress(ImportPhase.ADDING, index + 1L, total))
         }
         val summary = ImportSummary(added, addedToTrash, present, failed, cancelled)
         Log.i(TAG, "Import: $summary")

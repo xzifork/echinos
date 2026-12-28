@@ -141,10 +141,7 @@ class ArchiveExporter(
         withContext(ioDispatcher) {
             // Set once the document is open for writing: a failure from then on deletes it.
             var output: Output? = null
-            val throttle = ProgressThrottle()
-            val report: (ExportProgress, Boolean) -> Unit = { progress, force ->
-                if (throttle.shouldReport(force)) onProgress(progress)
-            }
+            val progress = ProgressReports(onProgress)
             try {
                 val started = clock.instant()
                 val exportedAt = TimeCodec.ParsedTime(
@@ -161,7 +158,7 @@ class ArchiveExporter(
                     } catch (e: Exception) {
                         throw ExportFailure(ExportResult.CODE_READ, "Could not read the receipts", e)
                     }
-                    val prepared = preRead(snapshot, exportedAt, cancel, report)
+                    val prepared = preRead(snapshot, exportedAt, cancel, progress)
                     if (!cancel.waitAtMost(recognitionWaitMs, awaitRecognitionIdle)) {
                         throw ExportFailure(ExportResult.CODE_RECOGNITION_STUCK, "Text recognition did not finish its page")
                     }
@@ -171,14 +168,14 @@ class ArchiveExporter(
                     // opened (and so truncated).
                     writeReceipts(DiscardingOutputStream, prepared.index.receipts)
                     cancel.check()
-                    report(ExportProgress(ExportPhase.WRITING, 0, prepared.index.manifest.imageBytes), true)
+                    progress.stage(ExportProgress(ExportPhase.WRITING, 0, prepared.index.manifest.imageBytes))
                     val opened = destination { Output(documents.openOutput(uri), exportedAt.epochMillis) }
                     output = opened
-                    write(opened.writer, readmeBytes, prepared, cancel, report)
+                    write(opened.writer, readmeBytes, prepared, cancel, progress)
                     prepared to opened
                 }
                 val (length, sha256) = finishAndClose(written)
-                verify(uri, prepared.index, length, sha256, cancel, report)
+                verify(uri, prepared.index, length, sha256, cancel, progress)
                 val manifest = prepared.index.manifest
                 Log.i(TAG, "Backup saved: ${manifest.receiptCount} receipts, $length bytes")
                 ExportResult.Saved(
@@ -209,14 +206,14 @@ class ArchiveExporter(
         snapshot: List<ReceiptWithPages>,
         exportedAt: TimeCodec.ParsedTime,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
+        progress: ProgressReports<ExportProgress>,
     ): Prepared {
         var unreadable = 0
         var skipped = 0
         // The phase's total from the file sizes now (a stat each), so the bar is determinate from the start.
         val total = snapshot.sumOf { row -> row.pages.sumOf { page -> pageFileOf(row, page)?.length() ?: 0L } }
         var done = 0L
-        report(ExportProgress(ExportPhase.READING, 0, total), true)
+        progress.stage(ExportProgress(ExportPhase.READING, 0, total))
         val receipts = mutableListOf<PreparedReceipt>()
         for (row in snapshot) {
             cancel.check()
@@ -256,7 +253,7 @@ class ArchiveExporter(
                 }
                 val read = readOnce(file, cancel) { n ->
                     done += n
-                    report(ExportProgress(ExportPhase.READING, done, total), false)
+                    progress.update(ExportProgress(ExportPhase.READING, done, total))
                 }
                 if (read == null) {
                     Log.w(TAG, "Page row ${page.id} of receipt row ${r.id} is missing, empty or unreadable; leaving it out")
@@ -325,7 +322,7 @@ class ArchiveExporter(
         readmeBytes: ByteArray,
         prepared: Prepared,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
+        progress: ProgressReports<ExportProgress>,
     ) {
         val index = prepared.index
         val total = index.manifest.imageBytes
@@ -344,7 +341,7 @@ class ArchiveExporter(
                     writer.writeStoredEntry(name, page.bytes, preparedPage.crc) { out ->
                         copyPage(preparedPage, out, cancel) { n ->
                             done += n
-                            report(ExportProgress(ExportPhase.WRITING, done, total), false)
+                            progress.update(ExportProgress(ExportPhase.WRITING, done, total))
                         }
                     }
                 }
@@ -408,10 +405,10 @@ class ArchiveExporter(
         length: Long,
         sha256: String,
         cancel: CancelSignal,
-        report: (ExportProgress, Boolean) -> Unit,
+        progress: ProgressReports<ExportProgress>,
     ) {
         val imageBytes = written.manifest.imageBytes
-        report(ExportProgress(ExportPhase.VERIFYING, 0, imageBytes), true)
+        progress.stage(ExportProgress(ExportPhase.VERIFYING, 0, imageBytes))
         try {
             ArchiveReader().open(documents.openInput(uri), strict = true).use { session ->
                 if (session.index.manifest != written.manifest) throw IOException("manifest.json differs")
@@ -421,7 +418,7 @@ class ArchiveExporter(
                     val entry = session.nextImage() ?: break
                     val result = entry.read(null)
                     if (result != PageReadResult.OK) throw IOException("${entry.page.fileName}: $result")
-                    report(ExportProgress(ExportPhase.VERIFYING, session.imageBytesRead, imageBytes), false)
+                    progress.update(ExportProgress(ExportPhase.VERIFYING, session.imageBytesRead, imageBytes))
                 }
                 val missing = session.missingEntries()
                 if (missing.isNotEmpty()) throw IOException("Missing entries: $missing")
