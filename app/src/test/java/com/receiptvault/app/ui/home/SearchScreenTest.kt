@@ -612,4 +612,31 @@ class SearchScreenTest {
     @Test
     @Config(qualifiers = "en-rUS-w320dp-h640dp", fontScale = 2f)
     fun fromAndTo_standOnTwoLines_whereTheyDoNotFitOnOne() = assertTheTotalFields(areOnOneLine = false)
+
+    /** "All of 2026" is as high as a month, clear of the year and the arrows, beside or below them. */
+    private fun assertAllOfTheYear(isBesideTheYear: Boolean) {
+        setHome(Search())
+        click(SearchTestTags.filter(SearchPanel.DATE))
+        composeRule.waitForIdle()
+        fun bounds(tag: String) = node(tag).getUnclippedBoundsInRoot()
+        val button = bounds(SearchTestTags.WHOLE_YEAR)
+        val year = bounds(SearchTestTags.SHOWN_YEAR)
+        val month = bounds(SearchTestTags.month(1))
+        assertEquals(month.bottom - month.top, button.bottom - button.top)
+        if (isBesideTheYear) {
+            assertTrue("$year $button", button.left - year.right >= 12.dp && button.top < year.bottom)
+            assertTrue("$button", bounds(SearchTestTags.PREVIOUS_YEAR).left - button.right >= 7.dp)
+        } else {
+            assertTrue("$year $button", button.top >= year.bottom && button.left == month.left)
+        }
+        assertTrue("$button $month", button.bottom <= month.top)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp", fontScale = 1.08f)
+    fun allOfTheYear_standsBesideTheYear_whereItJustFits() = assertAllOfTheYear(isBesideTheYear = true)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp", fontScale = 2f)
+    fun allOfTheYear_standsBelowTheYear_whereItDoesNotFitBeside() = assertAllOfTheYear(isBesideTheYear = false)
 }

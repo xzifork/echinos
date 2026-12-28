@@ -376,33 +376,40 @@ private fun FilterButton(filter: SearchPanel, value: String?, isOpen: Boolean, o
 /** The size of the icons beside the filters' names. */
 private val SMALL_ICON = 18.dp
 
-/** One year's months, the whole year, and the arrows to the other years with receipts, placed as in the editor's calendar. */
+/**
+ * One year's months, the whole year, and the arrows to the other years with receipts, placed as in the editor's calendar.
+ * Where it does not fit beside the year, "All of 2026" stands below it.
+ */
 @Composable
 private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> Search) -> Unit) {
     val year = search.shownYear ?: LocalDate.now().year
     val wholeYear = DateFilter(year)
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            text = yearLabel(year),
-            style = ReceiptVaultTheme.type.dialogTitle,
-            color = ReceiptVaultTheme.colors.ink,
-            modifier = Modifier
-                .padding(start = 12.dp, end = 8.dp)
-                .testTag(SearchTestTags.SHOWN_YEAR),
+    val allOfYear = @Composable { modifier: Modifier ->
+        FilterChoice(
+            text = stringResource(R.string.search_all_of_year, yearLabel(year)),
+            isChosen = search.date == wholeYear,
+            onClick = { onChange { it.dateToggled(wholeYear) } },
+            modifier = modifier.testTag(SearchTestTags.WHOLE_YEAR),
         )
-        Box(Modifier.weight(1f)) {
-            val isChosen = search.date == wholeYear
-            AppButton(
-                text = stringResource(R.string.search_all_of_year, yearLabel(year)),
-                onClick = { onChange { it.dateToggled(wholeYear) } },
-                style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.AccentText,
-                modifier = Modifier
-                    .semantics { selected = isChosen }
-                    .testTag(SearchTestTags.WHOLE_YEAR),
-            )
+    }
+    BoxWithConstraints {
+        val isOneRow = maxWidth >= YEAR_ROW_SPACES + YEAR_ROW_TEXTS * LocalDensity.current.fontScale
+        Column {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = yearLabel(year),
+                    style = ReceiptVaultTheme.type.dialogTitle,
+                    color = ReceiptVaultTheme.colors.ink,
+                    modifier = Modifier
+                        .padding(start = 12.dp, end = 16.dp)
+                        .testTag(SearchTestTags.SHOWN_YEAR),
+                )
+                Box(Modifier.weight(1f).padding(end = 8.dp)) { if (isOneRow) allOfYear(Modifier) }
+                YearArrow(isNext = false, years.lastOrNull { it < year }, onChange)
+                YearArrow(isNext = true, years.firstOrNull { it > year }, onChange)
+            }
+            if (!isOneRow) allOfYear(Modifier.padding(top = 8.dp).fillMaxWidth())
         }
-        YearArrow(isNext = false, years.lastOrNull { it < year }, onChange)
-        YearArrow(isNext = true, years.firstOrNull { it > year }, onChange)
     }
     // Where not all of it fits, the panel opens at the chosen month, clear of the fades at its edges.
     val chosenMonth = remember { BringIntoViewRequester() }
@@ -416,19 +423,33 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
             for (month in row) {
                 val filter = DateFilter(year, month.value)
                 val isChosen = search.date == filter
-                AppButton(
+                FilterChoice(
                     text = month.getDisplayName(MonthStyle.SHORT_STANDALONE, locale),
+                    isChosen = isChosen,
                     onClick = { onChange { it.dateToggled(filter) } },
-                    style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.Tonal,
                     modifier = Modifier
                         .weight(1f)
                         .then(if (isChosen) Modifier.bringIntoViewRequester(chosenMonth) else Modifier)
-                        .semantics { selected = isChosen }
                         .testTag(SearchTestTags.month(month.value)),
                 )
             }
         }
     }
+}
+
+/** What the year, "All of 2026" and the arrows need on one row: their spaces and icons, and their texts at the normal font size. */
+private val YEAR_ROW_SPACES = 172.dp
+private val YEAR_ROW_TEXTS = 114.dp
+
+/** A month or the whole year. */
+@Composable
+private fun FilterChoice(text: String, isChosen: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    AppButton(
+        text = text,
+        onClick = onClick,
+        style = if (isChosen) AppButtonStyle.Accent else AppButtonStyle.Tonal,
+        modifier = modifier.semantics { selected = isChosen },
+    )
 }
 
 /** The height of the panel's [scrollEdgeFades]. */
