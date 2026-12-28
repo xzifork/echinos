@@ -35,7 +35,7 @@ import kotlinx.coroutines.withContext
  * Delete rule: the row goes first, then the directory, guarded by a delete marker that lets an interrupted delete be
  * finished at the next start.
  *
- * Once [isDatabaseFailed] reports [DatabaseStatus.FAILED] or [DatabaseStatus.BACKUP_FAILED] (open failure, failed
+ * Once [isDatabaseFailed] reports [DatabaseStatus.Failed] or [DatabaseStatus.BackupFailed] (open failure, failed
  * safety copy, corruption or a failed query), nothing reaches the database: not even a cleanup query, and files are
  * kept ("leak rather than lose").
  */
@@ -47,7 +47,7 @@ class ReceiptRepository(
     private val clock: Clock,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     /**
-     * True once the database status is [DatabaseStatus.FAILED] or [DatabaseStatus.BACKUP_FAILED]: nothing may be
+     * True once the database status is [DatabaseStatus.Failed] or [DatabaseStatus.BackupFailed]: nothing may be
      * written for the rest of the session.
      */
     val isDatabaseFailed: () -> Boolean = { false },
@@ -639,7 +639,7 @@ class ReceiptRepository(
 }
 
 /**
- * A write was refused because the database status is [DatabaseStatus.FAILED] or [DatabaseStatus.BACKUP_FAILED];
+ * A write was refused because the database status is [DatabaseStatus.Failed] or [DatabaseStatus.BackupFailed];
  * nothing was written to it.
  */
 class DatabaseFailedException : IllegalStateException("The database is unusable (FAILED); nothing was written")

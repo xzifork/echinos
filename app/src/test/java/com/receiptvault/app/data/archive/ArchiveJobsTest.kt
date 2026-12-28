@@ -298,7 +298,7 @@ class ArchiveJobsActivityTest {
         try {
             ActivityScenario.launch(MainActivity::class.java).use { scenario ->
                 runBlocking {
-                    withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
+                    withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
                     val uris = (0 until 2).map { scannerOutputFile(app, "jobs_$it.jpg", noisyJpegBytes()) }
                     container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
                 }

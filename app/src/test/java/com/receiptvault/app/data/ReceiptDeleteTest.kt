@@ -147,7 +147,7 @@ class ReceiptDeleteTest {
         database.close()
         val container = AppContainer(context, databaseName, clock).also { containers += it }
         container.openDatabase()!!.join()
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         database = ReceiptDatabase.build(context, databaseName)
         return container
     }

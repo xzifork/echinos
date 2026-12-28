@@ -88,7 +88,7 @@ class MainActivityBackupTest {
 
     private fun awaitHome() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } } }
+        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } } }
     }
 
     private fun saveReceipt(vararg pages: ByteArray): String = runBlocking {

@@ -44,7 +44,7 @@ class DoubleTapTest {
 
     private fun awaitTheList() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } } }
+        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } } }
     }
 
     private fun count(tag: String) = composeRule.onAllNodesWithTag(tag).fetchSemanticsNodes().size

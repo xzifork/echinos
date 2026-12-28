@@ -82,8 +82,8 @@ class HomeListLoadFailureTest {
         // Real start-up: the container opens the file and the status becomes READY.
         container = AppContainer(context, databaseName)
         container.openDatabase()
-        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it != DatabaseStatus.OPENING } } }
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        runBlocking { withTimeout(10_000) { container.databaseStatus.first { it != DatabaseStatus.Opening } } }
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
 
         // The home screen, wired exactly as HomeViewModel.factory and AppContainer wire it, except that the list
         // query fails (writes would still work).
@@ -108,7 +108,7 @@ class HomeListLoadFailureTest {
         assertNull(state.receipts)
 
         // The failure reached the single source of truth, so every write path is blocked.
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertTrue(container.isDatabaseFailed())
         assertTrue(container.receiptRepository.isDatabaseFailed())
 

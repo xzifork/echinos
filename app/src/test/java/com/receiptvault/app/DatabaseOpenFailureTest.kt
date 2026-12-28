@@ -112,7 +112,7 @@ class DatabaseOpenFailureTest {
         val container = (composeRule.activity.application as ReceiptVaultApp).container
         composeRule.waitUntilExactlyOneExists(hasTestTag(DatabaseErrorTestTags.SCREEN), timeoutMillis = 15_000)
 
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.database_error_title)).assertIsDisplayed()
         composeRule.onNodeWithText(composeRule.activity.getString(R.string.do_not_uninstall), substring = true)
             .assertIsDisplayed()

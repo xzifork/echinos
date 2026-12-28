@@ -73,7 +73,7 @@ class ReceiptRepositoryTest {
         withContext(Dispatchers.Default) {
             withTimeout(10_000) {
                 app.container.openDatabase()?.join()
-                app.container.databaseStatus.first { it != DatabaseStatus.OPENING }
+                app.container.databaseStatus.first { it != DatabaseStatus.Opening }
             }
         }
         val dataDirBefore = filesBelow(context.dataDir).toSet()

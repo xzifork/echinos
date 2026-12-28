@@ -60,7 +60,7 @@ class ShareNavigationTest {
     private fun openAReceipt(pages: Int): List<File> {
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
         val files = runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
+            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
             val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "share_nav_$it.jpg", jpegBytes()) }
             val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
             val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
@@ -167,7 +167,7 @@ class ShareNavigationTest {
     fun aReceiptOpenedFromTheTrash_hasNoShare() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
         runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
+            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
             val uris = listOf(scannerOutputFile(composeRule.activity, "share_trash.jpg", jpegBytes()))
             val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
             val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id

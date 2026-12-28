@@ -117,7 +117,7 @@ class NavigationRestorationTest {
         context.deleteDatabase(databaseName)
         container = AppContainer(context, databaseName)
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
     }
 
     @After
@@ -170,7 +170,7 @@ class NavigationRestorationTest {
                 val generation = remember { ++compositions }
                 val containerStatus by container.databaseStatus.collectAsState()
                 val status = if (generation > 1 && holdRestoredCompositionsOpening) {
-                    DatabaseStatus.OPENING
+                    DatabaseStatus.Opening
                 } else {
                     containerStatus
                 }
@@ -202,7 +202,6 @@ class NavigationRestorationTest {
                             onLoadFailed = container::markDatabaseFailed,
                         )
                     },
-                    backupFailure = null,
                     onCloseApp = {},
                     backStack = backStack,
                 )
@@ -381,7 +380,7 @@ class NavigationRestorationTest {
         holdRestoredCompositionsOpening = false
 
         composeRule.waitUntilExactlyOneExists(hasTestTag(DatabaseErrorTestTags.SCREEN), timeoutMillis = 10_000)
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertEquals(listOf(HomeKey, ReceiptDetailKey(id)), backStack.toList())
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)
     }

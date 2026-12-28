@@ -55,7 +55,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The safety copy on the real start path: the copy is complete before Room migrates, also when a save is the first
- * database access; a failed copy means BACKUP_FAILED (final for the process) with the version-1 file untouched; and a
+ * database access; a failed copy means BackupFailed (final for the process) with the version-1 file untouched; and a
  * start that needed a copy deletes nothing automatically. Each [AppContainer] stands for one app start.
  *
  * Runs with a plain Application; the tests build their own containers.
@@ -73,6 +73,7 @@ class DatabaseBackupStartTest {
     private val backupsRoot: File get() = File(context.filesDir, DatabaseBackup.BACKUPS_DIR)
     private val clock = Clock.fixed(Instant.parse("2026-11-28T10:00:00Z"), ZoneOffset.UTC)
     private val containers = mutableListOf<AppContainer>()
+    private val copyIoFailed = DatabaseStatus.BackupFailed(DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_IO))
 
     /** Whether the complete version-1 copy existed when the (recording) migration ran; null: it never ran. */
     private var copyCompleteWhenMigrating: Boolean? = null
@@ -176,7 +177,7 @@ class DatabaseBackupStartTest {
         val before = databaseFileState(databaseFile)
 
         val app = container()
-        assertEquals(DatabaseStatus.READY, app.start())
+        assertEquals(DatabaseStatus.Ready, app.start())
 
         assertEquals("The complete copy must exist before the migration runs", true, copyCompleteWhenMigrating)
         assertEquals(listOf("0001-v1-to-v${ReceiptDatabase.VERSION}"), entries())
@@ -194,7 +195,7 @@ class DatabaseBackupStartTest {
         val before = databaseFileState(databaseFile)
 
         val app = container()
-        assertEquals(DatabaseStatus.READY, app.start())
+        assertEquals(DatabaseStatus.Ready, app.start())
 
         val copyDir = File(backupsRoot, "0001-v1-to-v${ReceiptDatabase.VERSION}")
         assertArrayEquals(before.wal, File(copyDir, "$name-wal").readBytes())
@@ -207,16 +208,16 @@ class DatabaseBackupStartTest {
     @Test
     fun aSecondStart_makesNoNewCopy() {
         installV1Fixture(context, name)
-        container().apply { assertEquals(DatabaseStatus.READY, start()) }.stop()
+        container().apply { assertEquals(DatabaseStatus.Ready, start()) }.stop()
 
-        assertEquals(DatabaseStatus.READY, container().start())
+        assertEquals(DatabaseStatus.Ready, container().start())
 
         assertEquals(listOf("0001-v1-to-v${ReceiptDatabase.VERSION}"), entries())
     }
 
     @Test
     fun freshInstall_makesNoCopy() {
-        assertEquals(DatabaseStatus.READY, container().start())
+        assertEquals(DatabaseStatus.Ready, container().start())
         assertFalse(backupsRoot.exists())
         assertNull(copyCompleteWhenMigrating)
     }
@@ -227,7 +228,7 @@ class DatabaseBackupStartTest {
         withRawDatabase(databaseFile) { it.version = ReceiptDatabase.VERSION + 1 }
         val before = databaseFileState(databaseFile)
 
-        assertEquals(DatabaseStatus.FAILED, container().start())
+        assertEquals(DatabaseStatus.Failed, container().start())
 
         assertFalse(backupsRoot.exists())
         assertDatabaseUnchanged(before, databaseFile)
@@ -239,7 +240,7 @@ class DatabaseBackupStartTest {
         corruptTheHeader()
         val before = databaseFileState(databaseFile)
 
-        assertEquals(DatabaseStatus.FAILED, container().start())
+        assertEquals(DatabaseStatus.Failed, container().start())
 
         assertEquals(listOf("0001-unknown-to-v${ReceiptDatabase.VERSION}"), entries())
         assertTrue(databaseFile.isFile)
@@ -266,7 +267,7 @@ class DatabaseBackupStartTest {
                 }
             }
             val app = container(migrations = arrayOf(failingMigration, *ReceiptDatabase.MIGRATIONS.drop(1).toTypedArray()))
-            assertEquals(DatabaseStatus.FAILED, app.start())
+            assertEquals(DatabaseStatus.Failed, app.start())
             app.stop()
         }
 
@@ -290,7 +291,7 @@ class DatabaseBackupStartTest {
 
         repeat(3) {
             val app = container(migrations = arrayOf(failingMigration, *ReceiptDatabase.MIGRATIONS.drop(1).toTypedArray()))
-            assertEquals(DatabaseStatus.FAILED, app.start())
+            assertEquals(DatabaseStatus.Failed, app.start())
             app.stop()
         }
 
@@ -304,7 +305,7 @@ class DatabaseBackupStartTest {
     fun aSaveAsTheFirstDatabaseAccess_stillMakesTheCopyBeforeTheMigration() {
         installV1Fixture(context, name)
         val app = container()
-        assertEquals(DatabaseStatus.OPENING, app.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, app.databaseStatus.value)
 
         val uuid = runBlocking {
             app.receiptRepository.createReceipt(
@@ -316,7 +317,7 @@ class DatabaseBackupStartTest {
         assertEquals(true, copyCompleteWhenMigrating)
         assertEquals(listOf("0001-v1-to-v${ReceiptDatabase.VERSION}"), entries())
         assertEquals(5L, receiptCount(File(backupsRoot, "0001-v1-to-v${ReceiptDatabase.VERSION}/$name")))
-        assertEquals(DatabaseStatus.READY, app.start())
+        assertEquals(DatabaseStatus.Ready, app.start())
         assertTrue(runBlocking { app.receiptRepository.observeReceiptList().first() }.any { it.uuid == uuid })
     }
 
@@ -345,8 +346,7 @@ class DatabaseBackupStartTest {
 
         // The status was set by the hook before the insert failed, so the save kept its committed directory and
         // sent no cleanup query ("leak rather than lose").
-        assertEquals(DatabaseStatus.BACKUP_FAILED, app.databaseStatus.value)
-        assertEquals(DatabaseBackupFailure.Reason.COPY_IO, app.backupFailure?.reason)
+        assertEquals(copyIoFailed, app.databaseStatus.value)
         val receiptDirs = app.receiptFiles.receiptsRoot.listFiles().orEmpty().toList()
         assertEquals(1, receiptDirs.size)
         assertEquals(1, receiptDirs.single().listFiles().orEmpty().count { it.isFile && it.length() > 0 })
@@ -358,8 +358,8 @@ class DatabaseBackupStartTest {
         // Final for the process: a later corruption report and the start-up open do not change it, and the open does
         // not try the copy again.
         app.markDatabaseFailed()
-        assertEquals(DatabaseStatus.BACKUP_FAILED, app.databaseStatus.value)
-        assertEquals(DatabaseStatus.BACKUP_FAILED, app.start())
+        assertEquals(copyIoFailed, app.databaseStatus.value)
+        assertEquals(copyIoFailed, app.start())
         assertEquals(1, copies.get())
         assertTrue(app.isDatabaseFailed())
 
@@ -381,7 +381,6 @@ class DatabaseBackupStartTest {
                     showPhotoPicker = {},
                     detailViewModelFactory = { _, _ -> error("No screen may open") },
                     trashViewModelFactory = { error("No screen may open") },
-                    backupFailure = app.backupFailure,
                     onCloseApp = {},
                 )
             }
@@ -404,7 +403,7 @@ class DatabaseBackupStartTest {
             },
         )
 
-        assertEquals(DatabaseStatus.BACKUP_FAILED, failing.start())
+        assertEquals(copyIoFailed, failing.start())
         // A later open in the same process fails the same way without a new attempt.
         assertThrows(DatabaseBackupFailedException::class.java) { failing.database.openHelper.writableDatabase }
         assertEquals(1, copies.get())
@@ -415,7 +414,7 @@ class DatabaseBackupStartTest {
         failing.stop()
 
         val next = container()
-        assertEquals(DatabaseStatus.READY, next.start())
+        assertEquals(DatabaseStatus.Ready, next.start())
         assertEquals(true, copyCompleteWhenMigrating)
         assertEquals(listOf("0001-v1-to-v${ReceiptDatabase.VERSION}"), entries())
         assertEquals(5, runBlocking { next.receiptRepository.observeReceiptList().first() }.size)
@@ -428,8 +427,8 @@ class DatabaseBackupStartTest {
 
         val app = container(usableSpace = { needed - 5_000_000 })
 
-        assertEquals(DatabaseStatus.BACKUP_FAILED, app.start())
-        assertEquals(DatabaseBackupFailure(DatabaseBackupFailure.Reason.NO_SPACE, 5_000_000), app.backupFailure)
+        val noSpace = DatabaseBackupFailure(DatabaseBackupFailure.Reason.NO_SPACE, missingBytes = 5_000_000)
+        assertEquals(DatabaseStatus.BackupFailed(noSpace), app.start())
         assertEquals(1, readOnlyUserVersion(databaseFile))
     }
 
@@ -448,12 +447,12 @@ class DatabaseBackupStartTest {
         files.writeDeleteMarker(rowless)
 
         val upgrading = container()
-        assertEquals(DatabaseStatus.READY, upgrading.start())
+        assertEquals(DatabaseStatus.Ready, upgrading.start())
         assertTrue("Nothing is deleted automatically in the upgrading start", dir.isDirectory)
         assertTrue(files.deleteMarker(rowless).exists())
         upgrading.stop()
 
-        assertEquals(DatabaseStatus.READY, container().start())
+        assertEquals(DatabaseStatus.Ready, container().start())
         assertFalse(dir.exists())
         assertFalse(files.deleteMarker(rowless).exists())
     }

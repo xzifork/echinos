@@ -70,7 +70,7 @@ class MainActivityTest {
     @Test
     fun opensDatabaseAndShowsEmptyHome() {
         awaitHome()
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         composeRule.waitUntilExactlyOneExists(hasText(string(R.string.home_empty)), timeoutMillis = 10_000)
         composeRule.onNodeWithText(string(R.string.home_title)).assertIsDisplayed()
     }
@@ -229,7 +229,7 @@ class MainActivityTest {
 
     private fun awaitErrorScreenAfterAFailedCopy() {
         composeRule.waitUntilExactlyOneExists(hasTestTag(DatabaseErrorTestTags.SCREEN), timeoutMillis = 10_000)
-        assertEquals(DatabaseStatus.BACKUP_FAILED, container.databaseStatus.value)
+        assertTrue(container.databaseStatus.value is DatabaseStatus.BackupFailed)
         composeRule.onNodeWithText(string(R.string.database_error_title)).assertIsDisplayed()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.CLOSE).assertIsDisplayed()
         composeRule.onAllNodesWithTag(HomeTestTags.SCAN_FAB).assertCountEquals(0)

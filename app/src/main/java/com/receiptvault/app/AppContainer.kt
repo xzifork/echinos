@@ -83,18 +83,10 @@ class AppContainer(
     val receiptFiles: ReceiptFiles = ReceiptFiles(appContext.filesDir, appContext.cacheDir).also { it.wipeStaging() }
 
     private val openStarted = AtomicBoolean(false)
-    private val _databaseStatus = MutableStateFlow(DatabaseStatus.OPENING)
+    private val _databaseStatus = MutableStateFlow<DatabaseStatus>(DatabaseStatus.Opening)
 
-    /** Whether the database opened; the UI reads the database only once this is [DatabaseStatus.READY]. */
+    /** Whether the database opened; the UI reads the database only once this is [DatabaseStatus.Ready]. */
     val databaseStatus: StateFlow<DatabaseStatus> = _databaseStatus.asStateFlow()
-
-    /**
-     * Why the safety copy failed, set before the status becomes [DatabaseStatus.BACKUP_FAILED], so the database-error
-     * screen always has it. Null otherwise.
-     */
-    @Volatile
-    var backupFailure: DatabaseBackupFailure? = null
-        private set
 
     /**
      * Whether this process's pre-open check required a safety copy (the file was not at the current version). Then
@@ -104,16 +96,16 @@ class AppContainer(
 
     /**
      * When SQLite reports corruption, while opening or in any later query, the status becomes
-     * [DatabaseStatus.FAILED] for the rest of the session, so the database-error screen is shown. The file is
+     * [DatabaseStatus.Failed] for the rest of the session, so the database-error screen is shown. The file is
      * never deleted, recreated or modified (see [ReceiptDatabase.build]). When a required safety copy fails, the
-     * status becomes [DatabaseStatus.BACKUP_FAILED] before the failing access throws, whoever made it.
+     * status becomes [DatabaseStatus.BackupFailed] before the failing access throws, whoever made it.
      */
     val database: ReceiptDatabase = buildDatabase(
         appContext,
         databaseName,
         ReceiptDatabase.OpenHooks(
-            onCorruption = { markDatabaseFailed() },
-            onBackupFailed = { failure -> onBackupFailed(failure) },
+            onCorruption = ::markDatabaseFailed,
+            onBackupFailed = ::onBackupFailed,
             onCopyRequired = { copyRequired.set(true) },
         ),
     )
@@ -182,7 +174,7 @@ class AppContainer(
     val pageRecognition: PageRecognition = PageRecognition(
         dao = dao,
         files = receiptFiles,
-        isDatabaseReady = { _databaseStatus.value == DatabaseStatus.READY },
+        isDatabaseReady = { _databaseStatus.value == DatabaseStatus.Ready },
         isArchiveJobActive = { archiveJobs.state.value != ArchiveJobState.Idle },
         ensureModel = ensureRecognizerModel ?: RecognizerModel.create(
             appContext,
@@ -211,10 +203,10 @@ class AppContainer(
      * The start-up work, started by [MainActivity] when it is first created in the process (never when the process only
      * serves a shared image). Opens (and, on first start, creates or upgrades) the database in the background. The open
      * first runs the pre-upgrade safety copy when one is required; a save that reaches the database first runs it the
-     * same way. A failure only sets [DatabaseStatus.FAILED] (or [DatabaseStatus.BACKUP_FAILED]); the database file is
+     * same way. A failure only sets [DatabaseStatus.Failed] (or [DatabaseStatus.BackupFailed]); the database file is
      * left exactly as it is.
      *
-     * Once the status is [DatabaseStatus.READY] (never while OPENING or after a failure), deletes that were interrupted
+     * Once the status is [DatabaseStatus.Ready] (never while OPENING or after a failure), deletes that were interrupted
      * are finished ([ReceiptRepository.finishPendingDeletes]; only receipts whose delete was confirmed are touched;
      * this is not a sweep), and then receipts that have been in the trash for 30 days are deleted permanently
      * ([ReceiptRepository.purgeExpiredTrash]). In a start whose open required a safety copy, neither runs: the copies
@@ -238,9 +230,9 @@ class AppContainer(
             }
             // Only from OPENING: a corruption report or a failed safety copy during the open has already set the
             // status, which must stay.
-            val ready = opened && _databaseStatus.compareAndSet(DatabaseStatus.OPENING, DatabaseStatus.READY)
+            val ready = opened && _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.Ready)
             if (!ready) {
-                _databaseStatus.compareAndSet(DatabaseStatus.OPENING, DatabaseStatus.FAILED)
+                _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.Failed)
                 return@launch
             }
             // Text recognition reads the pages left from earlier starts now, and again whenever an export or import
@@ -271,28 +263,27 @@ class AppContainer(
     }
 
     /**
-     * The single source of truth for "the database is unusable": true once the status is [DatabaseStatus.FAILED] or
-     * [DatabaseStatus.BACKUP_FAILED]. Every write path checks it; nothing is written to the database for the rest of
+     * The single source of truth for "the database is unusable": true once the status is [DatabaseStatus.Failed] or
+     * [DatabaseStatus.BackupFailed]. Every write path checks it; nothing is written to the database for the rest of
      * the session.
      */
     fun isDatabaseFailed(): Boolean = _databaseStatus.value.let {
-        it == DatabaseStatus.FAILED || it == DatabaseStatus.BACKUP_FAILED
+        it == DatabaseStatus.Failed || it is DatabaseStatus.BackupFailed
     }
 
     /**
-     * Sets [DatabaseStatus.FAILED] for the rest of the session (it is never cleared), so the database-error
+     * Sets [DatabaseStatus.Failed] for the rest of the session (it is never cleared), so the database-error
      * screen is shown and every write is refused. Called on corruption, and when the home list or receipt query
      * fails after the database opened. The database file is left exactly as it is. Does nothing while the status is
-     * [DatabaseStatus.BACKUP_FAILED], which is final.
+     * [DatabaseStatus.BackupFailed], which is final.
      */
     fun markDatabaseFailed() {
-        _databaseStatus.update { if (it == DatabaseStatus.BACKUP_FAILED) it else DatabaseStatus.FAILED }
+        _databaseStatus.update { if (it is DatabaseStatus.BackupFailed) it else DatabaseStatus.Failed }
     }
 
-    /** A required safety copy failed: store why, then BACKUP_FAILED (only from OPENING). */
+    /** A required safety copy failed (only from [DatabaseStatus.Opening]). */
     private fun onBackupFailed(failure: DatabaseBackupFailure) {
-        if (backupFailure == null) backupFailure = failure
-        _databaseStatus.compareAndSet(DatabaseStatus.OPENING, DatabaseStatus.BACKUP_FAILED)
+        _databaseStatus.compareAndSet(DatabaseStatus.Opening, DatabaseStatus.BackupFailed(failure))
     }
 
     private companion object {

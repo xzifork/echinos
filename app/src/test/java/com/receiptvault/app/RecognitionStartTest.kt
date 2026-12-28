@@ -227,7 +227,7 @@ class RecognitionStartTest {
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
         runBlocking { container.pageRecognition.readPendingPages() }
 
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertEquals(0, requests.get())
         assertEquals(0, recognized.get())
     }
@@ -243,7 +243,7 @@ class RecognitionStartTest {
         scan(container)
         import(container)
 
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         val pages = container.database.allPages()
         assertEquals(2, pages.size)
         assertTrue(pages.all { it.ocrStatus == OcrStatus.PENDING && it.ocrAttempts == 0 })

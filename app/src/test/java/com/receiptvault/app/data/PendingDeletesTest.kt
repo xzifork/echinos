@@ -233,13 +233,13 @@ class PendingDeletesTest {
 
         // OPENING: creating the container (as at every app start) touches nothing.
         val container = AppContainer(context, databaseName).also { containers += it }
-        assertEquals(DatabaseStatus.OPENING, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Opening, container.databaseStatus.value)
         assertTrue(dir.isDirectory)
         assertTrue(hasMarker(rowlessUuid))
 
         // READY: the interrupted delete is finished.
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
-        assertEquals(DatabaseStatus.READY, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Ready, container.databaseStatus.value)
         assertFalse(dir.exists())
         assertFalse(hasMarker(rowlessUuid))
         database = ReceiptDatabase.build(context, databaseName)
@@ -258,7 +258,7 @@ class PendingDeletesTest {
         val container = AppContainer(context, databaseName).also { containers += it }
         runBlocking { withTimeout(10_000) { container.openDatabase()!!.join() } }
 
-        assertEquals(DatabaseStatus.FAILED, container.databaseStatus.value)
+        assertEquals(DatabaseStatus.Failed, container.databaseStatus.value)
         assertTrue(dir.isDirectory)
         assertTrue(hasMarker(rowlessUuid))
         // Room never got to open it; reopen a fresh test database for tearDown.

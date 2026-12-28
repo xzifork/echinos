@@ -75,7 +75,6 @@ class MainActivity : ComponentActivity() {
                         ReceiptDetailViewModel.factory(container, receiptId, mode)
                     },
                     trashViewModelFactory = { TrashViewModel.factory(container) },
-                    backupFailure = container.backupFailure,
                     onCloseApp = ::closeApp,
                     backup = remember(backupViewModel, showSaveScreen, showOpenScreen) {
                         BackupUi(backupViewModel, showSaveScreen, showOpenScreen)
@@ -93,7 +92,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         val container = (application as ReceiptVaultApp).container
-        if (container.databaseStatus.value == DatabaseStatus.READY) container.requestRecognition()
+        if (container.databaseStatus.value == DatabaseStatus.Ready) container.requestRecognition()
     }
 
     /**

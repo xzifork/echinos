@@ -100,7 +100,7 @@ class NavigationTest {
     private fun listWithOneReceipt(pages: Int) {
         composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.SCAN_FAB), timeoutMillis = 10_000)
         runBlocking {
-            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
+            withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
             val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "nav_$it.jpg", jpegBytes()) }
             container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
         }
@@ -596,7 +596,7 @@ class NavigationTest {
 
     /** Saves a receipt with [pages] pages and moves it to the trash; returns its uuid. */
     private fun receiptInTheTrash(pages: Int, name: String = "trash"): String = runBlocking {
-        withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.READY } }
+        withTimeout(10_000) { container.databaseStatus.first { it == DatabaseStatus.Ready } }
         val uris = (0 until pages).map { scannerOutputFile(composeRule.activity, "${name}_$it.jpg", jpegBytes()) }
         val uuid = container.receiptRepository.createReceipt(uris, ReceiptSource.SCAN)
         val id = container.receiptRepository.observeReceiptList().first().single { it.uuid == uuid }.id
