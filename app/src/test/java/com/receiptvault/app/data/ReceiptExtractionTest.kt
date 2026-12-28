@@ -491,6 +491,26 @@ class ReceiptExtractionTest {
     }
 
     @Test
+    fun readAgain_stopsWriting_whenTheDatabaseFailsBetweenTwoPages() {
+        val uuid = saved(null, null)
+        val pages = vault.database.pagesOfReceipt(vault.row(uuid).id)
+        vault.wrapDao = { real ->
+            object : DelegatingReceiptDao(real) {
+                override suspend fun readAgain(pageId: Long): Int = super.readAgain(pageId).also { vault.failed.set(true) }
+            }
+        }
+        val repository = vault.newRepository()
+
+        assertThrows(DatabaseFailedException::class.java) { runBlocking { repository.readAgain(pages.map { it.id }) } }
+
+        assertEquals(
+            listOf(OcrStatus.PENDING, OcrStatus.FAILED),
+            vault.database.pagesOfReceipt(vault.row(uuid).id).map { it.ocrStatus },
+        )
+        assertEquals(setOf(pages[0].id), repository.pagesReadAgain.value)
+    }
+
+    @Test
     fun readAgainDuringTheRules_isNotLost() {
         val uuid = saved(paper, null)
         val failedPage = vault.database.pagesOfReceipt(vault.row(uuid).id)[1]

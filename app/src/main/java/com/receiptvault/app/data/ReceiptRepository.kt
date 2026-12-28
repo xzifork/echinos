@@ -385,8 +385,11 @@ class ReceiptRepository(
      * the database is failed.
      */
     suspend fun readAgain(pageIds: List<Long>): Unit = withContext(ioDispatcher) {
-        checkDatabaseUsable()
-        pageIds.forEach { id -> if (dao.readAgain(id) > 0) _pagesReadAgain.update { it + id } }
+        pageIds.forEach { id ->
+            // Before every page's write: the database can fail between two of them.
+            checkDatabaseUsable()
+            if (dao.readAgain(id) > 0) _pagesReadAgain.update { it + id }
+        }
         onPagesAdded()
     }
 
