@@ -38,8 +38,8 @@ abstract class ReceiptDatabase : RoomDatabase() {
         /** SQLite reported the file as corrupt, while opening or in any later query; the file is left untouched. */
         val onCorruption: () -> Unit = {},
         /**
-         * A required safety copy failed: called before the open throws [DatabaseBackupFailedException], and again
-         * (with the same failure) before every later open in this process throws.
+         * A required safety copy failed: called once, before the open throws [DatabaseBackupFailedException]. Every
+         * later open in this process throws, too.
          */
         val onBackupFailed: (DatabaseBackupFailure) -> Unit = {},
         /**
@@ -213,8 +213,8 @@ private class BackupBeforeOpenHelper(
 /**
  * Runs [backup]'s pre-open check once, under a lock, before the first open. Its outcome is fixed for the life of
  * this object (one per database object, so per process in the app): after a success later calls go straight
- * through; after a failed copy every later call reports the same failure and throws again without trying again.
- * Only a new process tries again.
+ * through; after a failed copy every later call throws the same failure without trying again. Only a new process tries
+ * again.
  */
 private class PreOpenGate(
     private val backup: DatabaseBackup,
@@ -222,26 +222,22 @@ private class PreOpenGate(
 ) {
     @Volatile
     private var passed = false
-    private var failure: DatabaseBackupFailure? = null
+    private var failed: DatabaseBackupFailedException? = null
 
     fun pass() {
         if (passed) return
         synchronized(this) {
             if (passed) return
-            failure?.let { known ->
-                hooks.onBackupFailed(known)
-                throw DatabaseBackupFailedException(known, "The safety copy failed earlier in this process")
+            failed?.let {
+                throw DatabaseBackupFailedException(it.failure, "The safety copy failed earlier in this process", it)
             }
             val copyRequired = try {
                 backup.runPreOpenCheck()
-            } catch (e: Exception) {
-                val known = (e as? DatabaseBackupFailedException)?.failure
-                    ?: DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_OTHER)
-                failure = known
-                Log.e(TAG, "The safety copy failed (${known.reason.code}); the database is not opened", e)
-                hooks.onBackupFailed(known)
-                throw e as? DatabaseBackupFailedException
-                    ?: DatabaseBackupFailedException(known, "Unexpected error in the pre-open check", e)
+            } catch (e: DatabaseBackupFailedException) {
+                failed = e
+                Log.e(TAG, "The safety copy failed (${e.failure.reason.code}); the database is not opened", e)
+                hooks.onBackupFailed(e.failure)
+                throw e
             }
             if (copyRequired) hooks.onCopyRequired()
             passed = true
