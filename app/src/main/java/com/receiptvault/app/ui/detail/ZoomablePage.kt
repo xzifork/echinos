@@ -59,6 +59,7 @@ import coil3.request.ImageRequest
 import coil3.size.Precision
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
+import java.io.File
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -159,7 +160,7 @@ internal class ZoomState {
  */
 @Composable
 internal fun ZoomablePage(
-    file: java.io.File?,
+    file: File?,
     contentDescription: String,
     isCurrent: Boolean,
     onZoomedChange: (Boolean) -> Unit,

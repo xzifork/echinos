@@ -40,23 +40,8 @@ object ReceiptVaultShapes {
     val iconTile = RoundedCornerShape(16.dp)
 }
 
-/** Spacing on a 4 dp grid. */
-object ReceiptVaultSpacing {
-    val xs = 4.dp
-    val s = 8.dp
-    val m = 12.dp
-    val l = 16.dp
-    val xl = 24.dp
-
-    /** A list row's vertical padding. */
-    val rowVertical = 8.dp
-
-    /** A list row's horizontal padding. */
-    val rowHorizontal = 12.dp
-
-    /** Side margins of a screen's content (the design allows 12–16 dp). */
-    val screenMargin = 16.dp
-
+/** Sizes that more than one component keeps to. */
+object ReceiptVaultSizes {
     /** The smallest touch target. */
     val touchTarget = 48.dp
 

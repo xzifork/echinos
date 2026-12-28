@@ -90,7 +90,7 @@ import com.receiptvault.app.ui.components.tapGuard
 import com.receiptvault.app.ui.shortMonth
 import com.receiptvault.app.ui.shownAmount
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
-import com.receiptvault.app.ui.theme.ReceiptVaultSpacing
+import com.receiptvault.app.ui.theme.ReceiptVaultSizes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.time.LocalDate
 import java.time.Month
@@ -417,7 +417,7 @@ private fun DatePanel(search: Search, years: List<Int>, onChange: ((Search) -> S
     val density = LocalDensity.current
     val locale = LocalLocale.current.platformLocale
     LaunchedEffect(Unit) {
-        chosenMonth.bringIntoView(with(density) { Rect(0f, -FADE.toPx(), 1f, (ReceiptVaultSpacing.touchTarget + FADE).toPx()) })
+        chosenMonth.bringIntoView(with(density) { Rect(0f, -FADE.toPx(), 1f, (ReceiptVaultSizes.touchTarget + FADE).toPx()) })
     }
     for (row in Month.entries.chunked(if (isLargeFont()) 3 else 4)) {
         Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

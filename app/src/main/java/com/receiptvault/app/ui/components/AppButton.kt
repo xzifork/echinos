@@ -31,7 +31,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.ui.theme.ReceiptVaultColors
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
-import com.receiptvault.app.ui.theme.ReceiptVaultSpacing
+import com.receiptvault.app.ui.theme.ReceiptVaultSizes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 
 /**
@@ -73,7 +73,7 @@ object AppButtonTestTags {
 enum class AppButtonSize(internal val height: Dp) {
     Regular(48.dp),
     Small(40.dp),
-    Capture(ReceiptVaultSpacing.captureButtonHeight),
+    Capture(ReceiptVaultSizes.captureButtonHeight),
 }
 
 /**
@@ -193,7 +193,7 @@ fun AppIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(ReceiptVaultSpacing.touchTarget),
+        modifier = modifier.size(ReceiptVaultSizes.touchTarget),
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = ReceiptVaultTheme.colors.ink,

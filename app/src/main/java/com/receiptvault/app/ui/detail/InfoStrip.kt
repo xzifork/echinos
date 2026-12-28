@@ -34,8 +34,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
@@ -63,6 +61,8 @@ import com.receiptvault.app.ui.asOneLine
 import com.receiptvault.app.ui.components.AppButton
 import com.receiptvault.app.ui.components.AppButtonSize
 import com.receiptvault.app.ui.components.AppButtonStyle
+import com.receiptvault.app.ui.components.GrabHandle
+import com.receiptvault.app.ui.components.Hairline
 import com.receiptvault.app.ui.components.MerchantText
 import com.receiptvault.app.ui.components.ReadStatusLine
 import com.receiptvault.app.ui.components.TotalText
@@ -71,6 +71,7 @@ import com.receiptvault.app.ui.components.markedValue
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.components.spokenValue
 import com.receiptvault.app.ui.components.text
+import com.receiptvault.app.ui.components.topHairline
 import com.receiptvault.app.ui.dayAdded
 import com.receiptvault.app.ui.fullDay
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -116,10 +117,7 @@ internal fun InfoStrip(
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(colors.surface)
-            .drawBehind {
-                val line = 1.dp.toPx()
-                drawLine(colors.hairline, Offset(0f, line / 2), Offset(size.width, line / 2), strokeWidth = line)
-            }
+            .topHairline(colors.hairline)
             // A tap anywhere outside a button toggles; a button's own tap is consumed before it gets here. Not a
             // `clickable`, so the panel's texts stay separate nodes instead of being merged.
             .pointerInput(Unit) { detectTapGestures(onTap = { currentOnExpandedChange(!currentExpanded) }) }
@@ -138,7 +136,7 @@ internal fun InfoStrip(
             )
             .padding(horizontal = 16.dp),
     ) {
-        GrabHandle()
+        Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) { GrabHandle(width = 32.dp) }
         val textScroll = rememberScrollState()
         Column(
             Modifier
@@ -183,13 +181,7 @@ internal fun InfoStrip(
                 )
             }
             if (expanded) {
-                Box(
-                    Modifier
-                        .padding(top = if (receipt.note != null) 10.dp else 0.dp, bottom = 6.dp)
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.hairline),
-                )
+                Hairline(Modifier.padding(top = if (receipt.note != null) 10.dp else 0.dp, bottom = 6.dp))
                 receipt.timeLines.forEach { TimeLineRow(it) }
             }
             if (trash != null) TrashBanner(trash)
@@ -473,18 +465,6 @@ private fun StripButtons(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GrabHandle() {
-    Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) {
-        Box(
-            Modifier
-                .size(width = 32.dp, height = 4.dp)
-                .clip(RoundedCornerShape(2.dp))
-                .background(ReceiptVaultTheme.colors.hairline),
-        )
     }
 }
 

@@ -31,7 +31,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -42,7 +42,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -116,18 +115,12 @@ fun JobSurface(
                     // The icon sits on the title's first line, also when a large font wraps the title.
                     val titleStyle = ReceiptVaultTheme.type.surfaceTitle
                     Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(bottom = 12.dp)) {
-                        Icon(
-                            painter = painterResource(icon),
-                            contentDescription = null,
-                            tint = when (tone) {
-                                JobTone.Normal -> colors.accent
-                                JobTone.Neutral -> colors.ink
-                                JobTone.Problem -> colors.red
-                            },
-                            modifier = Modifier
-                                .padding(top = firstLineInset(titleStyle.lineHeight, 26.dp))
-                                .size(26.dp),
-                        )
+                        val tint = when (tone) {
+                            JobTone.Normal -> colors.accent
+                            JobTone.Neutral -> colors.ink
+                            JobTone.Problem -> colors.red
+                        }
+                        FirstLineIcon(icon, size = 26.dp, tint = tint, lineHeight = titleStyle.lineHeight)
                         Spacer(Modifier.width(12.dp))
                         Text(
                             text = title,
@@ -153,40 +146,6 @@ fun JobSurface(
             verticalAlignment = Alignment.CenterVertically,
             content = bottomBar,
         )
-    }
-}
-
-/**
- * A surface's two bottom buttons: side by side with equal widths, [dismiss] on the left and [confirm] on the right,
- * when both labels fit in half the width; otherwise stacked full-width, confirm on top and dismiss at the bottom (the
- * button nearest the thumb is the harmless one).
- */
-@Composable
-fun SurfaceButtons(dismiss: @Composable () -> Unit, confirm: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Layout(contents = listOf(dismiss, confirm), modifier = modifier.fillMaxWidth()) { (dismissList, confirmList), constraints ->
-        val dismissMeasurable = dismissList.single()
-        val confirmMeasurable = confirmList.single()
-        val width = constraints.maxWidth
-        val gap = 10.dp.roundToPx()
-        val half = (width - gap) / 2
-        val fits = dismissMeasurable.maxIntrinsicWidth(Constraints.Infinity) <= half &&
-            confirmMeasurable.maxIntrinsicWidth(Constraints.Infinity) <= half
-        if (fits) {
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(half))
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(half))
-            val height = maxOf(dismissPlaceable.height, confirmPlaceable.height)
-            layout(width, height) {
-                dismissPlaceable.placeRelative(0, (height - dismissPlaceable.height) / 2)
-                confirmPlaceable.placeRelative(width - half, (height - confirmPlaceable.height) / 2)
-            }
-        } else {
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(width))
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(width))
-            layout(width, confirmPlaceable.height + gap + dismissPlaceable.height) {
-                confirmPlaceable.placeRelative(0, 0)
-                dismissPlaceable.placeRelative(0, confirmPlaceable.height + gap)
-            }
-        }
     }
 }
 
@@ -261,9 +220,9 @@ internal fun jobProgress(stages: List<JobStage>): Float? {
 }
 
 /**
- * The numbered stage list: a 24 dp circle per stage (larger at large font sizes) (done: ✓ on the tray; current: its number on the accent;
- * upcoming: its number in a hairline ring), the label (current in ink 500, others in faded ink) and, under the current
- * stage, its [JobStage.detail] in tabular figures.
+ * The numbered stage list: a 24 dp circle per stage, larger at large font sizes (done: ✓ on the tray; current: its
+ * number on the accent; upcoming: its number in a hairline ring), the label (current in ink 500, others in faded ink)
+ * and, under the current stage, its [JobStage.detail] in tabular figures.
  */
 @Composable
 fun StageList(stages: List<JobStage>, modifier: Modifier = Modifier) {
@@ -332,56 +291,53 @@ fun StageList(stages: List<JobStage>, modifier: Modifier = Modifier) {
 }
 
 /**
- * How far down an icon of [iconSize] goes so it is centred on the first line of text with [lineHeight] beside it
- * (which grows with the font size, while the icon keeps its size).
+ * An [icon] beside text of [lineHeight], centred on its first line (which grows with the font size, while the icon keeps
+ * its [size]).
  */
 @Composable
-private fun firstLineInset(lineHeight: TextUnit, iconSize: Dp): Dp {
+private fun FirstLineIcon(@DrawableRes icon: Int, size: Dp, tint: Color, lineHeight: TextUnit) {
     val line = with(LocalDensity.current) { lineHeight.toDp() }
-    return ((line - iconSize) / 2).coerceAtLeast(0.dp)
+    Icon(
+        painter = painterResource(icon),
+        contentDescription = null,
+        tint = tint,
+        modifier = Modifier
+            .padding(top = ((line - size) / 2).coerceAtLeast(0.dp))
+            .size(size),
+    )
 }
 
 /** A card on the surface colour with a faded [icon] and [text] in ink ("Keep the app open. Leaving may stop it."). */
 @Composable
 fun NoticeCard(@DrawableRes icon: Int, text: String, modifier: Modifier = Modifier) {
-    val colors = ReceiptVaultTheme.colors
-    Row(
-        modifier
+    IconLine(
+        icon = icon,
+        iconSize = 20.dp,
+        gap = 10.dp,
+        text = text,
+        modifier = modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp)
             .clip(ReceiptVaultShapes.card)
-            .background(colors.surface)
+            .background(ReceiptVaultTheme.colors.surface)
             .padding(12.dp),
-        verticalAlignment = Alignment.Top,
-    ) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = colors.fadedInk,
-            modifier = Modifier
-                .padding(top = firstLineInset(ReceiptVaultTheme.type.body.lineHeight, 20.dp))
-                .size(20.dp),
-        )
-        Spacer(Modifier.width(10.dp))
-        Text(text = text, style = ReceiptVaultTheme.type.body, color = colors.ink, modifier = Modifier.weight(1f))
-    }
+    )
 }
 
 /** One short explanation line of a result, with a small faded [icon] ("Export again."). */
 @Composable
 fun JobLine(@DrawableRes icon: Int, text: String, modifier: Modifier = Modifier) {
+    IconLine(icon, iconSize = 18.dp, gap = 8.dp, text = text, modifier = modifier.fillMaxWidth().padding(vertical = 4.dp))
+}
+
+@Composable
+private fun IconLine(@DrawableRes icon: Int, iconSize: Dp, gap: Dp, text: String, modifier: Modifier) {
     val colors = ReceiptVaultTheme.colors
-    Row(modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.Top) {
-        Icon(
-            painterResource(icon),
-            contentDescription = null,
-            tint = colors.fadedInk,
-            modifier = Modifier
-                .padding(top = firstLineInset(ReceiptVaultTheme.type.body.lineHeight, 18.dp))
-                .size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(text = text, style = ReceiptVaultTheme.type.body, color = colors.ink, modifier = Modifier.weight(1f))
+    val style = ReceiptVaultTheme.type.body
+    Row(modifier, verticalAlignment = Alignment.Top) {
+        FirstLineIcon(icon, iconSize, colors.fadedInk, style.lineHeight)
+        Spacer(Modifier.width(gap))
+        Text(text = text, style = style, color = colors.ink, modifier = Modifier.weight(1f))
     }
 }
 

@@ -116,13 +116,7 @@ fun CaptureBar(
                     .align(Alignment.TopStart),
             )
         } else {
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(colors.hairline)
-                    .align(Alignment.TopStart),
-            )
+            Hairline(Modifier.align(Alignment.TopStart))
         }
     }
 }

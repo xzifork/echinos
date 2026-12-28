@@ -1,7 +1,6 @@
 package com.receiptvault.app.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -100,14 +99,7 @@ fun StatRows(rows: List<StatRow>, modifier: Modifier = Modifier) {
             .testTag(StatRowsTestTags.CARD),
     ) {
         rows.forEachIndexed { index, row ->
-            if (index > 0 && !row.indent) {
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(1.dp)
-                        .background(colors.hairline),
-                )
-            }
+            if (index > 0 && !row.indent) Hairline()
             StatRowLine(row)
         }
     }
@@ -117,12 +109,11 @@ fun StatRows(rows: List<StatRow>, modifier: Modifier = Modifier) {
 private fun StatRowLine(row: StatRow) {
     val colors = ReceiptVaultTheme.colors
     val body = ReceiptVaultTheme.type.body
-    val labelColor = when {
+    val color = when {
         row.warning -> colors.red
         row.indent -> colors.fadedInk
         else -> colors.ink
     }
-    val valueColor = if (row.warning) colors.red else labelColor
     val valueStyle = body.copy(
         fontWeight = if (row.indent && !row.warning) FontWeight.Medium else FontWeight.Bold,
         fontFeatureSettings = TABULAR_NUMBERS,
@@ -133,11 +124,11 @@ private fun StatRowLine(row: StatRow) {
                 Text(
                     text = row.label,
                     style = body.copy(fontFeatureSettings = TABULAR_NUMBERS),
-                    color = labelColor,
+                    color = color,
                     modifier = Modifier.padding(start = if (row.indent) 16.dp else 0.dp),
                 )
             },
-            { Text(text = row.value, style = valueStyle, color = valueColor, textAlign = TextAlign.End) },
+            { Text(text = row.value, style = valueStyle, color = color, textAlign = TextAlign.End) },
         ),
         modifier = Modifier
             .fillMaxWidth()

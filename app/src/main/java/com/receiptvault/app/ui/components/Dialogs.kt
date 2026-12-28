@@ -22,14 +22,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -254,39 +252,4 @@ fun DialogTitle(text: String, modifier: Modifier = Modifier) {
 @Composable
 fun DialogMessage(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = ReceiptVaultTheme.type.body, color = ReceiptVaultTheme.colors.fadedInk, modifier = modifier)
-}
-
-/**
- * Two dialog buttons: side by side at the end (dismiss left, confirm right) when both labels fit on one line, else
- * stacked full-width with confirm on top and dismiss at the bottom.
- */
-@Composable
-fun DialogButtons(dismiss: @Composable () -> Unit, confirm: @Composable () -> Unit, modifier: Modifier = Modifier) {
-    Layout(contents = listOf(dismiss, confirm), modifier = modifier.fillMaxWidth()) { (dismissList, confirmList), constraints ->
-        val dismissMeasurable = dismissList.single()
-        val confirmMeasurable = confirmList.single()
-        val width = constraints.maxWidth
-        val gap = 8.dp.roundToPx()
-        val dismissWidth = dismissMeasurable.maxIntrinsicWidth(Constraints.Infinity)
-        val confirmWidth = confirmMeasurable.maxIntrinsicWidth(Constraints.Infinity)
-        if (dismissWidth + gap + confirmWidth <= width) {
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(dismissWidth))
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(confirmWidth))
-            val height = maxOf(dismissPlaceable.height, confirmPlaceable.height)
-            layout(width, height) {
-                confirmPlaceable.placeRelative(width - confirmWidth, (height - confirmPlaceable.height) / 2)
-                dismissPlaceable.placeRelative(
-                    width - confirmWidth - gap - dismissWidth,
-                    (height - dismissPlaceable.height) / 2,
-                )
-            }
-        } else {
-            val confirmPlaceable = confirmMeasurable.measure(Constraints.fixedWidth(width))
-            val dismissPlaceable = dismissMeasurable.measure(Constraints.fixedWidth(width))
-            layout(width, confirmPlaceable.height + gap + dismissPlaceable.height) {
-                confirmPlaceable.placeRelative(0, 0)
-                dismissPlaceable.placeRelative(0, confirmPlaceable.height + gap)
-            }
-        }
-    }
 }

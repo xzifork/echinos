@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.ui.theme.ReceiptVaultShapes
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -98,7 +99,7 @@ fun CaptureSheet(
         scrimColor = colors.scrim,
         // The handle promises a swipe; a sheet that cannot be swiped away has none, and its content keeps the space.
         dragHandle = if (dismissible) {
-            { GrabHandle() }
+            { GrabHandle(width = 36.dp, Modifier.padding(top = 12.dp, bottom = 16.dp)) }
         } else {
             null
         },
@@ -131,12 +132,12 @@ fun CaptureSheet(
     }
 }
 
+/** The short bar at the top of what a finger can pull. */
 @Composable
-private fun GrabHandle() {
+internal fun GrabHandle(width: Dp, modifier: Modifier = Modifier) {
     Box(
-        Modifier
-            .padding(top = 12.dp, bottom = 16.dp)
-            .size(width = 36.dp, height = 4.dp)
+        modifier
+            .size(width = width, height = 4.dp)
             .clip(RoundedCornerShape(2.dp))
             .background(ReceiptVaultTheme.colors.hairline),
     )
