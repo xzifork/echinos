@@ -18,8 +18,8 @@ import com.receiptvault.app.ui.detail.ReceiptDetailViewModel
 import com.receiptvault.app.ui.home.HomeViewModel
 import com.receiptvault.app.ui.home.rememberPhotoPicker
 import com.receiptvault.app.ui.home.rememberScanLauncher
-import com.receiptvault.app.ui.trash.TrashViewModel
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
+import com.receiptvault.app.ui.trash.TrashViewModel
 import kotlinx.coroutines.Job
 
 class MainActivity : ComponentActivity() {
@@ -63,8 +63,8 @@ class MainActivity : ComponentActivity() {
                     onUnavailable = backupViewModel::onExportPickerUnavailable,
                 )
                 val showOpenScreen = rememberOpenScreen(
-                    onDocumentPicked = backupViewModel::onRestoreDocumentPicked,
-                    onUnavailable = backupViewModel::onRestorePickerUnavailable,
+                    onDocumentPicked = backupViewModel::onImportDocumentPicked,
+                    onUnavailable = backupViewModel::onImportPickerUnavailable,
                 )
                 AppContent(
                     databaseStatus = databaseStatus,

@@ -27,8 +27,8 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEntity
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.testutil.clearFileProviderRootCache
 import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes

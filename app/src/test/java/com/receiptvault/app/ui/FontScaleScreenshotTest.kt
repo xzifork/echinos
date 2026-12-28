@@ -437,9 +437,9 @@ class FontScaleScreenshotTest {
     /** The import's stages and amount wrap, never cut; Cancel stays at the bottom. */
     @Test
     @Config(qualifiers = NARROW_PHONE)
-    fun font200_narrow_restore_progress() {
-        backupSurface(BackupSamples.restoreProgress)
-        capture("font200_narrow_restore_progress")
+    fun font200_narrow_import_progress() {
+        backupSurface(BackupSamples.importProgress)
+        capture("font200_narrow_import_progress")
     }
 
     @Test
@@ -456,9 +456,9 @@ class FontScaleScreenshotTest {
     }
 
     @Test
-    fun font200_restore_done() {
-        backupSurface(BackupSamples.restoreDone)
-        capture("font200_restore_done")
+    fun font200_import_done() {
+        backupSurface(BackupSamples.importDone)
+        capture("font200_import_done")
     }
 
     /** Every state of export and import at 200 %, so their corresponding states can be compared side by side. */
@@ -487,59 +487,59 @@ class FontScaleScreenshotTest {
     }
 
     @Test
-    fun font200_restore_reading() {
-        backupSurface(BackupSamples.restoreReading)
-        captureScreen("font200_restore_reading")
+    fun font200_import_reading() {
+        backupSurface(BackupSamples.importReading)
+        captureScreen("font200_import_reading")
     }
 
     @Test
-    fun font200_restore_preview() {
-        backupSurface(BackupSamples.restorePreview)
-        capture("font200_restore_preview")
+    fun font200_import_preview() {
+        backupSurface(BackupSamples.importPreview)
+        capture("font200_import_preview")
     }
 
     @Test
-    fun font200_restore_preview_nothing() {
-        backupSurface(BackupSamples.restorePreviewNothing)
-        capture("font200_restore_preview_nothing")
+    fun font200_import_preview_nothing() {
+        backupSurface(BackupSamples.importPreviewNothing)
+        capture("font200_import_preview_nothing")
     }
 
     @Test
-    fun font200_restore_checking() {
-        backupSurface(BackupSamples.restoreChecking)
-        capture("font200_restore_checking")
+    fun font200_import_checking() {
+        backupSurface(BackupSamples.importChecking)
+        capture("font200_import_checking")
     }
 
     @Test
-    fun font200_restore_progress() {
-        backupSurface(BackupSamples.restoreProgress)
-        capture("font200_restore_progress")
+    fun font200_import_progress() {
+        backupSurface(BackupSamples.importProgress)
+        capture("font200_import_progress")
     }
 
     @Test
-    fun font200_restore_cancelled() {
-        backupSurface(BackupSamples.restoreCancelled)
-        capture("font200_restore_cancelled")
+    fun font200_import_cancelled() {
+        backupSurface(BackupSamples.importCancelled)
+        capture("font200_import_cancelled")
     }
 
     @Test
-    fun font200_restore_error_newer() {
+    fun font200_import_error_newer() {
         backupSurface(BackupSamples.errorNewer)
-        capture("font200_restore_error_newer")
+        capture("font200_import_error_newer")
     }
 
     @Test
-    fun font200_restore_error_no_space() {
+    fun font200_import_error_no_space() {
         backupSurface(BackupSamples.errorNoSpace)
-        capture("font200_restore_error_no_space")
+        capture("font200_import_error_no_space")
     }
 
     /** On a narrow phone at 200 % the preview's Cancel and Import still fit side by side, neither cut. */
     @Test
     @Config(qualifiers = NARROW_PHONE)
-    fun font200_narrow_restore_preview() {
-        backupSurface(BackupSamples.restorePreview)
-        capture("font200_narrow_restore_preview")
+    fun font200_narrow_import_preview() {
+        backupSurface(BackupSamples.importPreview)
+        capture("font200_narrow_import_preview")
     }
 
     /** The content scrolls and "Close app" stays at the bottom. */

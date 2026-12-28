@@ -12,7 +12,7 @@ import java.time.format.DateTimeFormatter
  *
  * Format: ISO-8601 with exactly three fraction digits and an offset, `2026-11-20T18:41:07.000-05:00`; offset zero is
  * written `Z`. Years 0001–9999. Every value round-trips to the same epoch milliseconds, so `captured_at == added_at`
- * (an import without a photo time) stays exactly true after a restore.
+ * (an import without a photo time) stays exactly true after an import.
  */
 object TimeCodec {
 

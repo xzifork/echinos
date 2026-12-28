@@ -10,8 +10,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.TrashedRef
@@ -529,17 +529,17 @@ class ArchiveExportTest {
             assertEquals("receipts/$intact/1.jpg", ArchiveFormat.pageEntryName(intact, 0, entry.page.extension))
         }
 
-        // The archive is restorable: on an empty phone both receipts come back with the pages the backup holds.
+        // The archive can be imported: on an empty phone both receipts come back with the pages the backup holds.
         val emptyPhone = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         try {
             context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
-            val restorer = ArchiveRestorer(
+            val importer = ArchiveImporter(
                 ReceiptRepository(emptyPhone.receiptDao(), files, ReceiptStager(files, context.contentResolver), clock),
                 files,
                 docs.documents,
                 clock,
             )
-            val summary = runBlocking { restorer.restore(docs.uri("backup.zip"), CancelSignal()) {} }
+            val summary = runBlocking { importer.import(docs.uri("backup.zip"), CancelSignal()) {} }
             assertEquals(2, summary.added)
             assertEquals(0, summary.failed)
             assertEquals(1, emptyPhone.pagesOfReceipt(emptyPhone.findReceiptByUuid(intact)!!.id).size)

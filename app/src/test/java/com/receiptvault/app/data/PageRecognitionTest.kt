@@ -16,7 +16,7 @@ import com.receiptvault.app.data.archive.ArchiveJobs
 import com.receiptvault.app.data.archive.ArchiveRefusedException
 import com.receiptvault.app.data.archive.CancelSignal
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestoreRefusal
+import com.receiptvault.app.data.archive.ImportRefusal
 import com.receiptvault.app.testutil.ArchiveTestVault
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
@@ -548,11 +548,11 @@ class PageRecognitionTest {
         val refused = runCatching {
             runBlocking {
                 withTimeout(30_000) {
-                    vault.restorer(awaitRecognitionIdle = wait, recognitionWaitMs = 300).restore(full, CancelSignal()) {}
+                    vault.importer(awaitRecognitionIdle = wait, recognitionWaitMs = 300).import(full, CancelSignal()) {}
                 }
             }
         }.exceptionOrNull()
-        assertEquals(RestoreRefusal.RECOGNITION_STUCK, (refused as ArchiveRefusedException).reason)
+        assertEquals(ImportRefusal.RECOGNITION_STUCK, (refused as ArchiveRefusedException).reason)
         assertTrue(vault.database.allReceipts().isEmpty())
         assertTrue(vault.fileListing().isEmpty())
     }
@@ -578,7 +578,7 @@ class PageRecognitionTest {
             withTimeout(30_000) { reading.await() }
             archiveJob.set(true)
             val import = async(Dispatchers.Default) {
-                vault.restorer(awaitRecognitionIdle = recognition::awaitNoPageInFlight).restore(full, CancelSignal()) {}
+                vault.importer(awaitRecognitionIdle = recognition::awaitNoPageInFlight).import(full, CancelSignal()) {}
             }
             delay(500)
             assertEquals("Nothing staged or added while page 42 is read", filesBefore, vault.fileListing())
@@ -695,7 +695,7 @@ class PageRecognitionTest {
         val jobs = ArchiveJobs(
             scope,
             vault.exporter(recognition::awaitNoPageInFlight, recognitionWaitMs = 300),
-            vault.restorer(),
+            vault.importer(),
             onRecognitionStuck = { stuckFlag.set(true) },
         )
         assertTrue(jobs.startExport(vault.document("backup.zip", byteArrayOf(7, 7, 7))))

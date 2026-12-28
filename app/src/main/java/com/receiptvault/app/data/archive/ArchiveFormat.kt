@@ -18,13 +18,13 @@ import com.receiptvault.app.data.StoredValues
  * receipts.json                  every receipt and its pages
  * receipts/<uuid>/<n>.<ext>      page n (1-based) of a receipt, the stored file byte for byte (STORED)
  * ```
- * Entries are written in exactly this order, so restore can read the archive as a stream.
+ * Entries are written in exactly this order, so import can read the archive as a stream.
  */
 object ArchiveFormat {
     /** `format` in manifest.json: tells a backup from any other ZIP. */
     const val FORMAT_ID = "receipt-vault-archive"
 
-    /** The only version the writer writes; restore accepts 1 through this one. */
+    /** The only version the writer writes; import accepts 1 through this one. */
     const val CURRENT_VERSION = 2
 
     const val README_ENTRY = "README.txt"
@@ -38,13 +38,13 @@ object ArchiveFormat {
     /** manifest.json is read whole into memory; larger means damaged. */
     const val MANIFEST_MAX_BYTES: Long = 64L * 1024
 
-    /** receipts.json above this (about 60,000 receipts) is refused by restore, so the export refuses to write it. */
+    /** receipts.json above this (about 60,000 receipts) is refused by import, so the export refuses to write it. */
     const val RECEIPTS_JSON_MAX_BYTES: Long = 64L * 1024 * 1024
 
-    /** All entries a restore reads through without using them (README, directories, unknown) together. */
+    /** All entries an import reads through without using them (README, directories, unknown) together. */
     const val SKIPPED_MAX_BYTES: Long = 16L * 1024 * 1024
 
-    /** Free storage a restore always leaves on top of what it writes. */
+    /** Free storage an import always leaves on top of what it writes. */
     const val FREE_SPACE_HEADROOM_BYTES: Long = 100L * 1000 * 1000
 
     // manifest.json keys.
@@ -102,15 +102,15 @@ object ArchiveFormat {
      * deciding how backups treat it.
      */
     val COLUMN_MAPPING: Map<String, String> = mapOf(
-        "receipts.id" to "not exported (local row id); sets the order of \"receipts\"; a new id on restore",
+        "receipts.id" to "not exported (local row id); sets the order of \"receipts\"; a new id on import",
         "receipts.uuid" to "\"uuid\"",
         "receipts.captured_at" to "the instant of \"captured_at\"",
         "receipts.captured_utc_offset_min" to "the offset of \"captured_at\"",
         "receipts.added_at" to "\"added_at\" (UTC)",
         "receipts.source" to "\"source\"",
-        "receipts.note" to "\"note\" (restored through StoredValues.note)",
+        "receipts.note" to "\"note\" (imported through StoredValues.note)",
         "receipts.updated_at" to "\"updated_at\" (UTC)",
-        "receipts.deleted_at" to "\"deleted_at\" (UTC) or null; an expired one is not restored",
+        "receipts.deleted_at" to "\"deleted_at\" (UTC) or null; an expired one is not imported",
         "receipts.extracted_merchant" to "not exported (found again from the image); NULL on import",
         "receipts.extracted_date" to "not exported (found again from the image); NULL on import",
         "receipts.extracted_total" to "not exported (found again from the image); NULL on import",

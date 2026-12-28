@@ -2,7 +2,7 @@ package com.receiptvault.app.ui.backup
 
 import androidx.annotation.StringRes
 import com.receiptvault.app.R
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportSummary
 import com.receiptvault.app.ui.components.StatLine
 import com.receiptvault.app.ui.components.countLine
 import com.receiptvault.app.ui.components.valueLine
@@ -49,7 +49,7 @@ fun exportSavedLines(state: BackupDialogState.ExportSaved, texts: StatTexts): Li
  * export's), then "Already on this phone" and "Couldn't add" (red) when they are not zero. After a Cancel ("Import
  * cancelled") only "Added": the receipts added until then.
  */
-fun restoreDoneLines(summary: RestoreSummary, texts: StatTexts): List<StatLine> {
+fun importDoneLines(summary: ImportSummary, texts: StatTexts): List<StatLine> {
     if (summary.cancelled) return listOf(countLine(texts.label(StatLabel.ADDED), summary.added.toLong(), always = true))
     return listOf(
         countLine(

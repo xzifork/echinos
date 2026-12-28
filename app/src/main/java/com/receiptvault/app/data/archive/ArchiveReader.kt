@@ -12,7 +12,7 @@ import java.util.zip.ZipException
 import java.util.zip.ZipInputStream
 
 /** Why a whole file is refused. [code] is for a report. */
-enum class RestoreRefusal(val code: String) {
+enum class ImportRefusal(val code: String) {
     /** Not a ZIP stream, a foreign ZIP, or the wrong `format`. */
     NOT_BACKUP("restore-not-backup"),
 
@@ -37,10 +37,10 @@ enum class RestoreRefusal(val code: String) {
 
 /** The whole file is refused; nothing on the phone was changed. */
 class ArchiveRefusedException(
-    val reason: RestoreRefusal,
+    val reason: ImportRefusal,
     message: String,
     cause: Throwable? = null,
-    /** For [RestoreRefusal.NO_SPACE]: how many more bytes must be freed. */
+    /** For [ImportRefusal.NO_SPACE]: how many more bytes must be freed. */
     val bytesToFree: Long = 0,
 ) : IOException(message, cause)
 
@@ -113,11 +113,11 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
     private fun classifyIndexFailure(e: Throwable): Throwable = when (e) {
         is ArchiveRefusedException -> e
-        is SourceReadException -> ArchiveRefusedException(RestoreRefusal.UNREADABLE, "The file could not be read", e.cause)
-        is SecurityException -> ArchiveRefusedException(RestoreRefusal.UNREADABLE, "No permission to read the file", e)
-        is ArchiveStreamBrokenException -> ArchiveRefusedException(RestoreRefusal.DAMAGED, e.message ?: "Broken", e)
+        is SourceReadException -> ArchiveRefusedException(ImportRefusal.UNREADABLE, "The file could not be read", e.cause)
+        is SecurityException -> ArchiveRefusedException(ImportRefusal.UNREADABLE, "No permission to read the file", e)
+        is ArchiveStreamBrokenException -> ArchiveRefusedException(ImportRefusal.DAMAGED, e.message ?: "Broken", e)
         // ZipException, EOFException (a truncated file), malformed names and anything else of the ZIP structure.
-        is IOException, is IllegalArgumentException -> ArchiveRefusedException(RestoreRefusal.DAMAGED, "Damaged index", e)
+        is IOException, is IllegalArgumentException -> ArchiveRefusedException(ImportRefusal.DAMAGED, "Damaged index", e)
         else -> e
     }
 
@@ -160,7 +160,7 @@ class ArchiveReader(private val limits: Limits = Limits()) {
             if (strict && !readmeSeen) throw notBackup("No README.txt")
 
             val manifestBytes = readSmallEntry(limits.manifestMaxBytes)
-                ?: throw ArchiveRefusedException(RestoreRefusal.DAMAGED, "manifest.json is too large")
+                ?: throw ArchiveRefusedException(ImportRefusal.DAMAGED, "manifest.json is too large")
             val manifest = ArchiveJson.readManifest(manifestBytes)
 
             entry = zip.nextEntry ?: throw damaged("No receipts.json")
@@ -442,15 +442,15 @@ class ArchiveReader(private val limits: Limits = Limits()) {
 
         private fun add(n: Long) {
             count += n
-            if (count > cap) throw ArchiveRefusedException(RestoreRefusal.DAMAGED, "receipts.json is larger than $cap bytes")
+            if (count > cap) throw ArchiveRefusedException(ImportRefusal.DAMAGED, "receipts.json is larger than $cap bytes")
         }
     }
 
     companion object {
         private const val BUFFER_BYTES = 64 * 1024
 
-        private fun notBackup(message: String) = ArchiveRefusedException(RestoreRefusal.NOT_BACKUP, message)
+        private fun notBackup(message: String) = ArchiveRefusedException(ImportRefusal.NOT_BACKUP, message)
 
-        private fun damaged(message: String) = ArchiveRefusedException(RestoreRefusal.DAMAGED, message)
+        private fun damaged(message: String) = ArchiveRefusedException(ImportRefusal.DAMAGED, message)
     }
 }

@@ -17,7 +17,7 @@ class BackupUi(
 )
 
 /** What the open screen offers: ZIP files, also when a provider reports them as generic binary data. */
-val RESTORE_MIME_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream")
+val IMPORT_MIME_TYPES = arrayOf("application/zip", "application/x-zip-compressed", "application/x-zip", "application/octet-stream")
 
 /**
  * Android's "save as" screen for a backup (the Storage Access Framework): the owner chooses where it goes; the app never
@@ -28,11 +28,11 @@ fun rememberSaveScreen(onDocumentCreated: (Uri?) -> Unit, onUnavailable: () -> U
     rememberSystemScreen(ActivityResultContracts.CreateDocument("application/zip"), onDocumentCreated, onUnavailable)
 
 /**
- * Android's "open" screen for a backup ([RESTORE_MIME_TYPES]). [onDocumentPicked] receives the picked document, or null
+ * Android's "open" screen for a backup ([IMPORT_MIME_TYPES]). [onDocumentPicked] receives the picked document, or null
  * after Back. The read grant lasts while MainActivity's task exists; no persistable grant is taken.
  */
 @Composable
 fun rememberOpenScreen(onDocumentPicked: (Uri?) -> Unit, onUnavailable: () -> Unit): () -> Unit {
     val open = rememberSystemScreen(ActivityResultContracts.OpenDocument(), onDocumentPicked, onUnavailable)
-    return remember(open) { { open(RESTORE_MIME_TYPES) } }
+    return remember(open) { { open(IMPORT_MIME_TYPES) } }
 }

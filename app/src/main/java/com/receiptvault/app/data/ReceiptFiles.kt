@@ -27,7 +27,7 @@ import java.util.UUID
  * left alone, because a sweep would delete every image if the database were ever empty or unreadable ("leak rather than
  * lose"). A receipt directory is only ever deleted by a running delete, by the cleanup of a failed save, when finishing
  * a delete the user confirmed (a marker exists), or by an import's leftover rule for the one uuid it commits, when
- * every file in it is byte-identical to a page it commits ([ReceiptRepository.commitRestoredReceipt]).
+ * every file in it is byte-identical to a page it commits ([ReceiptRepository.commitImportedReceipt]).
  *
  * Every recursive delete goes through one walk that never follows symbolic links ([FileTrees.deleteTree]): a link
  * is deleted as a link, never its target.

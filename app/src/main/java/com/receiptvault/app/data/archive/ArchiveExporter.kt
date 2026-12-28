@@ -86,7 +86,7 @@ sealed interface ExportResult {
  * 3. Write: first it waits until text recognition reads no page ([awaitRecognitionIdle]; a crash there would leave
  *    neither the earlier backup nor this one); then README.txt, manifest.json, receipts.json (streamed), then each image
  *    STORED; each copy's SHA-256 must equal the first read's. Permanent deletes resume after the last image.
- * 4. Check: the whole document is read back: the same length and SHA-256 as written, and the restore reader (strict)
+ * 4. Check: the whole document is read back: the same length and SHA-256 as written, and the import's reader (strict)
  *    finds exactly the written index and images.
  *
  * Any failure or Cancel deletes the unfinished document (best effort) and reports [ExportResult.Failed]. A document that
@@ -105,7 +105,7 @@ class ArchiveExporter(
     /** The README copied into every archive ([ArchiveFormat.README_ASSET]). */
     private val readme: () -> ByteArray,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-    /** receipts.json above this fails the export (restore would refuse it); lowered only by tests. */
+    /** receipts.json above this fails the export (import would refuse it); lowered only by tests. */
     private val receiptsJsonMaxBytes: Long = ArchiveFormat.RECEIPTS_JSON_MAX_BYTES,
     /** Opens a page file for the copy into the archive (its second read); replaceable only by tests. */
     private val openForCopy: (File) -> InputStream = ::FileInputStream,
@@ -312,7 +312,7 @@ class ArchiveExporter(
         return FileRead(size, crc.value, FileTrees.sha256Hex(digest))
     }
 
-    /** Writes receipts.json. Above its size limit the export fails, because restore would refuse the file. */
+    /** Writes receipts.json. Above its size limit the export fails, because import would refuse the file. */
     private fun writeReceipts(out: OutputStream, receipts: List<ArchiveReceipt>) = try {
         ArchiveJson.writeReceipts(CappedOutputStream(out, receiptsJsonMaxBytes), receipts)
     } catch (e: CappedOutputStream.TooLargeException) {

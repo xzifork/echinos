@@ -151,7 +151,7 @@ private const val RECEIPT_TYPE = "receipt"
 
 /**
  * The list: the search field, or the app's name while there are no receipts, with one ⋮ button whose menu has Export
- * ([onExportClick]), Import ([onRestoreClick]) and Trash ([onTrashClick]); the receipts (none in the trash) under sticky headers, "Last added"
+ * ([onExportClick]), Import ([onImportBackupClick]) and Trash ([onTrashClick]); the receipts (none in the trash) under sticky headers, "Last added"
  * and the months, with day stubs ([receiptListItems]); the capture bar at the bottom (Photos, Scan, the saving line)
  * and short messages just above it. Tapping a row opens the receipt. During a [search] the results take the list's place,
  * and the filters stand above the capture bar. Stateless apart from whether the menu is open and where the lists are
@@ -198,7 +198,7 @@ fun HomeScreen(
     onScrolledToReceipt: (uuid: String) -> Unit = {},
     onTrashClick: () -> Unit = {},
     onExportClick: () -> Unit = {},
-    onRestoreClick: () -> Unit = {},
+    onImportBackupClick: () -> Unit = {},
     backupEnabled: Boolean = true,
     blockingProblem: HomeBlockingProblem? = null,
     onBlockingProblemOk: () -> Unit = {},
@@ -257,7 +257,7 @@ fun HomeScreen(
                     onOpenChange = { menuOpen = it },
                     backupEnabled = backupEnabled,
                     onExportClick = onExportClick,
-                    onImportClick = onRestoreClick,
+                    onImportClick = onImportBackupClick,
                     onTrashClick = onTrashClick,
                 )
             }

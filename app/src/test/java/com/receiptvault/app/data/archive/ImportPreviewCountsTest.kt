@@ -21,14 +21,14 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 /**
- * The import's preview: [ArchiveRestorer.check] counts the receipts the import will add (also those going into the
+ * The import's preview: [ArchiveImporter.check] counts the receipts the import will add (also those going into the
  * trash) and those already on this phone, exactly as the import's result later counts them; receipts whose 30 days in
  * the file's trash are over are in neither. It writes nothing: the database, every file below filesDir and the picked
  * document stay exactly as they were.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class RestorePreviewCountsTest {
+class ImportPreviewCountsTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val clock = MutableClock(Instant.parse("2026-11-25T14:00:00Z"))
@@ -45,7 +45,7 @@ class RestorePreviewCountsTest {
     }
 
     /** Runs [ArchiveTestVault.check] and asserts that the database, filesDir and the document are unchanged. */
-    private fun checkWritesNothing(uri: Uri): RestorePreview {
+    private fun checkWritesNothing(uri: Uri): ImportPreview {
         val rows = vault.snapshot()
         val files = vault.fileListing()
         val document = vault.docs.file(uri).readBytes()
@@ -62,8 +62,8 @@ class RestorePreviewCountsTest {
     }
 
     /** The import's result counts what the preview said. */
-    private fun assertImportMatches(preview: RestorePreview, uri: Uri): RestoreSummary {
-        val summary = vault.restore(uri)
+    private fun assertImportMatches(preview: ImportPreview, uri: Uri): ImportSummary {
+        val summary = vault.importBackup(uri)
         assertEquals(preview.toAdd, summary.added)
         assertEquals(preview.present, summary.present)
         assertEquals(0, summary.failed)
@@ -90,7 +90,7 @@ class RestorePreviewCountsTest {
 
         val preview = checkWritesNothing(backup)
 
-        assertEquals(RestorePreview(preview.exportedAt, toAdd = 1, present = 2), preview)
+        assertEquals(ImportPreview(preview.exportedAt, toAdd = 1, present = 2), preview)
         assertEquals(4, exported.receiptCount)
         assertImportMatches(preview, backup)
     }
@@ -130,7 +130,7 @@ class RestorePreviewCountsTest {
     @Test
     fun theSameFileAgain_hasNothingToAdd() {
         val uri = vault.document("format-v1.zip", fixture)
-        assertEquals(RestoreSummary(added = 5, addedToTrash = 1), vault.restore(uri))
+        assertEquals(ImportSummary(added = 5, addedToTrash = 1), vault.importBackup(uri))
 
         val preview = checkWritesNothing(uri)
 

@@ -24,8 +24,8 @@ import java.nio.charset.CodingErrorAction
  * Reading is strict: every key is required, every value has exactly its type (`peek()` before every value, so a quoted
  * number is never accepted as a number), unknown and duplicate keys are refused, only whitespace may follow the
  * value, and UTF-8 is decoded with malformed input reported, never replaced. `skipValue()` is never used on archive
- * input. Any violation throws [ArchiveRefusedException] with [RestoreRefusal.DAMAGED] (or, for the manifest's
- * identity and version, [RestoreRefusal.NOT_BACKUP] and [RestoreRefusal.NEWER]).
+ * input. Any violation throws [ArchiveRefusedException] with [ImportRefusal.DAMAGED] (or, for the manifest's
+ * identity and version, [ImportRefusal.NOT_BACKUP] and [ImportRefusal.NEWER]).
  *
  * I/O errors of the underlying stream are not caught here; [ArchiveReader] classifies them.
  */
@@ -111,7 +111,7 @@ object ArchiveJson {
     }
 
     /**
-     * Whether [receipt] can be written so that restore accepts it: a canonical uuid, a known source, times the format
+     * Whether [receipt] can be written so that import accepts it: a canonical uuid, a known source, times the format
      * can hold, a note that is valid UTF-16 (no lone surrogate, which UTF-8 cannot encode), and pages with canonical,
      * unique ids, known extensions, a size above zero and a SHA-256. Its values are not checked, because an invalid one
      * must never leave out the whole receipt: the exporter takes them from [exportedValues].
@@ -132,7 +132,7 @@ object ArchiveJson {
     /**
      * Parses [bytes] (the whole manifest, at most [ArchiveFormat.MANIFEST_MAX_BYTES]). First into name/value pairs,
      * then checks `format` and `format_version`, and only then the other fields, so a newer manifest with new fields is
-     * reported as [RestoreRefusal.NEWER], never as damaged.
+     * reported as [ImportRefusal.NEWER], never as damaged.
      */
     fun readManifest(bytes: ByteArray): ArchiveManifest {
         val pairs = parsing("manifest.json") {
@@ -143,14 +143,14 @@ object ArchiveJson {
         }
         val format = pairs.single(ArchiveFormat.KEY_FORMAT)
         if (format !is JsonValue.Str || format.value != ArchiveFormat.FORMAT_ID) {
-            throw ArchiveRefusedException(RestoreRefusal.NOT_BACKUP, "manifest.json has no Receipt Vault format id")
+            throw ArchiveRefusedException(ImportRefusal.NOT_BACKUP, "manifest.json has no Receipt Vault format id")
         }
         val versionValue = pairs.single(ArchiveFormat.KEY_FORMAT_VERSION)
             ?: throw damaged("format_version is missing")
         val version = (versionValue as? JsonValue.Num)?.literal?.let(::integerOrNull)
             ?: throw damaged("format_version is not an integer")
         if (version > ArchiveFormat.CURRENT_VERSION) {
-            throw ArchiveRefusedException(RestoreRefusal.NEWER, "format_version $version is newer than ${ArchiveFormat.CURRENT_VERSION}")
+            throw ArchiveRefusedException(ImportRefusal.NEWER, "format_version $version is newer than ${ArchiveFormat.CURRENT_VERSION}")
         }
         if (version < 1) throw damaged("format_version $version is invalid")
         if (pairs.duplicates.isNotEmpty()) throw damaged("Duplicate keys in manifest.json: ${pairs.duplicates}")
@@ -458,5 +458,5 @@ object ArchiveJson {
         if (INTEGER.matches(literal)) literal.toLongOrNull() else null
 
     private fun damaged(message: String, cause: Throwable? = null) =
-        ArchiveRefusedException(RestoreRefusal.DAMAGED, message, cause)
+        ArchiveRefusedException(ImportRefusal.DAMAGED, message, cause)
 }

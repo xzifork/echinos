@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -28,14 +29,13 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestoreRefusal
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportRefusal
+import com.receiptvault.app.data.archive.ImportSummary
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
@@ -131,7 +131,7 @@ class BackupSurfaceTest {
     }
 
     private val exportProgress = BackupDialogState.Progress(
-        restore = false,
+        isImport = false,
         phase = BackupPhase.WRITING,
         fraction = 0.5f,
         sizeDone = "120 MB",
@@ -156,7 +156,7 @@ class BackupSurfaceTest {
 
     @Test
     fun exportProgress_beforeItsFirstReport_isTheFirstStage_withoutAnAmount() {
-        show(BackupDialogState.Progress(restore = false, phase = BackupPhase.READING_RECEIPTS, fraction = null))
+        show(BackupDialogState.Progress(isImport = false, phase = BackupPhase.READING_RECEIPTS, fraction = null))
 
         composeRule.onNodeWithTag(BackupTestTags.PHASE).assertTextContains("Reading receipts")
         assertNoText(" of ")
@@ -217,7 +217,7 @@ class BackupSurfaceTest {
     }
 
     @Test
-    fun restoreProgress_addingCountsReceipts_afterTheCheckingStage() {
+    fun importProgress_addingCountsReceipts_afterTheCheckingStage() {
         show(BackupDialogState.Progress(true, BackupPhase.ADDING, 0.27f, done = 57, total = 214))
 
         title().assertTextEquals("Importing")
@@ -229,7 +229,7 @@ class BackupSurfaceTest {
     }
 
     @Test
-    fun restoreProgress_checkingShowsTheSizes() {
+    fun importProgress_checkingShowsTheSizes() {
         show(BackupDialogState.Progress(true, BackupPhase.CHECKING, 0.5f, sizeDone = "205 MB", sizeTotal = "409 MB"))
 
         composeRule.onNodeWithTag(BackupTestTags.PHASE)
@@ -275,7 +275,7 @@ class BackupSurfaceTest {
 
     @Test
     fun thePreview_showsTheDateAndTheCounts_cancelAndImportCallBack() {
-        show(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 12, present = 40))
+        show(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 12, present = 40))
 
         title().assertTextEquals("Import this file?")
         assertText("Exported 3 Dec 2026")
@@ -295,18 +295,18 @@ class BackupSurfaceTest {
 
     @Test
     fun thePreview_singular_andNothingAlreadyHere() {
-        show(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 1, present = 0))
+        show(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 1, present = 0))
 
         assertText("Adds 1 receipt.")
         assertNoText("already")
 
-        update(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 2, present = 1))
+        update(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 2, present = 1))
         assertText("Adds 2 receipts. 1 is already on this phone.")
     }
 
     @Test
     fun thePreview_backIsCancel_andNeverReachesTheScreenBeneath() {
-        show(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 12, present = 40))
+        show(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 12, present = 40))
 
         pressBack()
 
@@ -319,7 +319,7 @@ class BackupSurfaceTest {
         // The second tap of a double tap on the reading stage's Cancel must not press Import.
         show(BackupDialogState.ReadingFile)
         composeRule.mainClock.autoAdvance = false
-        update(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 12, present = 40))
+        update(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 12, present = 40))
         composeRule.mainClock.advanceTimeBy(100)
         composeRule.onNodeWithTag(BackupTestTags.IMPORT).performClick()
         composeRule.mainClock.advanceTimeBy(100)
@@ -333,7 +333,7 @@ class BackupSurfaceTest {
 
     @Test
     fun nothingToImport_showsTheDateAndWhatIsHere_withOkOnly() {
-        show(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 0, present = 52))
+        show(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 0, present = 52))
 
         title().assertTextEquals("Nothing to import")
         assertText("Exported 3 Dec 2026")
@@ -344,10 +344,10 @@ class BackupSurfaceTest {
         assertEquals(1, oks)
         assertEquals(0, imports)
 
-        update(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 0, present = 1))
+        update(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 0, present = 1))
         assertText("The file's 1 receipt is already on this phone.")
         // A file with nothing in it (or only expired trash receipts): the date alone.
-        update(BackupDialogState.RestoreQuestion("3 Dec 2026", toAdd = 0, present = 0))
+        update(BackupDialogState.ImportQuestion("3 Dec 2026", toAdd = 0, present = 0))
         title().assertTextEquals("Nothing to import")
         assertNoText("already")
     }
@@ -419,7 +419,7 @@ class BackupSurfaceTest {
 
     @Test
     fun importDone_everyRow_noHintLine_andDone() {
-        show(BackupDialogState.RestoreDone(RestoreSummary(added = 3, addedToTrash = 1, present = 117, failed = 2)))
+        show(BackupDialogState.ImportDone(ImportSummary(added = 3, addedToTrash = 1, present = 117, failed = 2)))
 
         title().assertTextEquals("Import finished")
         assertEquals(listOf("Added 3", "In the trash 1", "Already on this phone 117", "Couldn't add 2"), rows())
@@ -434,20 +434,20 @@ class BackupSurfaceTest {
 
     @Test
     fun importDone_theSameFileAgain_alwaysSaysAdded() {
-        show(BackupDialogState.RestoreDone(RestoreSummary(present = 2)))
+        show(BackupDialogState.ImportDone(ImportSummary(present = 2)))
 
         title().assertTextEquals("Import finished")
         assertEquals(listOf("Added 0", "Already on this phone 2"), rows())
         assertNoText("another copy")
 
-        update(BackupDialogState.RestoreDone(RestoreSummary()))
+        update(BackupDialogState.ImportDone(ImportSummary()))
         title().assertTextEquals("Import finished")
         assertEquals(listOf("Added 0"), rows())
     }
 
     @Test
     fun importCancelled_showsAddedOnly_andHowToAddTheRest_andOk() {
-        show(BackupDialogState.RestoreDone(RestoreSummary(added = 4, addedToTrash = 1, present = 9, failed = 1, cancelled = true)))
+        show(BackupDialogState.ImportDone(ImportSummary(added = 4, addedToTrash = 1, present = 9, failed = 1, cancelled = true)))
 
         title().assertTextEquals("Import cancelled")
         // Only "Added": a partial "Already on this phone" would disagree with the preview.
@@ -461,7 +461,7 @@ class BackupSurfaceTest {
         assertEquals(1, oks)
 
         // Cancelled while the file was checked: "Added 0".
-        update(BackupDialogState.RestoreDone(RestoreSummary(cancelled = true)))
+        update(BackupDialogState.ImportDone(ImportSummary(cancelled = true)))
         title().assertTextEquals("Import cancelled")
         assertEquals(listOf("Added 0"), rows())
         assertText("Import the file again to add the rest.")
@@ -483,21 +483,21 @@ class BackupSurfaceTest {
     }
 
     @Test
-    fun restoreError_everyReason_withItsProblemCode() {
+    fun importError_everyReason_withItsProblemCode() {
         val expected = mapOf(
-            RestoreRefusal.NOT_BACKUP to "This isn't a file exported by Receipt Vault.",
-            RestoreRefusal.NEWER to "It was made by a newer version. Install the newest version, then import again.",
-            RestoreRefusal.DAMAGED to "The file is damaged.",
-            RestoreRefusal.UNREADABLE to "The file couldn't be read. If it's stored online, make it available and try again.",
-            RestoreRefusal.NO_SPACE to "Free 250 MB, then try again.",
-            RestoreRefusal.OTHER to "Something went wrong reading the file.",
-            RestoreRefusal.RECOGNITION_STUCK to
+            ImportRefusal.NOT_BACKUP to "This isn't a file exported by Receipt Vault.",
+            ImportRefusal.NEWER to "It was made by a newer version. Install the newest version, then import again.",
+            ImportRefusal.DAMAGED to "The file is damaged.",
+            ImportRefusal.UNREADABLE to "The file couldn't be read. If it's stored online, make it available and try again.",
+            ImportRefusal.NO_SPACE to "Free 250 MB, then try again.",
+            ImportRefusal.OTHER to "Something went wrong reading the file.",
+            ImportRefusal.RECOGNITION_STUCK to
                 "Reading a receipt's text didn't finish. Close the app from Recents, then import again.",
         )
         show(null)
         expected.forEach { (reason, text) ->
-            update(BackupDialogState.RestoreError(reason, if (reason == RestoreRefusal.NO_SPACE) "250 MB" else null))
-            title().assertTextEquals(if (reason == RestoreRefusal.NO_SPACE) "Not enough space" else "Import failed")
+            update(BackupDialogState.ImportError(reason, if (reason == ImportRefusal.NO_SPACE) "250 MB" else null))
+            title().assertTextEquals(if (reason == ImportRefusal.NO_SPACE) "Not enough space" else "Import failed")
             assertText(text)
             composeRule.onNodeWithTag(BackupTestTags.PROBLEM_CODE).assertTextEquals("Problem code ${reason.code}")
             assertNoText("Nothing on this phone was changed.")

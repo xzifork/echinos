@@ -104,7 +104,7 @@ abstract class ReceiptDao {
     abstract suspend fun allReceiptsWithPages(): List<ReceiptWithPages>
 
     /**
-     * Inserts the receipt and all its pages (in [pageFileNames] order) in one transaction; returns the row id. A restored
+     * Inserts the receipt and all its pages (in [pageFileNames] order) in one transaction; returns the row id. An imported
      * receipt may have no pages (its backup listed none); a new save always has at least one, which
      * [ReceiptRepository.createReceipt] requires.
      */

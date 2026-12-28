@@ -33,8 +33,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.DpRect
-import androidx.test.espresso.Espresso
 import androidx.compose.ui.unit.dp
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ReadingState
@@ -96,7 +96,7 @@ class HomeScreenTest {
                     onReceiptClick = { calls += "open:$it" },
                     onTrashClick = { calls += "trash" },
                     onExportClick = { calls += "export" },
-                    onRestoreClick = { calls += "restore" },
+                    onImportBackupClick = { calls += "import backup" },
                     backupEnabled = backupEnabled,
                     blockingProblem = blockingProblem,
                     onBlockingProblemOk = { calls += "ok" },
@@ -420,7 +420,7 @@ class HomeScreenTest {
         openMenu()
         composeRule.onNodeWithTag(HomeTestTags.MENU_IMPORT).assertIsEnabled().performClick()
         composeRule.waitForIdle()
-        assertEquals(listOf("restore"), calls)
+        assertEquals(listOf("import backup"), calls)
         assertMenuClosed()
     }
 

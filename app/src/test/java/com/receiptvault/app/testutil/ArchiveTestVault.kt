@@ -15,13 +15,13 @@ import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveExporter
 import com.receiptvault.app.data.archive.ArchiveFormat
+import com.receiptvault.app.data.archive.ArchiveImporter
 import com.receiptvault.app.data.archive.ArchiveReader
-import com.receiptvault.app.data.archive.ArchiveRestorer
 import com.receiptvault.app.data.archive.CancelSignal
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestorePreview
-import com.receiptvault.app.data.archive.RestoreProgress
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportPreview
+import com.receiptvault.app.data.archive.ImportProgress
+import com.receiptvault.app.data.archive.ImportSummary
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.flow.first
@@ -29,7 +29,7 @@ import kotlinx.coroutines.runBlocking
 
 /**
  * A vault for archive tests: a Room database, the app's file layout below filesDir, the real [ReceiptRepository],
- * exporter and restorer, documents in [docs], and every test seam as a replaceable property. Tests run in an
+ * exporter and importer, documents in [docs], and every test seam as a replaceable property. Tests run in an
  * `Application` (not ReceiptVaultApp), so no other container touches filesDir.
  */
 class ArchiveTestVault(
@@ -97,11 +97,11 @@ class ArchiveTestVault(
         recognitionWaitMs = recognitionWaitMs,
     )
 
-    fun restorer(
+    fun importer(
         limits: ArchiveReader.Limits = ArchiveReader.Limits(),
         awaitRecognitionIdle: suspend () -> Unit = {},
         recognitionWaitMs: Long = PageRecognition.ARCHIVE_JOB_WAIT_MS,
-    ) = ArchiveRestorer(
+    ) = ArchiveImporter(
         repository = repository,
         files = files,
         documents = docs.documents,
@@ -159,15 +159,15 @@ class ArchiveTestVault(
     }
 
     /** The import's preview of [uri]; it writes nothing. */
-    fun check(uri: Uri, cancel: CancelSignal = CancelSignal()): RestorePreview =
-        runBlocking { restorer().check(uri, cancel) }
+    fun check(uri: Uri, cancel: CancelSignal = CancelSignal()): ImportPreview =
+        runBlocking { importer().check(uri, cancel) }
 
-    fun restore(
+    fun importBackup(
         uri: Uri,
         cancel: CancelSignal = CancelSignal(),
         limits: ArchiveReader.Limits = ArchiveReader.Limits(),
-        onProgress: (RestoreProgress) -> Unit = {},
-    ): RestoreSummary = runBlocking { restorer(limits).restore(uri, cancel, onProgress) }
+        onProgress: (ImportProgress) -> Unit = {},
+    ): ImportSummary = runBlocking { importer(limits).import(uri, cancel, onProgress) }
 
     /** Writes [bytes] as the document [name] and returns its URI. */
     fun document(name: String, bytes: ByteArray): Uri = docs.uri(name).also { docs.file(it).writeBytes(bytes) }

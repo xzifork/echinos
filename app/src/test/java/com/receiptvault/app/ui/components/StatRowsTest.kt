@@ -1,11 +1,11 @@
 package com.receiptvault.app.ui.components
 
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportSummary
 import com.receiptvault.app.ui.backup.BackupDialogState
 import com.receiptvault.app.ui.backup.StatLabel
 import com.receiptvault.app.ui.backup.StatTexts
 import com.receiptvault.app.ui.backup.exportSavedLines
-import com.receiptvault.app.ui.backup.restoreDoneLines
+import com.receiptvault.app.ui.backup.importDoneLines
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -126,7 +126,7 @@ class StatRowsTest {
                 row(StatLabel.PRESENT, "202"),
                 row(StatLabel.FAILED, "1", warning = true),
             ),
-            statRows(restoreDoneLines(RestoreSummary(added = 10, addedToTrash = 2, present = 202, failed = 1), texts)),
+            statRows(importDoneLines(ImportSummary(added = 10, addedToTrash = 2, present = 202, failed = 1), texts)),
         )
     }
 
@@ -134,18 +134,18 @@ class StatRowsTest {
     fun importDone_alwaysShowsAdded_evenWhenItIsZero() {
         assertEquals(
             listOf(row(StatLabel.ADDED, "0"), row(StatLabel.PRESENT, "5")),
-            statRows(restoreDoneLines(RestoreSummary(present = 5), texts)),
+            statRows(importDoneLines(ImportSummary(present = 5), texts)),
         )
-        assertEquals(listOf(row(StatLabel.ADDED, "0")), statRows(restoreDoneLines(RestoreSummary(), texts)))
+        assertEquals(listOf(row(StatLabel.ADDED, "0")), statRows(importDoneLines(ImportSummary(), texts)))
     }
 
     @Test
     fun importCancelled_showsAddedOnly() {
         assertEquals(
             listOf(row(StatLabel.ADDED, "4")),
-            statRows(restoreDoneLines(RestoreSummary(added = 4, addedToTrash = 1, present = 9, failed = 1, cancelled = true), texts)),
+            statRows(importDoneLines(ImportSummary(added = 4, addedToTrash = 1, present = 9, failed = 1, cancelled = true), texts)),
         )
         // Cancelled while the file was checked: "Added 0".
-        assertEquals(listOf(row(StatLabel.ADDED, "0")), statRows(restoreDoneLines(RestoreSummary(cancelled = true), texts)))
+        assertEquals(listOf(row(StatLabel.ADDED, "0")), statRows(importDoneLines(ImportSummary(cancelled = true), texts)))
     }
 }

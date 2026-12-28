@@ -32,7 +32,7 @@ import com.receiptvault.app.testutil.noisyJpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.tapMenuEntry
 import com.receiptvault.app.ui.backup.BackupTestTags
-import com.receiptvault.app.ui.backup.RESTORE_MIME_TYPES
+import com.receiptvault.app.ui.backup.IMPORT_MIME_TYPES
 import com.receiptvault.app.ui.components.DialogTestTags
 import com.receiptvault.app.ui.components.StatRowsTestTags
 import com.receiptvault.app.ui.detail.ReceiptDetailTestTags
@@ -277,38 +277,38 @@ class MainActivityBackupTest {
         val intent = menu(HomeTestTags.MENU_IMPORT)
 
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, intent.action)
-        assertArrayEquals(RESTORE_MIME_TYPES, intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
+        assertArrayEquals(IMPORT_MIME_TYPES, intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES))
         deliver(intent, "backup.zip")
 
         // The preview: nothing is added before Import.
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         awaitText("Adds 1 receipt. 1 is already on this phone.")
         recreate()
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         assertEquals(listOf(kept), runBlocking { container.receiptRepository.observeReceiptList().first() }.map { it.uuid })
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.onNodeWithTag(BackupTestTags.IMPORT).performClick()
 
-        awaitText(string(R.string.restore_done_title))
+        awaitText(string(R.string.backup_import_done_title))
         awaitRow(string(R.string.stat_added), "1")
         awaitRow(string(R.string.stat_present), "1")
         recreate()
-        awaitText(string(R.string.restore_done_title))
+        awaitText(string(R.string.backup_import_done_title))
         composeRule.onNodeWithTag(BackupTestTags.OK).performClick()
 
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == 2
         }
         composeRule.onAllNodesWithTag(BackupTestTags.SURFACE).assertCountEquals(0)
-        val restored = runBlocking { container.receiptRepository.observeReceiptList().first() }
-        assertEquals(setOf(kept, deleted), restored.map { it.uuid }.toSet())
-        val row = restored.single { it.uuid == deleted }
+        val imported = runBlocking { container.receiptRepository.observeReceiptList().first() }
+        assertEquals(setOf(kept, deleted), imported.map { it.uuid }.toSet())
+        val row = imported.single { it.uuid == deleted }
         assertEquals(2, row.pageCount)
-        val restoredBytes = runBlocking {
+        val importedBytes = runBlocking {
             container.database.receiptDao().observeReceiptWithPages(row.id).first()!!.pages.sortedBy { it.pageIndex }
                 .map { container.receiptFiles.pageFile(deleted, it.fileName).readBytes() }
         }
-        deletedBytes.zip(restoredBytes).forEach { (before, after) -> assertArrayEquals(before, after) }
+        deletedBytes.zip(importedBytes).forEach { (before, after) -> assertArrayEquals(before, after) }
     }
 
     @Test
@@ -331,7 +331,7 @@ class MainActivityBackupTest {
         }
 
         deliver(menu(HomeTestTags.MENU_IMPORT), "backup.zip")
-        awaitText(string(R.string.restore_preview_title))
+        awaitText(string(R.string.backup_import_preview_title))
         composeRule.mainClock.advanceTimeBy(500)
         composeRule.onNodeWithTag(BackupTestTags.CANCEL).performClick()
 
@@ -349,10 +349,10 @@ class MainActivityBackupTest {
         val intent = menu(HomeTestTags.MENU_IMPORT)
         deliver(intent, "photos.zip")
 
-        awaitText(string(R.string.restore_error_title))
-        awaitText(string(R.string.restore_error_not_backup))
+        awaitText(string(R.string.backup_import_error_title))
+        awaitText(string(R.string.backup_import_error_not_backup))
         recreate()
-        awaitText(string(R.string.restore_error_not_backup))
+        awaitText(string(R.string.backup_import_error_not_backup))
         composeRule.onNodeWithTag(BackupTestTags.PROBLEM_CODE).assertTextEquals("Problem code restore-not-backup")
         composeRule.onNodeWithTag(BackupTestTags.OK).performClick()
         awaitSurfaceGone()
@@ -381,14 +381,14 @@ class MainActivityBackupTest {
 
         composeRule.tapMenuEntry(HomeTestTags.MENU_IMPORT)
         composeRule.waitUntilExactlyOneExists(hasTestTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE), timeoutMillis = 10_000)
-        awaitText(string(R.string.restore_picker_unavailable_title))
+        awaitText(string(R.string.backup_import_picker_unavailable_title))
         recreate()
         composeRule.waitUntilExactlyOneExists(hasTestTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(DialogTestTags.OK).performClick()
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(BackupTestTags.OPEN_PICKER_UNAVAILABLE).fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onAllNodesWithText(string(R.string.restore_picker_unavailable_title)).assertCountEquals(0)
+        composeRule.onAllNodesWithText(string(R.string.backup_import_picker_unavailable_title)).assertCountEquals(0)
     }
 
     @Test

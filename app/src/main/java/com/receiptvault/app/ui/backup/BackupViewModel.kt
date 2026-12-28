@@ -19,9 +19,9 @@ import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ArchiveJobs
 import com.receiptvault.app.data.archive.ExportPhase
 import com.receiptvault.app.data.archive.ExportResult
-import com.receiptvault.app.data.archive.RestorePhase
-import com.receiptvault.app.data.archive.RestoreRefusal
-import com.receiptvault.app.data.archive.RestoreSummary
+import com.receiptvault.app.data.archive.ImportPhase
+import com.receiptvault.app.data.archive.ImportRefusal
+import com.receiptvault.app.data.archive.ImportSummary
 import java.time.Clock
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,7 +50,7 @@ enum class BackupPhase(@param:StringRes val text: Int) {
 sealed interface BackupDialogState {
     /** A running job: it keeps the screen on and is left only through Cancel. */
     data class Progress(
-        val restore: Boolean,
+        val isImport: Boolean,
         val phase: BackupPhase,
         /** The current stage's progress from 0 to 1, or null while it is not known (an indeterminate segment). */
         val fraction: Float?,
@@ -81,7 +81,7 @@ sealed interface BackupDialogState {
      * The import's preview: when the file was exported ([exportDate], formatted in the phone's zone), what the import
      * will add and what is already on this phone. With [toAdd] 0 it is "Nothing to import" with OK only.
      */
-    data class RestoreQuestion(val exportDate: String, val toAdd: Int, val present: Int) : BackupDialogState
+    data class ImportQuestion(val exportDate: String, val toAdd: Int, val present: Int) : BackupDialogState
 
     /** "Export failed" with "Export again." and the problem [code]. */
     data class ExportNotSaved(val code: String) : BackupDialogState
@@ -89,9 +89,9 @@ sealed interface BackupDialogState {
     /** "Export cancelled": nothing was saved (the unfinished file is deleted); OK only. */
     data object ExportCancelled : BackupDialogState
 
-    data class RestoreDone(val summary: RestoreSummary) : BackupDialogState
+    data class ImportDone(val summary: ImportSummary) : BackupDialogState
 
-    data class RestoreError(val reason: RestoreRefusal, val amountToFree: String?) : BackupDialogState
+    data class ImportError(val reason: ImportRefusal, val amountToFree: String?) : BackupDialogState
 }
 
 /**
@@ -157,7 +157,7 @@ class BackupViewModel(
     }
 
     /** "Import" tapped: true when the caller should open the open screen now. */
-    fun onRestoreClick(): Boolean = startLaunch()
+    fun onImportClick(): Boolean = startLaunch()
 
     private fun startLaunch(): Boolean {
         if (launchInProgress || jobs.state.value != ArchiveJobState.Idle) return false
@@ -166,15 +166,15 @@ class BackupViewModel(
     }
 
     /** The open screen returned: the picked document, whose preview is prepared, or null after Back. */
-    fun onRestoreDocumentPicked(uri: Uri?) {
+    fun onImportDocumentPicked(uri: Uri?) {
         launchInProgress = false
-        if (uri != null) jobs.checkRestore(uri)
+        if (uri != null) jobs.checkImport(uri)
     }
 
     /** Import on the preview: the import starts. */
-    fun onConfirmRestore() = jobs.confirmRestore()
+    fun onConfirmImport() = jobs.confirmImport()
 
-    fun onRestorePickerUnavailable() {
+    fun onImportPickerUnavailable() {
         launchInProgress = false
         setBlockingProblem(BackupBlockingProblem.OPEN_PICKER_UNAVAILABLE)
     }
@@ -203,7 +203,7 @@ class BackupViewModel(
             } else {
                 // One segment per stage; the amount and the fraction are those of the current stage.
                 BackupDialogState.Progress(
-                    restore = false,
+                    isImport = false,
                     phase = when (progress.phase) {
                         ExportPhase.READING -> BackupPhase.READING_RECEIPTS
                         ExportPhase.WRITING -> BackupPhase.WRITING
@@ -216,19 +216,19 @@ class BackupViewModel(
                 )
             }
         }
-        ArchiveJobState.RestoreChecking -> BackupDialogState.ReadingFile
-        is ArchiveJobState.RestoreReady -> BackupDialogState.RestoreQuestion(
+        ArchiveJobState.ImportChecking -> BackupDialogState.ReadingFile
+        is ArchiveJobState.ImportReady -> BackupDialogState.ImportQuestion(
             exportDate = formatDate(state.preview.exportedAt.epochMillis),
             toAdd = state.preview.toAdd,
             present = state.preview.present,
         )
-        is ArchiveJobState.Restoring -> {
+        is ArchiveJobState.Importing -> {
             val progress = state.progress
             when {
                 progress == null ->
                     BackupDialogState.Progress(true, BackupPhase.CHECKING, fraction = null, cancelling = state.cancelling)
-                progress.phase == RestorePhase.CHECKING -> BackupDialogState.Progress(
-                    restore = true,
+                progress.phase == ImportPhase.CHECKING -> BackupDialogState.Progress(
+                    isImport = true,
                     phase = BackupPhase.CHECKING,
                     fraction = fraction(progress.done, progress.total),
                     sizeDone = size(progress.done, progress.total),
@@ -236,7 +236,7 @@ class BackupViewModel(
                     cancelling = state.cancelling,
                 )
                 else -> BackupDialogState.Progress(
-                    restore = true,
+                    isImport = true,
                     phase = BackupPhase.ADDING,
                     fraction = fraction(progress.done, progress.total),
                     done = progress.done.toInt(),
@@ -260,10 +260,10 @@ class BackupViewModel(
                 BackupDialogState.ExportNotSaved(result.code ?: ExportResult.CODE_OTHER)
             }
         }
-        is ArchiveJobState.RestoreFinished -> BackupDialogState.RestoreDone(state.summary)
-        is ArchiveJobState.RestoreRefused -> BackupDialogState.RestoreError(
+        is ArchiveJobState.ImportFinished -> BackupDialogState.ImportDone(state.summary)
+        is ArchiveJobState.ImportRefused -> BackupDialogState.ImportError(
             reason = state.reason,
-            amountToFree = if (state.reason == RestoreRefusal.NO_SPACE) formatSize(state.bytesToFree) else null,
+            amountToFree = if (state.reason == ImportRefusal.NO_SPACE) formatSize(state.bytesToFree) else null,
         )
     }
 

@@ -22,9 +22,9 @@ import com.receiptvault.app.data.RecognizerModel
 import com.receiptvault.app.data.archive.ArchiveDocuments
 import com.receiptvault.app.data.archive.ArchiveExporter
 import com.receiptvault.app.data.archive.ArchiveFormat
+import com.receiptvault.app.data.archive.ArchiveImporter
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ArchiveJobs
-import com.receiptvault.app.data.archive.ArchiveRestorer
 import com.receiptvault.app.data.extraction.Region
 import java.time.Clock
 import java.time.Instant
@@ -64,7 +64,7 @@ class AppContainer(
     buildDatabase: (context: Context, name: String, hooks: ReceiptDatabase.OpenHooks) -> ReceiptDatabase =
         { c, name, hooks -> ReceiptDatabase.build(c, name, hooks) },
     wrapDao: (ReceiptDao) -> ReceiptDao = { it },
-    /** How export and restore reach the picked document; replaceable only so tests can use files. */
+    /** How export and import reach the picked document; replaceable only so tests can use files. */
     archiveDocuments: ArchiveDocuments? = null,
     /** Save to gallery's MediaStore access; replaceable only so tests can use a fake gallery. */
     gallerySaver: GallerySaver? = null,
@@ -138,7 +138,7 @@ class AppContainer(
     val gallerySaver: GallerySaver = gallerySaver ?: GallerySaver(appContext)
 
     /**
-     * Backup export and restore: one job at a time, in [appScope], so it keeps running when the activity is recreated.
+     * Backup export and import: one job at a time, in [appScope], so it keeps running when the activity is recreated.
      * No service, no wake lock: it runs while the app is open.
      */
     val archiveJobs: ArchiveJobs = run {
@@ -161,7 +161,7 @@ class AppContainer(
                 readme = { appContext.assets.open(ArchiveFormat.README_ASSET).use { it.readBytes() } },
                 awaitRecognitionIdle = { pageRecognition.awaitNoPageInFlight() },
             ),
-            restorer = ArchiveRestorer(
+            importer = ArchiveImporter(
                 repository = receiptRepository,
                 files = receiptFiles,
                 documents = documents,

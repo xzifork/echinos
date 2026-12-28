@@ -93,8 +93,8 @@ fun HomeRoute(
                 backup.showSaveScreen(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
             }
         },
-        onRestoreClick = {
-            if (backup != null && backup.viewModel.onRestoreClick()) backup.showOpenScreen()
+        onImportBackupClick = {
+            if (backup != null && backup.viewModel.onImportClick()) backup.showOpenScreen()
         },
         backupEnabled = backup != null && backupSurface == null && !state.isSaving,
         blockingProblem = state.blockingProblem,

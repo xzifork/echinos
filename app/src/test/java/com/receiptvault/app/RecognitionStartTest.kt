@@ -13,8 +13,8 @@ import com.receiptvault.app.data.ReadingState
 import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.archive.ArchiveJobState
 import com.receiptvault.app.data.archive.ExportResult
@@ -143,13 +143,13 @@ class RecognitionStartTest {
             val trashed = container.database.findReceiptByUuid(scanned)!!
             assertEquals(1, repository.deletePermanently(listOf(TrashedRef(trashed.id, trashed.deletedAt!!))).deleted)
         }
-        assertTrue(container.archiveJobs.checkRestore(docs.uri("backup.zip")))
-        runBlocking { withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.RestoreReady } } }
-        assertTrue(container.archiveJobs.confirmRestore())
+        assertTrue(container.archiveJobs.checkImport(docs.uri("backup.zip")))
+        runBlocking { withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.ImportReady } } }
+        assertTrue(container.archiveJobs.confirmImport())
         val finished = runBlocking {
-            withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.RestoreFinished } }
+            withTimeout(10_000) { container.archiveJobs.state.first { it is ArchiveJobState.ImportFinished } }
         }
-        assertEquals(1, (finished as ArchiveJobState.RestoreFinished).summary.added)
+        assertEquals(1, (finished as ArchiveJobState.ImportFinished).summary.added)
         assertEquals(4, requests.get())
         container.archiveJobs.acknowledge()
         awaitRequests(5)

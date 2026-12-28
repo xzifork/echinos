@@ -85,7 +85,7 @@ class ReceiptRepository(
      * delete can remove files of a receipt that still has a row, so pausing permanent deletes and nothing else keeps
      * every file of the snapshot in place. Lock order: this gate, then [storageMutex]; nothing takes them the other way
      * round. Saves, note writes, moves to the trash and restores from the trash never take it, so they never wait for
-     * an export. A restore never takes it either (export and restore never run at the same time).
+     * an export. An import never takes it either (export and import never run at the same time).
      */
     private val permanentDeleteGate = Mutex()
 
@@ -213,7 +213,7 @@ class ReceiptRepository(
     }
 
     /**
-     * The steps a save and a restore share, under the storage lock and not cancellable:
+     * The steps a save and an import share, under the storage lock and not cancellable:
      * 1. Move staging/<uuid> into receipts/ atomically (the caller deletes staging if this fails).
      * 2. Re-check every committed page file with [isComplete], then the status (it may have become FAILED meanwhile:
      *    then no row may be written), then insert all rows in one transaction.
@@ -249,21 +249,21 @@ class ReceiptRepository(
      * One page of an imported receipt, staged by the import's phase A as [fileName] (`<page id>.<ext>`) and proved to be
      * the file's original by its size and SHA-256.
      */
-    class RestoredPage(val fileName: String, val bytes: Long, val sha256: String)
+    class ImportedPage(val fileName: String, val bytes: Long, val sha256: String)
 
-    /** What [commitRestoredReceipt] did. */
-    sealed interface RestoreCommitResult {
+    /** What [commitImportedReceipt] did. */
+    sealed interface ImportCommitResult {
         /** Added, to the list or (with a `deleted_at`) to the trash. */
-        data object Added : RestoreCommitResult
+        data object Added : ImportCommitResult
 
         /** A receipt with this uuid is on the phone: nothing was written; it stays exactly as it is. */
-        data object AlreadyPresent : RestoreCommitResult
+        data object AlreadyPresent : ImportCommitResult
 
         /** In the trash in the file and its 30 days are over now: not added. */
-        data object Expired : RestoreCommitResult
+        data object Expired : ImportCommitResult
 
         /** Not added: a leftover directory that did not match. */
-        data class NotRestored(val reason: String) : RestoreCommitResult
+        data class NotAdded(val reason: String) : ImportCommitResult
     }
 
     /**
@@ -283,23 +283,23 @@ class ReceiptRepository(
      *
      * Other failures throw; the receipt is then not added.
      */
-    suspend fun commitRestoredReceipt(entity: ReceiptEntity, pages: List<RestoredPage>): RestoreCommitResult =
+    suspend fun commitImportedReceipt(entity: ReceiptEntity, pages: List<ImportedPage>): ImportCommitResult =
         withContext(ioDispatcher) {
             storageMutex.withLock {
-                withContext(NonCancellable) { commitRestoredLocked(entity, pages) }
+                withContext(NonCancellable) { commitImportedLocked(entity, pages) }
             }
         }
 
-    private suspend fun commitRestoredLocked(entity: ReceiptEntity, pages: List<RestoredPage>): RestoreCommitResult {
+    private suspend fun commitImportedLocked(entity: ReceiptEntity, pages: List<ImportedPage>): ImportCommitResult {
         val uuid = entity.uuid
         // 1.
         checkDatabaseUsable()
         // 2.
-        if (dao.countByUuid(uuid) != 0) return RestoreCommitResult.AlreadyPresent
+        if (dao.countByUuid(uuid) != 0) return ImportCommitResult.AlreadyPresent
         // 3.
         val deletedAt = entity.deletedAt
         if (deletedAt != null && TrashRetention.isExpired(deletedAt, clock.instant().toEpochMilli())) {
-            return RestoreCommitResult.Expired
+            return ImportCommitResult.Expired
         }
         // 4.
         val dir = files.receiptDir(uuid)
@@ -307,7 +307,7 @@ class ReceiptRepository(
             val mismatch = leftoverMismatch(dir, pages)
             if (mismatch != null) {
                 Log.w(TAG, "Receipt $uuid has a directory without a row that does not match the file ($mismatch); not adding it")
-                return RestoreCommitResult.NotRestored(mismatch)
+                return ImportCommitResult.NotAdded(mismatch)
             }
             if (!FileTrees.deleteTree(dir)) throw IOException("Could not delete the leftover directory of $uuid")
             FileTrees.syncDirectory(files.receiptsRoot)
@@ -320,14 +320,14 @@ class ReceiptRepository(
         moveRecheckAndInsert(entity, pages.map { it.fileName }) { index, file ->
             Files.isRegularFile(file.toPath(), LinkOption.NOFOLLOW_LINKS) && file.length() == pages[index].bytes
         }
-        return RestoreCommitResult.Added
+        return ImportCommitResult.Added
     }
 
     /**
      * The leftover rule's check: null when [dir] is a real directory whose entries are all regular files, each
      * byte-identical (SHA-256) to one of the pages committed now; otherwise why not.
      */
-    private fun leftoverMismatch(dir: File, pages: List<RestoredPage>): String? {
+    private fun leftoverMismatch(dir: File, pages: List<ImportedPage>): String? {
         val path = dir.toPath()
         if (!Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) return "not a real directory"
         val committed = pages.mapTo(HashSet()) { it.sha256 }

@@ -40,7 +40,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
-class ArchiveRestoreFailureTest {
+class ArchiveImportFailureTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val vault = ArchiveTestVault(context, MutableClock(Instant.parse("2026-11-01T10:00:00Z")))
@@ -88,9 +88,9 @@ class ArchiveRestoreFailureTest {
             callsAtFailure = calls.get()
         }
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(), summary)
+        assertEquals(ImportSummary(), summary)
         assertEquals("No query after FAILED", callsAtFailure, calls.get())
         assertTrue(vault.stagingIsEmpty())
         assertTrue(vault.files.receiptsRoot.list().orEmpty().isEmpty())
@@ -107,9 +107,9 @@ class ArchiveRestoreFailureTest {
             }
         }
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(added = 1), summary)
+        assertEquals(ImportSummary(added = 1), summary)
         assertEquals("No query after FAILED", callsAtFailure, calls.get())
         vault.failed.set(false)
         assertNotNull(vault.database.findReceiptByUuid(uuids[0]))
@@ -123,7 +123,7 @@ class ArchiveRestoreFailureTest {
         counting()
         vault.failed.set(true)
 
-        assertThrows(DatabaseFailedException::class.java) { vault.restore(backup) }
+        assertThrows(DatabaseFailedException::class.java) { vault.importBackup(backup) }
         assertEquals(0, calls.get())
         assertTrue(vault.stagingIsEmpty())
     }
@@ -140,9 +140,9 @@ class ArchiveRestoreFailureTest {
         }
         vault.newRepository()
 
-        val summary = vault.restore(backup)
+        val summary = vault.importBackup(backup)
 
-        assertEquals(RestoreSummary(added = 2, failed = 1), summary)
+        assertEquals(ImportSummary(added = 2, failed = 1), summary)
         assertNull(vault.database.findReceiptByUuid(uuids[1]))
         assertFalse(vault.files.receiptDir(uuids[1]).exists())
         assertNotNull(vault.database.findReceiptByUuid(uuids[2]))
@@ -166,7 +166,7 @@ class ArchiveRestoreFailureTest {
         }
 
         // Nothing was added: ArchiveJobs shows "Import cancelled" with "Added 0".
-        assertThrows(JobCancelledException::class.java) { vault.restore(backup, cancel) }
+        assertThrows(JobCancelledException::class.java) { vault.importBackup(backup, cancel) }
 
         assertTrue(vault.snapshot().isEmpty())
         assertTrue(vault.stagingIsEmpty())
@@ -178,7 +178,7 @@ class ArchiveRestoreFailureTest {
         val cancel = CancelSignal().apply { cancel() }
 
         assertThrows(JobCancelledException::class.java) { vault.check(backup, cancel) }
-        assertThrows(JobCancelledException::class.java) { vault.restore(backup, cancel) }
+        assertThrows(JobCancelledException::class.java) { vault.importBackup(backup, cancel) }
         assertTrue(vault.snapshot().isEmpty())
         assertTrue(vault.stagingIsEmpty())
     }
@@ -188,14 +188,14 @@ class ArchiveRestoreFailureTest {
         val cancel = CancelSignal()
         vault.aroundCommit = { uuid, before -> if (uuid == uuids[0] && !before) cancel.cancel() }
 
-        val summary = vault.restore(backup, cancel)
+        val summary = vault.importBackup(backup, cancel)
 
-        assertEquals(RestoreSummary(added = 1, cancelled = true), summary)
+        assertEquals(ImportSummary(added = 1, cancelled = true), summary)
         assertNotNull(vault.database.findReceiptByUuid(uuids[0]))
         assertNull(vault.database.findReceiptByUuid(uuids[1]))
         assertTrue(vault.stagingIsEmpty())
         // Importing again adds the rest.
-        assertEquals(RestoreSummary(added = 2, present = 1), vault.restore(backup))
+        assertEquals(ImportSummary(added = 2, present = 1), vault.importBackup(backup))
     }
 
     @Test
@@ -203,9 +203,9 @@ class ArchiveRestoreFailureTest {
         val cancel = CancelSignal()
         vault.beforePhaseB = { cancel.cancel() }
 
-        val summary = vault.restore(backup, cancel)
+        val summary = vault.importBackup(backup, cancel)
 
-        assertEquals(RestoreSummary(cancelled = true), summary)
+        assertEquals(ImportSummary(cancelled = true), summary)
         assertTrue(vault.snapshot().isEmpty())
         assertTrue(vault.stagingIsEmpty())
         assertTrue(vault.files.receiptsRoot.list().orEmpty().isEmpty())
@@ -214,13 +214,13 @@ class ArchiveRestoreFailureTest {
     @Test
     fun cancelInPhaseB_countsTheReceiptsWalkedSoFar() {
         // The first receipt of the file is already on the phone; Cancel right after the second one is added.
-        vault.restore(vault.document("first.zip", zipBytes(archiveItems(receipts.take(1)))))
+        vault.importBackup(vault.document("first.zip", zipBytes(archiveItems(receipts.take(1)))))
         val cancel = CancelSignal()
         vault.aroundCommit = { uuid, before -> if (uuid == uuids[1] && !before) cancel.cancel() }
 
-        val summary = vault.restore(backup, cancel)
+        val summary = vault.importBackup(backup, cancel)
 
-        assertEquals(RestoreSummary(added = 1, present = 1, cancelled = true), summary)
+        assertEquals(ImportSummary(added = 1, present = 1, cancelled = true), summary)
         assertNotNull(vault.database.findReceiptByUuid(uuids[1]))
         assertNull(vault.database.findReceiptByUuid(uuids[2]))
         assertFalse(vault.files.receiptDir(uuids[2]).exists())
@@ -229,12 +229,12 @@ class ArchiveRestoreFailureTest {
 
     @Test
     fun progressReportsBothPhases() {
-        val phases = mutableListOf<RestoreProgress>()
+        val phases = mutableListOf<ImportProgress>()
 
-        vault.restore(backup) { phases += it }
+        vault.importBackup(backup) { phases += it }
 
-        assertEquals(RestorePhase.CHECKING, phases.first().phase)
-        val adding = phases.filter { it.phase == RestorePhase.ADDING }
+        assertEquals(ImportPhase.CHECKING, phases.first().phase)
+        val adding = phases.filter { it.phase == ImportPhase.ADDING }
         assertTrue(adding.isNotEmpty())
         assertEquals(3L, adding.first().total)
     }

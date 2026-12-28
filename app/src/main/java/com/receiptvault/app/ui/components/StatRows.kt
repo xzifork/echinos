@@ -23,7 +23,7 @@ import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 
 /**
  * One row of a [StatRows] card: "label … value". [indent] makes it a sub-row of the row above it (indented 16 dp, in
- * faded ink); [warning] draws it in red (for example "Couldn't be restored").
+ * faded ink); [warning] draws it in red (for example "Couldn't add").
  */
 @Immutable
 data class StatRow(

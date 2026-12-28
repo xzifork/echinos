@@ -19,8 +19,8 @@ import org.robolectric.annotation.Config
 
 /**
  * The committed archive of format_version 2 (app/src/test/resources/archives/format-v2.zip, invented content, generated
- * once by the version-2 code) restores with every value exactly as written here. This test stays forever: every later
- * app version must keep restoring version-2 backups. Never regenerate the file; a new format version gets its own
+ * once by the version-2 code) is imported with every value exactly as written here. This test stays forever: every later
+ * app version must keep importing version-2 backups. Never regenerate the file; a new format version gets its own
  * fixture and test.
  */
 @RunWith(AndroidJUnit4::class)
@@ -123,19 +123,19 @@ class ArchiveFormatV2FixtureTest {
     )
 
     @Test
-    fun restoresEveryValueAsWritten() {
-        val summary = vault.restore(vault.document("format-v2.zip", fixture))
-        assertEquals(RestoreSummary(added = 6, addedToTrash = 1), summary)
+    fun importsEveryValueAsWritten() {
+        val summary = vault.importBackup(vault.document("format-v2.zip", fixture))
+        assertEquals(ImportSummary(added = 6, addedToTrash = 1), summary)
         assertEquals(expected, vault.snapshot())
     }
 
     @Test
     fun aReceiptAlreadyHere_takesNothingFromTheFile() {
         val document = vault.document("format-v2.zip", fixture)
-        vault.restore(document)
+        vault.importBackup(document)
         vault.edit(corrected, ReceiptEdit("Corrected since", "", EditedTotal("5.00", null)))
         val before = vault.snapshot()
-        assertEquals(0, vault.restore(document).added)
+        assertEquals(0, vault.importBackup(document).added)
         assertEquals(before, vault.snapshot())
     }
 }

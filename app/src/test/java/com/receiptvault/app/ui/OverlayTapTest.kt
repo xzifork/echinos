@@ -334,7 +334,7 @@ class OverlayTapTest {
                         scanHint = false
                     },
                     onExportClick = { calls += "export" },
-                    onRestoreClick = { calls += "restore" },
+                    onImportBackupClick = { calls += "import backup" },
                 )
             }
         }

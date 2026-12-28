@@ -13,7 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * How export and restore reach the document the owner picked in Android's save or open screen (the Storage Access
+ * How export and import reach the document the owner picked in Android's save or open screen (the Storage Access
  * Framework). The defaults use [ContentResolver], [DocumentsContract] and [OpenableColumns]; tests replace the
  * functions. No persistable grant is ever taken.
  */
@@ -68,7 +68,7 @@ class ArchiveDocuments(
 }
 
 /**
- * Cancel for a running export or restore. Checked between chunks and between receipts, so the job stops at a safe
+ * Cancel for a running export or import. Checked between chunks and between receipts, so the job stops at a safe
  * point and cleans up itself; a stream is never closed from another thread.
  */
 class CancelSignal {

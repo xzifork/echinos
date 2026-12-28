@@ -16,8 +16,8 @@ import com.receiptvault.app.data.ReceiptDatabase
 import com.receiptvault.app.data.ReceiptEdit
 import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
-import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptSource
+import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.TrashedRef
 import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.testutil.DelegatingReceiptDao
@@ -955,14 +955,14 @@ class HomeViewModelTest {
     }
 
     @Test
-    fun receiptsAddedOutsideASave_asByABackupRestore_leaveTheBatch() {
+    fun receiptsAddedOutsideASave_asByABackupImport_leaveTheBatch() {
         preferences.scanHintShown = true
         val repo = repository()
         val vm = viewModel(repo)
         vm.awaitState { it.receipts != null }
-        val marked = vm.scan("before-backup-restore")
+        val marked = vm.scan("before-backup-import")
 
-        // A backup restore writes through the repository and the database, never through this view model.
+        // A backup import writes through the repository and the database, never through this view model.
         runBlocking { repo.createReceipt(listOf(page("from-backup.jpg")), ReceiptSource.SCAN) }
 
         assertEquals(listOf(marked), vm.awaitState { it.receipts?.size == 2 }.marked())

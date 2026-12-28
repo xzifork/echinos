@@ -44,7 +44,7 @@ class ArchiveColumnCoverageTest {
         val unmapped = columns - ArchiveFormat.COLUMN_MAPPING.keys
         assertTrue(
             "Columns without a decided archive treatment (add them to ArchiveFormat.COLUMN_MAPPING and update " +
-                "export/restore, the format version and the round-trip test): $unmapped",
+                "export/import, the format version and the round-trip test): $unmapped",
             unmapped.isEmpty(),
         )
     }
