@@ -161,7 +161,10 @@ internal object TotalRule {
         val subtotalRow: Int? = subtotalRows.lastOrNull { (near(it).lastOrNull() ?: 0L) != 0L }
         val subtotal: Long = subtotalRow?.let { near(it).last() } ?: 0
 
-        /** The subtotal and the taxes, tips and service charges below it; null when there are none, or when something is taken off there. */
+        /**
+         * The subtotal and the taxes, tips and service charges below it; null when there are none, when something is taken off
+         * there, or when it is too large for an amount.
+         */
         val sum: Long? = run {
             val row = subtotalRow ?: return@run null
             val isMinus = isMinus(amounts[amountRow[row]!!].last())
@@ -172,13 +175,16 @@ internal object TotalRule {
             // "GST 0.90", "PST 0.54", "TAXES 1.44": the last one is their sum.
             val tax = if (taxes.size > 2 && taxes.any { it * 2 == taxes.sum() }) taxes.max() else taxes.sum()
             val others = below(tipRows union rowsWith { SERVICE.containsMatchIn(it) && !TOTAL.containsMatchIn(it) } subtract taxRows)
-            (subtotal + tax + others.sum()).takeIf { it > subtotal }
+            (subtotal + tax + others.sum()).takeIf { it > subtotal && stored(it) != null }
         }
 
         /** Whether a tax, a tip or something taken off stands below the subtotal, also when its amount was not read. */
         val hasExtras: Boolean = subtotalRow != null && (subtotalRow + 1 until rows.size).any {
             (TAX_OR_TIP.containsMatchIn(rows[it]) || DEDUCTION.containsMatchIn(rows[it])) && near(it).lastOrNull() != 0L
         }
+
+        /** [cents] as an amount is stored; null when it is too large. */
+        fun stored(cents: Long): String? = StoredValues.amount(BigDecimal.valueOf(cents, 2).toPlainString())
 
         fun isMinus(amount: Amount) = amount.text.startsWith('-')
 
@@ -441,7 +447,8 @@ internal object TotalRule {
             // "TOTAL $2150" and "VISA $2150" can both be printed without a point.
             val named = totalRows.filter { total in near(it) }.ifEmpty { rows.indices }
             val readOn = (named + paymentRows).filter { total in near(it) }.map { amountRow[it] }.distinct()
-            if ((readOn.size < 2 || readOn.all { it in pointed }) && readOn.all { it in repaired } && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
+            val isMisreadAlike = readOn.all { it in repaired } && (readOn.size < 2 || readOn.all { it in pointed })
+            if (isMisreadAlike && (witnesses - Witness.WORD - Witness.PAID).isEmpty()) return false
             if (Witness.CHANGE !in witnesses) {
                 // More was paid, or "TOTAL PAYMENT 20.00" with change is the cash handed over.
                 val payments = all(rowsWith { row -> PAID.containsMatchIn(row) && listOf(CHANGE, NOT_TOTAL, OTHER_AMOUNT).none { it.containsMatchIn(row) } })
@@ -462,7 +469,7 @@ internal object TotalRule {
             val row = rowOf.getValue(value)
             val printed = amounts[row].firstOrNull { it.cents == value }
             val isMinus = printed?.let(::isMinus) ?: amounts[row].any(::isMinus)
-            val text = printed?.text?.removePrefix("-") ?: StoredValues.amount(BigDecimal.valueOf(value, 2).toPlainString())!!
+            val text = printed?.text?.removePrefix("-") ?: stored(value)!!
             // "VISA -45.00" and "BALANCE -45.00" are a payment's minus, not the total's.
             val isRefund = value != 0L && (rowsWith(REFUND_DUE::containsMatchIn).any { value in cents[it] } || isMinus && isRefund(value))
             return Candidate(if (isRefund) "-$text" else text, row)

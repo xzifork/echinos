@@ -884,6 +884,11 @@ class TotalRuleTest {
     }
 
     @Test
+    fun aSumTooLargeForAnAmount_isNoTotal() {
+        assertEquals("999999999.99?", total("FRESH MARKET\nSUBTOTAL 999,999,999.99\nTAX 1.00"))
+    }
+
+    @Test
     fun aListOfSuggestedTips_isNoTip_alsoWithAPercentSignMisread() {
         val bill = "PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL DUE 50.00\nVISA 50.00"
         val alone = "PIER CAFE\nTOTAL DUE 50.00\nVISA 50.00"
