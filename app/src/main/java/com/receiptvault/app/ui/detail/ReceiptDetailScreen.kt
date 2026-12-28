@@ -223,39 +223,15 @@ fun ReceiptDetailScreen(
                 // TalkBack.
                 .then(if (showCurrencyList) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
-            if (editorUi == null) AppBar(
-                title = null,
-                navigationIcon = {
-                    AppIconButton(
-                        icon = R.drawable.ic_back,
-                        contentDescription = stringResource(R.string.detail_back),
-                        onClick = onBack,
-                        modifier = Modifier.testTag(ReceiptDetailTestTags.BACK),
-                    )
-                },
-                actions = {
-                    if (trash == null) {
-                        AppButton(
-                            text = stringResource(R.string.detail_move_to_trash),
-                            onClick = onMoveToTrashClick,
-                            style = AppButtonStyle.InkOutlined,
-                            size = AppButtonSize.Small,
-                            icon = R.drawable.ic_bin_in,
-                            enabled = !isWriting,
-                            modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH),
-                        )
-                    } else {
-                        AppButton(
-                            text = stringResource(R.string.delete_permanently),
-                            onClick = onDeletePermanentlyClick,
-                            style = AppButtonStyle.RedText,
-                            size = AppButtonSize.Small,
-                            enabled = !isWriting,
-                            modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY),
-                        )
-                    }
-                },
-            )
+            if (editorUi == null) {
+                DetailAppBar(
+                    isTrashed = trash != null,
+                    isWriting = isWriting,
+                    onBack = onBack,
+                    onMoveToTrashClick = onMoveToTrashClick,
+                    onDeletePermanentlyClick = onDeletePermanentlyClick,
+                )
+            }
             Viewer(
                 receipt = receipt,
                 initialPage = initialPage,
@@ -277,21 +253,23 @@ fun ReceiptDetailScreen(
             )
             if (editorUi != null) {
                 EditorDock(editorUi, editorActions, screenHeight)
-            } else InfoStrip(
-                receipt = receipt,
-                trash = trash,
-                expanded = infoExpanded,
-                onExpandedChange = onInfoExpandedChange,
-                isWriting = isWriting,
-                onEditClick = onEditClick,
-                onReadAgainClick = onReadAgainClick,
-                onUpdatePlayServicesClick = onUpdatePlayServicesClick,
-                onOpenDownloadPageClick = onOpenDownloadPageClick,
-                onShareClick = onShareClick,
-                onSaveToGalleryClick = onSaveToGalleryClick,
-                onRestoreClick = onRestoreClick,
-                maxHeight = stripMaxHeight,
-            )
+            } else {
+                InfoStrip(
+                    receipt = receipt,
+                    trash = trash,
+                    expanded = infoExpanded,
+                    onExpandedChange = onInfoExpandedChange,
+                    isWriting = isWriting,
+                    onEditClick = onEditClick,
+                    onReadAgainClick = onReadAgainClick,
+                    onUpdatePlayServicesClick = onUpdatePlayServicesClick,
+                    onOpenDownloadPageClick = onOpenDownloadPageClick,
+                    onShareClick = onShareClick,
+                    onSaveToGalleryClick = onSaveToGalleryClick,
+                    onRestoreClick = onRestoreClick,
+                    maxHeight = stripMaxHeight,
+                )
+            }
         }
         if (editorUi != null && showCurrencyList) {
             CurrencyListScreen(
@@ -301,50 +279,11 @@ fun ReceiptDetailScreen(
             )
         }
     }
-    if (showMoveToTrashDialog && trash == null) {
-        ConfirmDialog(
-            title = stringResource(R.string.move_to_trash_dialog_title),
-            message = stringResource(R.string.move_to_trash_dialog_message),
-            confirmLabel = stringResource(R.string.move_to_trash_dialog_confirm),
-            dismissLabel = stringResource(R.string.delete_dialog_cancel),
-            onConfirm = onMoveToTrashConfirm,
-            onDismiss = onMoveToTrashDismiss,
-            // Reversible: the trash is the way back, so ink, not red.
-            confirmStyle = ConfirmStyle.Ink,
-            thumbnail = { DialogThumbnail(receipt) },
-            modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH_DIALOG),
-            confirmTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM,
-            dismissTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CANCEL,
-        )
-    }
+    if (showMoveToTrashDialog && trash == null) MoveToTrashDialog(receipt, onMoveToTrashConfirm, onMoveToTrashDismiss)
     if (showDeletePermanentlyDialog && trash != null) {
-        ConfirmDialog(
-            title = stringResource(R.string.delete_permanently_dialog_title),
-            message = if (receipt.storedPageCount > 0) {
-                pluralStringResource(R.plurals.delete_dialog_message, receipt.storedPageCount, receipt.storedPageCount)
-            } else {
-                stringResource(R.string.delete_dialog_message_no_pages)
-            },
-            confirmLabel = stringResource(R.string.delete_dialog_confirm),
-            dismissLabel = stringResource(R.string.delete_dialog_cancel),
-            onConfirm = onDeletePermanentlyConfirm,
-            onDismiss = onDeletePermanentlyDismiss,
-            confirmStyle = ConfirmStyle.Red,
-            thumbnail = { DialogThumbnail(receipt) },
-            modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY_DIALOG),
-            confirmTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CONFIRM,
-            dismissTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CANCEL,
-        )
+        DeletePermanentlyDialog(receipt, onDeletePermanentlyConfirm, onDeletePermanentlyDismiss)
     }
-    if (showShareUnavailable && trash == null) {
-        BlockingDialog(
-            title = stringResource(R.string.share_unavailable_title),
-            message = stringResource(R.string.share_unavailable_message),
-            onOk = onShareUnavailableOk,
-            modifier = Modifier.testTag(ReceiptDetailTestTags.SHARE_UNAVAILABLE_DIALOG),
-            okTag = ReceiptDetailTestTags.SHARE_UNAVAILABLE_OK,
-        )
-    }
+    if (showShareUnavailable && trash == null) ShareUnavailableDialog(onShareUnavailableOk)
     if (saveQuestion != null && trash == null && editorUi == null) {
         // A changed question (the files were checked again) is a new dialog, so it ignores taps for a moment again.
         key(saveQuestion) {
@@ -367,21 +306,122 @@ fun ReceiptDetailScreen(
     if (saveNoSpace != null && trash == null) {
         GallerySaveNoSpaceDialog(bytesToFree = saveNoSpace.bytesToFree, onOk = onSaveNoSpaceOk)
     }
-    if (editorUi != null && editorUi.showDiscardQuestion) {
-        ConfirmDialog(
-            title = stringResource(R.string.discard_dialog_title),
-            message = stringResource(R.string.discard_dialog_message),
-            confirmLabel = stringResource(R.string.discard_dialog_confirm),
-            dismissLabel = stringResource(R.string.discard_dialog_keep),
-            onConfirm = onDiscardConfirm,
-            onDismiss = onDiscardKeepEditing,
-            // The typed text cannot be brought back.
-            confirmStyle = ConfirmStyle.Red,
-            modifier = Modifier.testTag(ReceiptDetailTestTags.DISCARD_DIALOG),
-            confirmTag = ReceiptDetailTestTags.DISCARD_CONFIRM,
-            dismissTag = ReceiptDetailTestTags.DISCARD_KEEP,
-        )
-    }
+    if (editorUi != null && editorUi.showDiscardQuestion) DiscardDialog(onDiscardConfirm, onDiscardKeepEditing)
+}
+
+/** Back, and the one thing that removes the receipt: "Move to trash" or, in the trash, "Delete permanently". */
+@Composable
+private fun DetailAppBar(
+    isTrashed: Boolean,
+    isWriting: Boolean,
+    onBack: () -> Unit,
+    onMoveToTrashClick: () -> Unit,
+    onDeletePermanentlyClick: () -> Unit,
+) {
+    AppBar(
+        title = null,
+        navigationIcon = {
+            AppIconButton(
+                icon = R.drawable.ic_back,
+                contentDescription = stringResource(R.string.detail_back),
+                onClick = onBack,
+                modifier = Modifier.testTag(ReceiptDetailTestTags.BACK),
+            )
+        },
+        actions = {
+            if (isTrashed) {
+                AppButton(
+                    text = stringResource(R.string.delete_permanently),
+                    onClick = onDeletePermanentlyClick,
+                    style = AppButtonStyle.RedText,
+                    size = AppButtonSize.Small,
+                    enabled = !isWriting,
+                    modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY),
+                )
+            } else {
+                AppButton(
+                    text = stringResource(R.string.detail_move_to_trash),
+                    onClick = onMoveToTrashClick,
+                    style = AppButtonStyle.InkOutlined,
+                    size = AppButtonSize.Small,
+                    icon = R.drawable.ic_bin_in,
+                    enabled = !isWriting,
+                    modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH),
+                )
+            }
+        },
+    )
+}
+
+/** "Move to trash?" */
+@Composable
+private fun MoveToTrashDialog(receipt: ReceiptDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.move_to_trash_dialog_title),
+        message = stringResource(R.string.move_to_trash_dialog_message),
+        confirmLabel = stringResource(R.string.move_to_trash_dialog_confirm),
+        dismissLabel = stringResource(R.string.delete_dialog_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        // Reversible: the trash is the way back, so ink, not red.
+        confirmStyle = ConfirmStyle.Ink,
+        thumbnail = { DialogThumbnail(receipt) },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH_DIALOG),
+        confirmTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CANCEL,
+    )
+}
+
+/** "Delete permanently?", with the number of images that go with the receipt. */
+@Composable
+private fun DeletePermanentlyDialog(receipt: ReceiptDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.delete_permanently_dialog_title),
+        message = if (receipt.storedPageCount > 0) {
+            pluralStringResource(R.plurals.delete_dialog_message, receipt.storedPageCount, receipt.storedPageCount)
+        } else {
+            stringResource(R.string.delete_dialog_message_no_pages)
+        },
+        confirmLabel = stringResource(R.string.delete_dialog_confirm),
+        dismissLabel = stringResource(R.string.delete_dialog_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmStyle = ConfirmStyle.Red,
+        thumbnail = { DialogThumbnail(receipt) },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY_DIALOG),
+        confirmTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CANCEL,
+    )
+}
+
+/** "Can't share": no app on the phone can receive images. */
+@Composable
+private fun ShareUnavailableDialog(onOk: () -> Unit) {
+    BlockingDialog(
+        title = stringResource(R.string.share_unavailable_title),
+        message = stringResource(R.string.share_unavailable_message),
+        onOk = onOk,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.SHARE_UNAVAILABLE_DIALOG),
+        okTag = ReceiptDetailTestTags.SHARE_UNAVAILABLE_OK,
+    )
+}
+
+/** "Discard changes?" */
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.discard_dialog_title),
+        message = stringResource(R.string.discard_dialog_message),
+        confirmLabel = stringResource(R.string.discard_dialog_confirm),
+        dismissLabel = stringResource(R.string.discard_dialog_keep),
+        onConfirm = onDiscard,
+        onDismiss = onKeepEditing,
+        // The typed text cannot be brought back.
+        confirmStyle = ConfirmStyle.Red,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.DISCARD_DIALOG),
+        confirmTag = ReceiptDetailTestTags.DISCARD_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.DISCARD_KEEP,
+    )
 }
 
 /** The receipt's first page as the confirmation's 48 × 64 dp thumbnail ("No image" when it has none). */

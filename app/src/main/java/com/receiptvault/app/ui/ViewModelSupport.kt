@@ -15,6 +15,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 
 /**
+ * How long a screen's data keeps loading after the screen stopped collecting it, so a rotation does not start it again.
+ */
+internal const val STOP_TIMEOUT_MS = 5_000L
+
+/**
  * A Compose snapshot state (so the UI reads and writes it synchronously) whose every value is also kept in [this] under
  * [key], so it survives rotation and process death; [initial] when nothing is saved yet.
  */
@@ -67,8 +72,9 @@ internal suspend fun <T : Any> runInWriteScope(
 
 /**
  * The stored path of page [fileName] of receipt [uuid] if its stored name is valid (whether or not the file exists);
- * otherwise null, logged under [tag] naming the receipt as [logId] (the identifier the caller's other logs use). A path that cannot be resolved (canonicalFile can fail on a broken filesystem) is
- * a page that cannot be shown, not a failed database.
+ * otherwise null, logged under [tag] naming the receipt as [logId] (the identifier the caller's other logs use). A path
+ * that cannot be resolved (canonicalFile can fail on a broken filesystem) is a page that cannot be shown, not a failed
+ * database.
  */
 internal fun ReceiptFiles.pageFileOrNull(uuid: String, fileName: String, tag: String, logId: Long): File? =
     try {

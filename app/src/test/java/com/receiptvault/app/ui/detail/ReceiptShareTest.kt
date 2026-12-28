@@ -230,7 +230,7 @@ class ReceiptShareTest {
         assertEquals(1, started.size)
 
         // Back from the share sheet.
-        composeRule.runOnUiThread { viewModel.onResumed() }
+        composeRule.runOnUiThread { viewModel.sharing.onResumed() }
         tapShare()
         waitForStarted(2)
         assertEquals(listOf("receipt-2026-11-03-1910.jpg"), streamNames(innerIntent(started[1])))
@@ -295,14 +295,14 @@ class ReceiptShareTest {
         release.countDown()
         composeRule.waitUntil(10_000) {
             composeRule.waitForIdle()
-            !viewModel.isShareCheckRunning
+            !viewModel.sharing.isShareCheckRunning
         }
 
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.EDITOR), timeoutMillis = 10_000)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).assertIsDisplayed()
         assertEquals(0, started.size)
-        assertNull(viewModel.pendingShare)
-        assertNull(viewModel.shareMessage)
+        assertNull(viewModel.sharing.pendingShare)
+        assertNull(viewModel.sharing.shareMessage)
 
         // The editor closes; Share works again (the "share starting" flag was reset).
         composeRule.runOnUiThread { viewModel.onEditCancel() }
@@ -328,13 +328,13 @@ class ReceiptShareTest {
         release.countDown()
         composeRule.waitUntil(10_000) {
             composeRule.waitForIdle()
-            !viewModel.isShareCheckRunning
+            !viewModel.sharing.isShareCheckRunning
         }
         composeRule.waitForIdle()
 
         assertEquals(0, started.size)
-        assertNull(viewModel.pendingShare)
-        assertNull(viewModel.shareMessage)
+        assertNull(viewModel.sharing.pendingShare)
+        assertNull(viewModel.sharing.shareMessage)
     }
 
     /** The files were checked, but before the share sheet starts the note editor opened: the share is dropped. */
@@ -349,14 +349,14 @@ class ReceiptShareTest {
         tapShare()
         composeRule.waitUntil(10_000) {
             shadowOf(Looper.getMainLooper()).idle()
-            viewModel.pendingShare != null
+            viewModel.sharing.pendingShare != null
         }
         viewModel.onEditClick()
         composeRule.mainClock.autoAdvance = true
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.EDITOR), timeoutMillis = 10_000)
 
         assertEquals(0, started.size)
-        assertNull(viewModel.pendingShare)
+        assertNull(viewModel.sharing.pendingShare)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).assertIsDisplayed()
     }
 
@@ -381,10 +381,10 @@ class ReceiptShareTest {
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SHARE).assertCountEquals(0)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT).assertIsDisplayed()
         // Asked anyway (not from the screen), it says there is nothing to share.
-        composeRule.runOnUiThread { viewModel.onShareClick() }
+        composeRule.runOnUiThread { viewModel.sharing.onShareClick() }
         composeRule.waitUntil(10_000) {
             composeRule.waitForIdle()
-            viewModel.shareMessage == ShareMessage.NO_IMAGES
+            viewModel.sharing.shareMessage == ShareMessage.NO_IMAGES
         }
         assertEquals(0, started.size)
     }
@@ -439,10 +439,10 @@ class ReceiptShareTest {
         show(viewModel)
 
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.SHARE).assertCountEquals(0)
-        composeRule.runOnUiThread { viewModel.onShareClick() }
+        composeRule.runOnUiThread { viewModel.sharing.onShareClick() }
         composeRule.waitForIdle()
         assertEquals(0, started.size)
-        assertNull(viewModel.pendingShare)
+        assertNull(viewModel.sharing.pendingShare)
     }
 
     @Test
@@ -456,7 +456,7 @@ class ReceiptShareTest {
 
         // A new view model on the same saved state (as after process death) shows it again.
         val restored = viewModel(saved.id, handle = unavailable)
-        assertTrue(restored.isShareUnavailableOpen)
+        assertTrue(restored.sharing.isShareUnavailableOpen)
         show(restored)
         waitForDialog(ReceiptDetailTestTags.SHARE_UNAVAILABLE_DIALOG)
     }
