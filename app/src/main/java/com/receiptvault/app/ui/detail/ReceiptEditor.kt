@@ -4,15 +4,16 @@ import android.util.Log
 import androidx.compose.runtime.Immutable
 import com.receiptvault.app.data.EditedTotal
 import com.receiptvault.app.data.ReceiptEdit
-import com.receiptvault.app.data.ReceiptExtraction
-import com.receiptvault.app.data.ReceiptPageEntity
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.StoredValues
+import com.receiptvault.app.data.capturedOn
 import com.receiptvault.app.data.extraction.Candidate
+import com.receiptvault.app.data.extraction.PaperRow
 import com.receiptvault.app.data.extraction.ReceiptRules
 import com.receiptvault.app.data.extraction.Region
+import com.receiptvault.app.data.paperRows
 import com.receiptvault.app.ui.editableAmount
 import java.time.LocalDate
 import kotlinx.serialization.Serializable
@@ -49,9 +50,10 @@ data class Suggestions(
          */
         fun of(row: ReceiptWithPages, region: Region): Suggestions {
             val values = row.receipt.values
-            val pages = row.pages.sortedBy { it.pageIndex }
+            var pages: List<List<PaperRow>> = emptyList()
             val reading = try {
-                ReceiptRules.read(ReceiptExtraction.rowsOf(pages), isComplete = true, ReceiptExtraction.capturedOn(row.receipt), region)
+                pages = row.orderedPages().map { it.paperRows() }
+                ReceiptRules.read(pages.flatten(), isComplete = true, row.receipt.capturedOn(), region)
             } catch (e: Throwable) {
                 // Only the buttons are missing then.
                 Log.w(TAG, "The rules failed on receipt ${row.receipt.id}", e)
@@ -69,13 +71,12 @@ data class Suggestions(
             )
         }
 
-        /** The place of the paper's row [row] ([ReceiptRules.rows]), from its page's number of rows. */
-        private fun positionOf(row: Int, pages: List<ReceiptPageEntity>): PaperPosition? {
+        /** The place of the paper's row [row], counted through all [pages], from its page's number of rows. */
+        private fun positionOf(row: Int, pages: List<List<PaperRow>>): PaperPosition? {
             var first = 0
-            pages.forEachIndexed { index, page ->
-                val rows = ReceiptExtraction.rowsOf(listOf(page)).size
-                if (row < first + rows) return PaperPosition(index, (row - first + 0.5f) / rows)
-                first += rows
+            pages.forEachIndexed { index, rows ->
+                if (row < first + rows.size) return PaperPosition(index, (row - first + 0.5f) / rows.size)
+                first += rows.size
             }
             return null
         }
@@ -193,8 +194,9 @@ data class ReceiptEditor(
      */
     fun toEdit(): ReceiptEdit? {
         val amount = amount ?: return null
+        val isTotalChanged = isChanged(EditorTab.TOTAL)
         val total = when {
-            !isChanged(EditorTab.TOTAL) -> null
+            !isTotalChanged -> null
             // An amount is stored with the currency it is shown in.
             amount.isNotEmpty() -> EditedTotal(amount, currency)
             // A currency alone never empties the total.
@@ -205,7 +207,7 @@ data class ReceiptEditor(
             merchant = merchant.text.takeIf { isChanged(EditorTab.MERCHANT) },
             date = date.text.takeIf { isChanged(EditorTab.DATE) },
             total = total,
-            currency = currency.takeIf { total == null && isChanged(EditorTab.TOTAL) },
+            currency = currency.takeIf { total == null && isTotalChanged },
             note = note.text.takeIf { isChanged(EditorTab.NOTE) },
         )
     }
@@ -225,19 +227,19 @@ data class ReceiptEditor(
                 tab = EditorTab.TOTAL,
                 merchant = EditedValue(
                     original = values.merchant.orEmpty(),
-                    isMissing = values.manualMerchant == null && values.extractedMerchant == null,
+                    isMissing = values.isMerchantMissing,
                     suggestions = suggestions.merchants,
                 ),
                 total = EditedValue(
                     original = values.total.orEmpty(),
                     text = values.total?.let(::editableAmount).orEmpty(),
-                    isMissing = values.manualTotal == null && values.extractedTotal == null,
+                    isMissing = values.isTotalMissing,
                     isUnsure = values.isTotalUnsure,
                     suggestions = suggestions.totals,
                 ),
                 date = EditedValue(
                     original = values.date?.toString().orEmpty(),
-                    isMissing = values.manualDate == null && values.extractedDate == null,
+                    isMissing = values.isDateMissing,
                     isUnsure = values.isDateUnsure,
                     suggestions = suggestions.dates,
                 ),

@@ -34,7 +34,8 @@ class ReceiptExtraction(
             val receipt = next.receipt
             val now = region()
             val reading = try {
-                read(rowsOf(next.pages), next.pages.all { it.ocrStatus == OcrStatus.DONE }, capturedOn(receipt), now)
+                val rows = next.orderedPages().flatMap { it.paperRows() }
+                read(rows, next.pages.all { it.ocrStatus == OcrStatus.DONE }, receipt.capturedOn(), now)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -62,15 +63,14 @@ class ReceiptExtraction(
         }
     }
 
-    companion object {
-        private const val TAG = "ReceiptExtraction"
-
-        /** The rows of the pages that were read, in page order. */
-        fun rowsOf(pages: List<ReceiptPageEntity>): List<PaperRow> =
-            pages.sortedBy { it.pageIndex }.flatMap { page -> page.ocrText?.let { ReceiptRules.rows(it, page.ocrConfidences) }.orEmpty() }
-
-        /** The day of the scan or photo, where it was taken. */
-        fun capturedOn(receipt: ReceiptEntity): LocalDate =
-            Instant.ofEpochMilli(receipt.capturedAt).atOffset(ZoneOffset.ofTotalSeconds(receipt.capturedUtcOffsetMin * 60)).toLocalDate()
+    private companion object {
+        const val TAG = "ReceiptExtraction"
     }
 }
+
+/** The rows read on this page; none when it was not read. */
+fun ReceiptPageEntity.paperRows(): List<PaperRow> = ocrText?.let { ReceiptRules.rows(it, ocrConfidences) }.orEmpty()
+
+/** The day of the scan or photo, where it was taken. */
+fun ReceiptEntity.capturedOn(): LocalDate =
+    Instant.ofEpochMilli(capturedAt).atOffset(ZoneOffset.ofTotalSeconds(capturedUtcOffsetMin * 60)).toLocalDate()

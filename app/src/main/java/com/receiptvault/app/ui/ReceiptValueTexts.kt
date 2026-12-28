@@ -65,9 +65,9 @@ enum class ReadStatus {
  * @param reading what unread pages wait for.
  */
 fun readStatus(values: ReceiptValues, pendingCount: Int, hasFailedPages: Boolean, reading: ReadingState): ReadStatus? {
-    val dealtWith = (values.manualMerchant ?: values.extractedMerchant) != null &&
-        (values.manualTotal ?: values.extractedTotal) != null && !values.isTotalUnsure &&
-        (values.manualDate ?: values.extractedDate) != null && !values.isDateUnsure
+    val dealtWith = !values.isMerchantMissing &&
+        !values.isTotalMissing && !values.isTotalUnsure &&
+        !values.isDateMissing && !values.isDateUnsure
     return when {
         dealtWith -> null
         pendingCount > 0 -> when (reading) {
