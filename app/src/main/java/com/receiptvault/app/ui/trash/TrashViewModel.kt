@@ -221,33 +221,17 @@ class TrashViewModel(
 
         internal const val KEY_EMPTY_TRASH_DIALOG_OPEN = "empty_trash_dialog_open"
 
-        fun factory(container: AppContainer): ViewModelProvider.Factory = factory(
-            repository = container.receiptRepository,
-            receiptFiles = container.receiptFiles,
-            clock = container.clock,
-            writeScope = container.appScope,
-            onLoadFailed = container::markDatabaseFailed,
-            reading = container.pageRecognition.state,
-        )
-
         /** The SavedStateHandle comes from the navigation entry (its saveable state), so it survives process death. */
-        fun factory(
-            repository: ReceiptRepository,
-            receiptFiles: ReceiptFiles,
-            clock: Clock,
-            writeScope: CoroutineScope,
-            onLoadFailed: () -> Unit,
-            reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
-        ): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 TrashViewModel(
-                    repository = repository,
-                    receiptFiles = receiptFiles,
-                    clock = clock,
+                    repository = container.receiptRepository,
+                    receiptFiles = container.receiptFiles,
+                    clock = container.clock,
                     savedStateHandle = createSavedStateHandle(),
-                    writeScope = writeScope,
-                    onLoadFailed = onLoadFailed,
-                    reading = reading,
+                    writeScope = container.appScope,
+                    onLoadFailed = container::markDatabaseFailed,
+                    reading = container.pageRecognition.state,
                 )
             }
         }

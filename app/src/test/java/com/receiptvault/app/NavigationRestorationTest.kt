@@ -27,6 +27,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
@@ -179,25 +182,35 @@ class NavigationRestorationTest {
                     scanLauncher = ScanLauncher {},
                     showPhotoPicker = {},
                     detailViewModelFactory = { id, mode ->
-                        ReceiptDetailViewModel.factory(
-                            receiptId = id,
-                            mode = mode,
-                            repository = repository,
-                            receiptFiles = container.receiptFiles,
-                            clock = container.clock,
-                            writeScope = container.appScope,
-                            onLoadFailed = container::markDatabaseFailed,
-                            saveToGallery = container.gallerySaver::save,
-                        )
+                        viewModelFactory {
+                            initializer {
+                                ReceiptDetailViewModel(
+                                    receiptId = id,
+                                    mode = mode,
+                                    repository = repository,
+                                    receiptFiles = container.receiptFiles,
+                                    clock = container.clock,
+                                    savedStateHandle = createSavedStateHandle(),
+                                    writeScope = container.appScope,
+                                    onLoadFailed = container::markDatabaseFailed,
+                                    saveToGallery = container.gallerySaver::save,
+                                )
+                            }
+                        }
                     },
                     trashViewModelFactory = {
-                        TrashViewModel.factory(
-                            repository = repository,
-                            receiptFiles = container.receiptFiles,
-                            clock = container.clock,
-                            writeScope = container.appScope,
-                            onLoadFailed = container::markDatabaseFailed,
-                        )
+                        viewModelFactory {
+                            initializer {
+                                TrashViewModel(
+                                    repository = repository,
+                                    receiptFiles = container.receiptFiles,
+                                    clock = container.clock,
+                                    savedStateHandle = createSavedStateHandle(),
+                                    writeScope = container.appScope,
+                                    onLoadFailed = container::markDatabaseFailed,
+                                )
+                            }
+                        }
                     },
                     onCloseApp = {},
                     backStack = backStack,

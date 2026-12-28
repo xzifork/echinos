@@ -505,42 +505,20 @@ class ReceiptDetailViewModel(
         internal const val KEY_MOVE_TO_TRASH_DIALOG_OPEN = "move_to_trash_dialog_open"
         internal const val KEY_DELETE_PERMANENTLY_DIALOG_OPEN = "delete_permanently_dialog_open"
 
-        fun factory(container: AppContainer, receiptId: Long, mode: DetailMode): ViewModelProvider.Factory = factory(
-            receiptId = receiptId,
-            mode = mode,
-            repository = container.receiptRepository,
-            receiptFiles = container.receiptFiles,
-            clock = container.clock,
-            writeScope = container.appScope,
-            onLoadFailed = container::markDatabaseFailed,
-            saveToGallery = container.gallerySaver::save,
-            reading = container.pageRecognition.state,
-        )
-
         /** The SavedStateHandle comes from the navigation entry (its saveable state), so it survives process death. */
-        fun factory(
-            receiptId: Long,
-            mode: DetailMode,
-            repository: ReceiptRepository,
-            receiptFiles: ReceiptFiles,
-            clock: Clock,
-            writeScope: CoroutineScope,
-            onLoadFailed: () -> Unit,
-            saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
-            reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
-        ): ViewModelProvider.Factory = viewModelFactory {
+        fun factory(container: AppContainer, receiptId: Long, mode: DetailMode): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ReceiptDetailViewModel(
                     receiptId = receiptId,
                     mode = mode,
-                    repository = repository,
-                    receiptFiles = receiptFiles,
-                    clock = clock,
+                    repository = container.receiptRepository,
+                    receiptFiles = container.receiptFiles,
+                    clock = container.clock,
                     savedStateHandle = createSavedStateHandle(),
-                    writeScope = writeScope,
-                    onLoadFailed = onLoadFailed,
-                    saveToGallery = saveToGallery,
-                    reading = reading,
+                    writeScope = container.appScope,
+                    onLoadFailed = container::markDatabaseFailed,
+                    saveToGallery = container.gallerySaver::save,
+                    reading = container.pageRecognition.state,
                 )
             }
         }
