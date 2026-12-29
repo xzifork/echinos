@@ -7,10 +7,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 - Receipts in languages other than English: OCR models, extraction rules and search (including CJK search, moved here from step ⑦). More languages than CJK may be needed later.
 - Chinese is the first additional language to implement when multi-language work starts.
 
-## Stitching long receipts (not decided)
-
-- Stitch overlapping parts of a long receipt into one image. Today a long receipt photographed in several overlapping parts is stored as several pages, with no de-duplication.
-
 ## Batch operations on the list (not decided)
 
 - Long-press a receipt to enter multi-select, then act on the selection: move to trash (with a confirmation naming the receipt and page counts, as for one receipt); later maybe: merge into one receipt or re-run OCR.
@@ -39,10 +35,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 ## Flexible grouping on import (not decided)
 
 - Choosing which of several picked images form which receipt. Today: one image is imported directly; several images are either combined into one receipt or imported as one receipt each.
-
-## Encrypted backups (not decided)
-
-- A password-protected backup archive. ④'s archive is not encrypted: anyone with the file can read every receipt and note, and the app says so when an export finishes.
 
 ## Desktop access (not decided)
 
@@ -103,10 +95,6 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ## Lasting rules and implementation notes in CONSTRAINTS (not decided)
 
 - `docs/CONSTRAINTS.md` mixes lasting rules with temporary implementation notes; tell them apart and sort them out later.
-
-## Codex in reviews (not decided)
-
-- OpenAI's Codex takes part in reviews, because the owner has heard that ChatGPT is more rigorous. Best if Claude can call it directly; how that would work is still open.
 
 ## A small model of our own for the values (not decided)
 

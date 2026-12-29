@@ -19,3 +19,8 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 - [x] **⑤ Background OCR + line reconstruction** (PR #21)
 - [x] **⑥ Merchant / date / total extraction + manual correction** (PR #22)
 - [x] **⑦ Search and filters** (shop name, note, amount and text; by date and price) (PR #26)
+
+## Next
+
+- [ ] **⑧ Automatic updates** — needs a plan
+- [ ] **⑨ Diagnostics button** — needs a plan
