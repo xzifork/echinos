@@ -2,89 +2,114 @@ Draft — not approved
 
 # Automatic updates
 
-Numbers in brackets are the drawings in `automatic-updates/`, light and dark; `font-200` shows 200 % font size.
+Numbers in brackets are the drawings in `automatic-updates/`, light and dark; the empty list and the largest font size only light.
 
 ## What changes for the owner
 
-- **Checking**: when the app is opened, at most once a day, it asks GitHub whether a newer release exists. Without internet, or when nothing is new, nothing shows.
-- **The card (1)** stands above the list, also an empty one, but not during a search. It appears only when the list comes to the screen, so the list never moves under a finger. The Google Play services card goes first; the two never show together.
-- **First update (4)**: "Update" explains Android's permission and opens its settings page. The download starts only once it is given.
-- **Download (5)**: runs in the card, with Cancel, and the app can be used meanwhile. It goes on while Android keeps the app running; if Android ends the app, the card shows "Update" again and the download starts from the beginning.
-- **Install (6)**: only after a tap on "Install". Android asks "Do you want to update this app?" and ends with "App installed." and "Open". After "Cancel" there, the card still says "Ready to install". "Install" is off while a receipt is being saved or an export or import runs.
+- **Checking**: when the app is opened, at most every 6 hours, it asks GitHub by itself whether a newer release exists; no question, no setting. Coming back from another app counts as opening it; coming back from a receipt, the scanner or Photos does not. Without internet, or when nothing is new, nothing shows.
+- **The card (01)** stands above the list, also an empty one: "Update available", "Version 0.5.0 · 33 MB", **Update**, **×**. It is there at every opening until the update or ×; after × it does not come back for that version. If a check finds an update while the list is on screen, only the dot and the menu entry appear, and the card comes at the next opening, so nothing moves under a finger. The Google Play services card goes first.
+- **The dot on ⋮ (02)** goes once the menu was opened and comes back only for a newer version. TalkBack reads "More options, update available".
+- **The last entry in ⋮ (03, 04)** always follows the card, and brings a closed one back:
+
+| State | Entry | Tap |
+|---|---|---|
+| Nothing known | Check for updates | checks |
+| Found, or download failed | **Update** / 0.5.0 · 33 MB, in the accent colour | downloads |
+| Downloading | Downloading update / 12 MB of 33 MB | only closes the menu |
+| Waiting | Waiting for internet / 12 MB of 33 MB | only closes the menu |
+| Ready | **Install update** / 0.5.0, in the accent colour | Android's question |
+
+- **Checking by hand (05)** ends with the card, "You have the newest version", or "Couldn't check for updates".
+- **First update (06)**: a question leads to the switch in Android's settings. Back with it on, the download starts.
+- **Download (07)**: Android downloads the update, not the app, so the phone can be put away at once. It goes on when the app is closed or removed from Recents and after a restart, and waits when there is no internet ("Waiting for internet"). Meanwhile the card shows the progress and **Cancel**, and Android shows its own notification, also with **Cancel**; a tap on it opens the app. The notification goes when the download ends; at the next opening the card says "Ready to install".
+- **Install (08, 09)**: only after a tap on **Install**, today or another day. Android asks "Do you want to update this app?" and ends with "App installed." and **Open**. **Install**, also in ⋮, is off while a receipt is being saved or an export or import runs, because installing closes the app.
 - **Failures** show in the card and change nothing:
 
 | What happened | Card |
 |---|---|
-| No internet (7) | "Update failed": "Check the internet connection.", "Try again" |
-| GitHub does not answer | "Update failed": "GitHub can't be reached. Try again later.", "Try again" |
-| Download damaged | "Update failed": "The download was damaged.", "Try again" |
-| Storage full | "Not enough space": "Free 40 MB, then try again.", "Try again" |
-| The app's own checks refuse the file (8) | "Update can't be installed": "Don't uninstall the app. That deletes all receipts." |
+| Back from Android on the old version (10); Android does not say whether it was a Cancel | "Not updated": "Don't uninstall the app. That deletes all receipts.", **Install** |
+| No internet at the tap on Update (11) | "Update not downloaded": "Check the internet connection, then try again.", **Try again** |
+| GitHub problem or wrong file (11) | "Update not downloaded": "Try again later. Report code update-file if it stays." |
+| Storage full (11) | "Not enough space": "Free 40 MB, then try again.", **Try again** |
 
-- **"Receipts can't be opened" (9)**: when the database cannot be used, every opening checks, and the card shows if there is a newer version. If there is none, the screen only asks to report the code; if the check failed, it says to connect to the internet and open the app again. The two safety-copy states of this screen stay as they are.
-- **Import refuses a file from a newer version**: the app checks at once, and the card shows back at the list, even if it was hidden.
-- **Not included**: updating without a tap, notifications, checks while the app is closed.
-- The version that brings this has to be installed by hand once. So does the repair of a version that crashes at the start.
+- **"Receipts can't be opened" (12) and an import refused because the file is newer (13)** check by themselves; meanwhile the button is off. On the first, download and installation run on the same screen; on the second, **Update** leads to the list with the card.
 
-## Choices for the owner
-
-1. **Where the button is.** Recommended: the card (1), because it says what it is, the version and the size. Others: a dot on ⋮ with "Update to 0.4.0" in the menu (2), easy to miss; "Update" beside the search field (3), which can be read as "refresh". With both, the card shows after the tap.
-2. **Check by itself or ask first.** Recommended: by itself, without a question or a setting; the README and the release notes say so. The other way asks once (10) and needs a place to change the answer.
-3. **How the installation ends.** Recommended: Android's own screens, because "Open" leads back into the app. If Android refuses, its screen cannot say "Don't uninstall the app". The other way is an installation run by the app: it can show that sentence and can skip Android's question from Android 12 on, but the app closes at the end and has to be opened by hand.
-4. **"What's new" in the card (1)**, which opens the release page in the browser. Recommended: yes; the notes are written for every release anyway.
-5. **✕ on the card (1)**, which hides it until the next version. Recommended: yes, so nobody is nagged about an update they do not want.
-6. **The app's version at the end of the ⋮ menu (11).** Recommended: yes, because someone who reports a problem needs it, and today it stands only in Android's settings.
-7. **Google's developer verification.** The worldwide rollout begins in January 2027 with seven app stores and then extends to all sources over several months, without dates per country. After that, updates of an unregistered app fail. It does not hold up this work, but the button depends on it:
-
-| | Needs | Users |
+| | Receipts can't be opened | Import failed, newer file |
 |---|---|---|
-| **Full registration, recommended** if the app is for everyone | Government ID, proof of address, phone number, $25 | Nothing changes |
-| Limited account | Name and address, no ID, free; can become a full one later | At most 50 devices, each authorized by its user |
-| Not registering | Nothing | Each has to set up Android's "advanced flow", with a 24-hour wait, or use a computer |
+| Not checked | "Update the app. If that doesn't help, report code db-unusable." **Check for updates** | "It was made by a newer version. Update the app, then import again." **OK** · **Check for updates** |
+| Update found | "Version 0.5.0 (33 MB) may fix it. If it doesn't, report code db-unusable." **Update** | "It was made by a newer version. Update to 0.5.0 (33 MB), then import again." **OK** · **Update** |
+| Nothing newer | "You have the newest version. Report code db-unusable." | "It was made by a newer version. You have the newest one available." **OK** |
+
+  "Close and reopen the app…" changes only when an update is found: "Close and reopen the app. If that doesn't help, update to 0.5.0 (33 MB)." **Update** · **Close app**. "Free 15 MB, then close and reopen the app." stays.
+- **The scan hint (14)** loses "Receipt Vault stays offline."
+- **Not included**: "What's new", checks while the app is closed, a notification that a new version exists or that the download is done.
+
+### Known limits
+
+- The version that brings this has to be installed by hand once.
+- Checks that always fail are noticed only by checking by hand.
+- Google's developer verification is not decided now: once it applies in a country, updates of an unregistered app fail unless the user turns on Android's "advanced flow".
+- Samsung's Auto Blocker, on by default on newer Samsung phones, blocks updates from outside the stores until the user turns it off.
+
+## Who downloads: a choice for the owner
+
+| | Without the app | Notification | Permissions besides `INTERNET` |
+|---|---|---|---|
+| **Android's download service (`DownloadManager`), recommended** | Yes, also after a restart; continues where it stopped | Android's own, without asking the user | None |
+| The same, hidden | Yes, but Android may put it off, because only a visible download runs with priority | None | `DOWNLOAD_WITHOUT_NOTIFICATION` |
+| The app, as a background job (WorkManager) | Usually; Android may put it off, or stop it after 10 minutes | None | `ACCESS_NETWORK_STATE` |
+| The app, as a job started by the user | Yes, from Android 14 on; Android 11 to 13 need a second way | The app's own; Android asks the user to allow it | `RUN_USER_INITIATED_JOBS`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, and those of the second way |
+
+The first needs the least code and the fewest permissions, and Android shows openly that something is being downloaded.
 
 ## Facts checked
 
-- **GitHub**: the latest release is readable by everyone and names each APK with its size and SHA-256; pre-releases never count as the latest. 60 requests an hour are allowed per IP address, which phones on mobile data may share; a refused check is tried again at a later opening. Not checked: the limit in practice.
-- **Android's screens**: read in the source code of Android 11 and 16; phone makers may change them. Android 11 closes the app when the permission is given, one more reason to ask for it before the download.
-- **Other apps**: Mihon checks by itself; NewPipe asks first. Google Play forbids apps that update themselves, so a version for Google Play would have to leave this out.
+- **Android's download service**, in the source code of Android 11 and 16: it needs only `INTERNET`; the notification is its own; a visible download runs with the priority of a foreground service; downloads are scheduled again after a restart; it follows the app's network security configuration; without a chosen folder the file stays in the service's own cache, not in the shared storage, and Android may delete it when space is short (then the card offers **Update** again). A tap on the notification is passed to the app, which may then open.
+- **Signal's** website APK is downloaded the same way, but hidden and only over Wi-Fi.
+- **GitHub**, tried with release 0.3.0: the latest release is readable by everyone and names each APK with its size and SHA-256; a cut-off download can continue; pre-releases never count as the latest. 60 requests an hour are allowed per IP address, which phones on mobile data may share.
+- **Android's installer**: read in the source code of Android 11 and 16. Android 11 closes the app when the permission is given, so the app remembers to start the download.
+- **Google Play** forbids apps that update themselves, so a version for Google Play would have to leave this out.
 - **Google's libraries**: two contain code that connects to the internet: the telemetry sender, which the app already unregisters, and the ML Kit model downloader, which it does not use. Until now the missing permission stopped both.
-- **Developer verification**: Google's post of 19 November 2026 (developer.android.com/blog/posts/android-developer-verification-2027), its FAQ and its account guides. The debug app is a package of its own and is affected too.
+- **Not tried on a phone**: any of this. Phone makers may change the download service, its notification and the installer.
 
 ## Data safety
 
-- **Never a wrong APK**: before Android gets the file, the app checks its SHA-256 against GitHub's, this app's id, the same signing certificate and a higher `versionCode`. Android itself refuses another certificate over the installed app.
+- **Never a wrong APK**: the finished download is first copied into the app's cache. Before Android's installer gets that copy, the app checks its SHA-256 against GitHub's, this app's id, the same signing certificate and a higher `versionCode`. Android itself refuses another certificate over the installed app.
+- **No way around these checks**: Android's "Download complete" notification stays off, because a tap on it would hand the unchecked file to the installer.
 - **Never a withdrawn release**: "Update" asks GitHub again before it downloads, and a downloaded file is dropped when a check no longer finds its release.
-- **Never an uninstall**: the app never asks for one, and its own refusal warns against it. When Android refuses, the app cannot add that warning (choice 3).
+- **Never an uninstall**: the app never asks for one, and "Not updated" warns against it.
 - **A failed or interrupted update changes nothing**: Android replaces the app only when the whole installation succeeds.
-- **The APK stays apart**: a folder of its own in the app's cache, handed to Android read-only by a provider that serves only this folder, never by `ReceiptShareProvider`. After the update it is deleted before the database is opened, so the safety copy has the space.
+- **The APK stays apart**: a folder of its own in the app's cache, handed to Android read-only by a provider that serves only this folder, never by `ReceiptShareProvider`. After the update, the download and the copy are deleted before the database is opened, so the safety copy has the space.
 - **Installing closes the app**, hence "Install" is off during a save, export or import. One gap stays, as with an update by hand: someone leaves Android's question open, starts an export in the app and then confirms the question.
+- **Nothing runs unseen**: Android downloads, but only the app's screen checks, copies and starts the installation. The tap on the notification only opens the screen; it opens no database in the background (rule 6).
 - **Database**: no change. The check and the card need no database.
-- **Nothing about receipts is sent**: GitHub sees the IP address and the name of the app. A network security configuration trusts only `github.com` and `githubusercontent.com` with all their subdomains, so GitHub may rename its download host there. If it ever moves elsewhere, the download fails and a release can still be installed by hand from the release page.
+- **Nothing about receipts is sent**: GitHub sees the IP address and the name of the app. A network security configuration trusts only `github.com` and `githubusercontent.com` with all their subdomains, for the check and for the download. If GitHub's download host ever moves elsewhere, the download fails and a release can still be installed by hand from the release page.
 
 ## Rules, docs and texts that change
 
 The wording of the rules, `CLAUDE.md` and `README.md` is proposed to the owner separately and needs approval.
 
-- `docs/CONSTRAINTS.md`, rules 1 and 2: the network and `REQUEST_INSTALL_PACKAGES`, for updates only; no other permission.
-- `CLAUDE.md`, "Project in one sentence"; `README.md`, the introduction and "Download and install"; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.
-- `scan_hint_message` loses "Receipt Vault stays offline."; "newest build" on the error screen becomes "newest version".
+- `docs/CONSTRAINTS.md`, rules 1 and 2: `INTERNET` and `REQUEST_INSTALL_PACKAGES`, for updates only, and the APK held by Android's download service. `ACCESS_NETWORK_STATE` and every other permission stay forbidden. Rule 6 stays as it is.
+- `CLAUDE.md`, "Project in one sentence"; `README.md`, the introduction and "Download and install", which say that the app checks by itself; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.
 - `ManifestPermissionsTest` and the permission checks in `android-ci.yml` and `release.yml`.
 
 ## Tests
 
-- Check: newer, same, older and withdrawn versions; refused and broken answers; once a day, and every time on the error screen and after a refused import; never without the app's screen.
+- Check: newer, same, older and withdrawn versions; refused and broken answers; every 6 hours, by hand, and every time on the two screens without the list; never without the app's screen.
+- Card, dot and ⋮ in every state: after ×, after the menu was opened, at the next opening, for a newer version, with the Google Play services card.
 - The right APK for each build; the names in `release.yml` match those the app looks for, because a renamed file would cut installed apps off from updates.
-- Download: complete, cancelled, cut off, damaged, no space, app ended; every failure text.
-- Refused: another app id, another certificate, the same or a lower `versionCode`.
-- "Install" off while saving, exporting and importing; receipts, database and `filesDir` unchanged after every failure; the APK is gone before the database opens; the provider serves nothing else.
+- Download: running, waiting, complete, cancelled in the app and in the notification, failed, file deleted by Android, no space, download service turned off; each also when the app was closed meanwhile.
+- Refused: a damaged file, another app id, another certificate, the same or a lower `versionCode`.
+- "Install" off while saving, exporting and importing; receipts, database and `filesDir` unchanged after every failure; download and copy are gone before the database opens; the provider serves nothing else; a tap on the notification opens no database in the background.
 - Exactly the two new permissions; only GitHub's hosts are trusted.
-- Screenshots, light and dark, also at 200 % font size: every state of the card, the permission question, the empty list, every state of the error screen.
+- Screenshots, light and dark, also at 200 % font size: every state of the card, the menu, the dialogs, the empty list and the two screens without the list.
 
 ## Manual test on device
 
 A release cannot update "Receipt Vault Debug", because that is a separate app. The debug app therefore looks at the pre-release `update-test`, which holds a later CI build of the branch. Only the address and the file name differ from the real app; both compare the number in the file's name with their own version (0.4.0 with 0.3.0, run 812 with run 800). The pre-release is public, the real app never sees it, and it is deleted after the test.
 
-1. Install the linked build over "Receipt Vault Debug" and open it. Tap "Update", allow it in Android's settings, and scan a receipt while it downloads.
-2. Tap "Install", then "Cancel" at Android's question: the card still says "Ready to install". Tap "Install" again, update and tap "Open": the card is gone, the list and the trash still hold the receipts, and an image opens.
+1. Install the linked build over "Receipt Vault Debug" and open it: a dot appears on ⋮. Leave the app and open it again: the card is there.
+2. Tap "Update" and allow it in Android's settings. As soon as the download starts, turn on airplane mode: the card says "Waiting for internet". Remove the app from Recents and turn airplane mode off: the download goes on in the notification. Tap the notification: the app opens.
+3. When the card says "Ready to install", tap "Install", then "Cancel" at Android's question: the card says "Not updated". Tap "Install" again, update and tap "Open": the card is gone, the list and the trash still hold the receipts, and an image opens.
 
 It is not checked whether a cloud session can create the pre-release. If it cannot, and the owner does not create it in the browser, the test is only: install the linked build over the previous one and open it; no card shows, and the receipts are there. The button is then first tried with two real releases in a row, the first installed by hand.
