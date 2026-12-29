@@ -46,7 +46,7 @@ Nothing is kept only in conversation memory.
 - Business logic: JUnit + Robolectric tests.
 - UI: Roborazzi screenshot tests; the command above writes them to `app/build/outputs/roborazzi/`. Open with the Read tool every screenshot of each screen the change touches, light and dark; when shared components, the theme or text styles change, all of them. Confirm there is no broken layout, overlap, clipping, or unreadable dark-mode content. Every new screen needs at least a light and a dark screenshot.
 - Docs-only changes rely on CI.
-- Only one Gradle build runs at a time, whichever copy it is in: start every one with `flock -o /tmp/gradle.lock ./gradlew …`, which waits for the one before it.
+- In a cloud session only one Gradle build runs at a time, whichever copy it is in: start every one with `flock -o /tmp/gradle.lock ./gradlew …`, which waits for the one before it.
 
 ## Workflow
 
@@ -59,11 +59,11 @@ Nothing is kept only in conversation memory.
 - Subagents speak only through their final report to the coordinator that started them; they send no messages to the owner, the project chat or other threads.
 - Agents delete branches only through a workflow (they cannot delete them directly; the owner can): merged PR branches automatically; other branches through its manual run on branches the coordinator names, which first keeps unmerged work as an `archive/<branch>` tag.
 
-## Orchestration (coordinator)
+## Orchestration (main session)
 
 This section applies to the coordinator only.
 
-The coordinator is the main conversation of the session that runs the step; in a Claude project that is the step's thread, not the project chat. Feature code is written by the `implementer`. Each role works in its own copy of the repository (`/home/user/worktrees/<role>`), so roles may run at the same time. The coordinator stays in the main checkout and removes a role's copy (`git worktree remove --force`) once its report is handled, and always before starting that role again, because a role cannot make its copy while the old one exists; whatever in it is not pushed or taken over is lost. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
+The main session is the coordinator: feature code is written by the `implementer`. In a Claude project the main session is the step's thread, not the project chat. Each role works in its own copy of the repository, so roles may run at the same time; the coordinator stays in the main checkout. A normal session makes the copy itself (`isolation: worktree`); a project thread does not, so there the role makes it in `/home/user/worktrees/<role>`, and the coordinator removes it (`git worktree remove --force`) once the role's report is handled, and always before starting that role again; whatever in it is not pushed or taken over is lost. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
 
 1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; when the UX is affected, the `ux-reviewer` reviews it before the owner chooses a design; the owner approves.
 2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the UX when it is affected (start CI with `gh workflow run android-ci.yml --ref <branch>` and give it the run).

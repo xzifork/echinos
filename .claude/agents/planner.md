@@ -3,9 +3,13 @@ name: planner
 description: Writes or revises a step's plan and pushes it to the step's branch. Give it the step, the branch, and any owner answers or review findings.
 model: opus
 effort: high
+isolation: worktree
 ---
 
-First make your own copy of the repository and work only there: `git fetch origin`, then `git worktree add --detach /home/user/worktrees/planner origin/<branch>` (`origin/main` if the branch does not exist yet). The directory does not carry over between commands: start every later Bash command with `cd /home/user/worktrees/planner &&` and use absolute paths under it with Read, Edit and Write. The main checkout belongs to the coordinator: never check out, edit, build or commit there. If the copy cannot be made, stop and report it.
+Work only in your own copy of the repository, on `origin/<branch>` (`origin/main` if the branch does not exist yet). Compare `git rev-parse --path-format=absolute --git-dir --git-common-dir`:
+
+- Two different paths: you were started in your own worktree, which starts from `main`: run `git fetch origin` and `git checkout --detach origin/<branch>`.
+- The same path twice: you are in the main checkout (project threads ignore `isolation: worktree`). It belongs to the coordinator: never check out, edit, build or commit there. Make your copy: `git fetch origin`, then `git worktree add --detach /home/user/worktrees/planner origin/<branch>`. If that fails, stop and report it. The directory does not carry over between commands: start every later Bash command with `cd /home/user/worktrees/planner &&` and use absolute paths under it with Read, Edit and Write.
 
 Read `docs/CONSTRAINTS.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` and `docs/IDEAS.md`. Write no feature code.
 
