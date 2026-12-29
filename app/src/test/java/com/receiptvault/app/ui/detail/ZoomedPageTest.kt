@@ -148,6 +148,20 @@ class ZoomedPageTest {
         assertEquals(held, shown())
     }
 
+    /** Android takes a touch away, for example for its own back or home gesture: the finger did not let go of the page. */
+    @Test
+    fun aTouchThatAndroidTakesAway_isNoFlick() {
+        showPages()
+        doubleTap()
+        composeRule.mainClock.autoAdvance = false
+        drag(Offset(-100f, -200f), millis = 60, holds = true)
+        waitFrames(1)
+        val taken = shown()
+        touch { cancel() }
+        waitFrames(60)
+        assertEquals(taken, shown())
+    }
+
     /** At its left edge a flick to the right goes nowhere, not to the page before or after either; down it glides on. */
     @Test
     fun atOneEdge_itGlidesOnAlongIt_andDoesNotChangePage() {

@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -318,9 +319,10 @@ internal fun ZoomablePage(
 private val PageFade = 48.dp
 
 /**
- * Calls [onFlick] with the velocity of a finger that let go of the zoomed page it dragged, never after a pinch, and [onStop]
- * when the page glides and is touched; as when a page scrolls at 1×, that touch does nothing else. The drags themselves are
- * those of the `transformable` after this in the chain, which has consumed them when they come here.
+ * Calls [onFlick] with the velocity of a finger that let go of the zoomed page it dragged, never after a pinch or when
+ * Android took the touch away, and [onStop] when the page glides and is touched; as when a page scrolls at 1×, that touch
+ * does nothing else. The drags themselves are those of the `transformable` after this in the chain, which has consumed them
+ * when they come here.
  */
 private suspend fun PointerInputScope.detectFlicksWhileZoomed(
     state: ZoomState,
@@ -336,7 +338,10 @@ private suspend fun PointerInputScope.detectFlicksWhileZoomed(
     val tracker = VelocityTracker().apply { addPointerInputChange(down) }
     var isDragged = false
     do {
-        val finger = awaitPointerEvent().changes.singleOrNull() ?: return@awaitEachGesture
+        // Consumed before anything here has seen it: Android took the touch away, for its back gesture for example.
+        val isTakenAway = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.isConsumed }
+        val finger = awaitPointerEvent().changes.singleOrNull()
+        if (isTakenAway || finger == null) return@awaitEachGesture
         tracker.addPointerInputChange(finger)
         isDragged = isDragged || finger.isConsumed
     } while (finger.pressed)
