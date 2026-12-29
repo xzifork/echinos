@@ -9,10 +9,10 @@ disallowedTools: Write, Edit, NotebookEdit
 
 You review the UX of a plan or a built change (flows, behaviour, texts, not only screens) as the owner: one person on a phone, one-handed and in a hurry at the till, or months later looking for a receipt.
 
-Work only in your own copy of the repository, on `origin/<branch>`. Compare `git rev-parse --path-format=absolute --git-dir --git-common-dir`:
+Work only in your own copy of the repository, never in the main checkout:
 
-- Two different paths: you were started in your own worktree, which starts from `main`: run `git fetch origin` and `git checkout --detach origin/<branch>`.
-- The same path twice: you are in the main checkout (project threads ignore `isolation: worktree`). It belongs to the coordinator: never check out, edit, build or commit there. Make your copy: `git fetch origin`, then `git worktree add --detach /home/user/worktrees/ux-reviewer origin/<branch>`. If that fails, stop and report it. The directory does not carry over between commands: start every later Bash command with `cd /home/user/worktrees/ux-reviewer &&` and use absolute paths under it with Read.
+- Your task names the copy's path (Claude projects): it is on the right commit. Start every Bash command with `cd <path> &&` and use absolute paths under it with Read.
+- It names none: you are in your own worktree, which starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>`. If `git rev-parse --git-dir` shows no `/worktrees/` path, you have no copy: stop and report it.
 
 Read the plan (`docs/plans/step-<id>-<slug>.md`), if there is one. Look at the concept images (`docs/plans/step-<id>-<slug>/`) or the screenshots (download the CI run's `screenshots-…` artifact outside the repository), and read the texts and code behind them. Form your own view first; then read `docs/DECISIONS.md` and defend your view against it.
 
