@@ -186,6 +186,43 @@ class ZoomedPageTest {
         assertEquals("tapped", stopped, shown())
     }
 
+    /** Two fingers move apart until the page is hardly larger, and by [more] pixels each; it zooms once they passed the slop. */
+    private fun holdPinch(more: Int) = touch {
+        down(0, center - Offset(200f, 0f))
+        down(1, center + Offset(200f, 0f))
+        repeat((viewConfiguration.touchSlop.toInt() + more) / 5 + 1) { updatePointerBy(0, Offset(-5f, 0f)); updatePointerBy(1, Offset(5f, 0f)); move(10) }
+    }
+
+    /** Hardly visible, it would stop the page swipes. */
+    @Test
+    fun aSlightZoom_goesBackTo1x_andThePagesSwipe() {
+        showPages()
+        val atOne = shown()
+        holdPinch(more = 0)
+        composeRule.waitForIdle()
+        val zoom = atOne.height / shown().height
+        assertTrue("$zoom", zoom > 1.01f && zoom < ZoomMath.MIN_ZOOMED_SCALE)
+        touch { up(0); up(1) }
+        composeRule.waitForIdle()
+        assertEquals(atOne, shown())
+        drag(Offset(-600f, 0f), millis = 60)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGE_LABEL).assertTextEquals("2 / 2")
+    }
+
+    @Test
+    fun aZoomThatIsMeant_stays() {
+        showPages()
+        val atOne = shown()
+        holdPinch(more = 30)
+        composeRule.waitForIdle()
+        val held = shown()
+        assertTrue("${atOne.height / held.height}", atOne.height / held.height > 1.1f)
+        touch { up(0); up(1) }
+        composeRule.waitForIdle()
+        assertEquals(held, shown())
+    }
+
     /** A second finger can join a drag to zoom; the page then stays where the fingers let go of it. */
     @Test
     fun aDrag_canBecomeAPinch_whichIsNoFlick() {

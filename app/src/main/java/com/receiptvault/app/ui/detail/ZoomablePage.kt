@@ -165,13 +165,15 @@ internal class ZoomState {
         }
     }
 
-    suspend fun toggleAt(point: Offset) {
-        transformableState.animateZoomBy(
-            zoomFactor = ZoomMath.doubleTapZoomFactor(zoom.scale),
-            animationSpec = tween(durationMillis = 250),
-            centroid = point,
-        )
+    suspend fun toggleAt(point: Offset) = zoomBy(ZoomMath.doubleTapZoomFactor(zoom.scale), point)
+
+    /** Back to 1× from a zoom too slight to be meant. */
+    suspend fun leaveSlightZoom() {
+        if (zoom.isZoomed && zoom.scale < ZoomMath.MIN_ZOOMED_SCALE) zoomBy(ZoomMath.MIN_SCALE / zoom.scale, Offset.Unspecified)
     }
+
+    private suspend fun zoomBy(factor: Float, point: Offset) =
+        transformableState.animateZoomBy(factor, animationSpec = tween(durationMillis = 250), centroid = point)
 
     /** Back to 1×, showing the part of the page at [fraction]; the page glides no further. */
     suspend fun show(fraction: Float) {
@@ -217,6 +219,11 @@ internal fun ZoomablePage(
     // Without a part to show, back to the top only out of view, so no page is seen to jump.
     LaunchedEffect(zoomState, isInView, showing) {
         if (showing != null || !isInView) zoomState.show(showing?.fraction ?: 0f)
+    }
+    LaunchedEffect(zoomState) {
+        // Launched, as a touch may end it; it then runs again after that touch.
+        snapshotFlow { zoomState.transformableState.isTransformInProgress }
+            .collect { inProgress -> if (!inProgress) launch { zoomState.leaveSlightZoom() } }
     }
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
