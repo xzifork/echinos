@@ -36,21 +36,9 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 - Choosing which of several picked images form which receipt. Today: one image is imported directly; several images are either combined into one receipt or imported as one receipt each.
 
-## Backup reminder (not planned)
-
-- A reminder to back up, for example "Last export 12 days ago, 5 receipts added since", formerly an input for step ④. Not planned (owner decision, 2026-11-29): there is no push to back up, so ④ shows no reminder and stores no last-export state.
-
 ## Encrypted backups (not decided)
 
 - A password-protected backup archive. ④'s archive is not encrypted: anyone with the file can read every receipt and note, and the app says so when an export finishes.
-
-## Incomplete export file (not decided)
-
-- When an export fails after the file was created, the app asks the user to delete `receipt-vault-backup-….zip` but does not say which folder it is in, and the incomplete file is named like a good backup, so it could be picked during a later restore. Restore already refuses a damaged file.
-
-## Overwriting an earlier backup (not decided)
-
-- When the user chooses to save an export over an earlier backup file and the export fails after it started writing, the earlier backup is lost (Android's save screen asks before replacing it). Fully safe would mean writing a new file and replacing the old one only after success, which Android's file picker cannot do reliably.
 
 ## Desktop access (not decided)
 
