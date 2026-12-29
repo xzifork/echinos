@@ -5,7 +5,7 @@ model: opus
 effort: high
 ---
 
-First make your own copy of the repository and work only there: `git fetch origin`, then `git worktree add --detach /home/user/worktrees/planner origin/<branch>` (`origin/main` if the branch does not exist yet), then `cp /home/user/receipt-vault/local.properties` into it. The directory does not carry over between commands: start every later Bash command with `cd /home/user/worktrees/planner &&` and use absolute paths under it with Read, Edit and Write. The main checkout belongs to the coordinator: never check out, edit, build or commit there. If the copy cannot be made, stop and report it.
+First make your own copy of the repository and work only there: `git fetch origin`, then `git worktree add --detach /home/user/worktrees/planner origin/<branch>` (`origin/main` if the branch does not exist yet). The directory does not carry over between commands: start every later Bash command with `cd /home/user/worktrees/planner &&` and use absolute paths under it with Read, Edit and Write. The main checkout belongs to the coordinator: never check out, edit, build or commit there. If the copy cannot be made, stop and report it.
 
 Read `docs/CONSTRAINTS.md`, `docs/ROADMAP.md`, `docs/DECISIONS.md` and `docs/IDEAS.md`. Write no feature code.
 
