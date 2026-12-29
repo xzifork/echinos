@@ -39,6 +39,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
@@ -49,6 +50,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -209,13 +211,16 @@ class ReceiptDetailViewModel(
      * "Edit" ([tab] null: the first missing value, else the first marked one, else the total), or the link beside the date:
      * opens the editor on the values the database holds now. The shown ones may still be those from before the last Save,
      * and another Save would write them back. It opens with everything it offers, so nothing in it moves later; right after
-     * the receipt opened it may wait for that ([LoadedReceipt]).
+     * the receipt opened it may wait for that ([LoadedReceipt]), and for that of a newer row when one comes meanwhile.
      */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun onEditClick(tab: EditorTab? = null) {
         if (isEditorOpening || !canEdit()) return
         editorOpening = viewModelScope.launch {
-            val row = repository.observeReceipt(receiptId).catch { onQueryFailed(it) }.firstOrNull() ?: return@launch
-            val suggestions = load(row).suggestions.await()
+            val (row, suggestions) = repository.observeReceipt(receiptId)
+                .mapLatest { row -> row?.let { it to load(it).suggestions.await() } }
+                .catch { onQueryFailed(it) }
+                .firstOrNull() ?: return@launch
             if (!canEdit() || row.receipt.deletedAt != null) return@launch
             editSaveFailed = false
             isDiscardDialogOpen = false

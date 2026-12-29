@@ -213,7 +213,7 @@ internal fun ZoomablePage(
     val imageFilter = ReceiptVaultTheme.imageColorFilter
     Box(
         modifier = modifier
-            .drawBehind { drawScrollBar(zoomState, barColor) }
+            .drawBehind { if (decodedPage?.isShown == true) drawScrollBar(zoomState, barColor) }
             .clipToBounds()
             .scrollEdgeFades({ zoomState.restAbove }, { zoomState.restBelow }, deskColor, PageFade)
             .onSizeChanged { zoomState.onContainerSize(it.toSize()) }
@@ -259,7 +259,7 @@ internal fun ZoomablePage(
                     translationX = zoom.offset.x
                     translationY = zoom.offset.y
                 }
-                .drawBehind { decodedPage?.run { draw(imageFilter) } }
+                .drawBehind { decodedPage?.run { drawPage(imageFilter) } }
                 .semantics {
                     this.contentDescription = contentDescription
                     role = Role.Image

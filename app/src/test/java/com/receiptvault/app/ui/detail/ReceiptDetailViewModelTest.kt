@@ -260,6 +260,38 @@ class ReceiptDetailViewModelTest {
         assertEquals(shown, vm.awaitLoaded())
     }
 
+    /** A reading that ends while the editor waits for its values is in it, not the row from before. */
+    @Test
+    fun aReadingStoredWhileTheEditorOpens_isInIt() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val canEnd = CountDownLatch(1)
+        val vm = viewModel(
+            id,
+            suggestionsFor = { row ->
+                runs.incrementAndGet()
+                canEnd.await()
+                Suggestions(merchants = listOfNotNull(row.receipt.values.extractedMerchant).map { Suggestion(it) })
+            },
+        )
+        vm.awaitLoaded()
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
+        vm.onEditClick()
+
+        runBlocking {
+            database.receiptDao().storeExtraction(
+                id = id, merchant = "Harbour Books", date = null, total = null, sign = null, dateUnsure = false,
+                totalUnsure = false, assumedCurrency = null, version = 1,
+            )
+        }
+        awaitTrue("the new row is there") { runs.get() >= 2 }
+        canEnd.countDown()
+
+        awaitTrue("the editor opens") { vm.editor != null }
+        assertEquals("Harbour Books", vm.editor!!.merchant.text)
+        assertEquals("Harbour Books", vm.editor!!.merchant.suggestions.single().value)
+    }
+
     @Test
     fun startsLoading_thenShowsThePagesSortedByPageIndex() {
         val uuid = "3f2c8a9e-5b1d-4c7e-9a0f-1e2d3c4b5a69"
