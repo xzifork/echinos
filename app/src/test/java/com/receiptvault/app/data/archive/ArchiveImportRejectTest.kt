@@ -200,6 +200,28 @@ class ArchiveImportRejectTest {
         assertEquals(12_345L, e.bytesToFree)
     }
 
+    /** The size a file declares is not proved yet, so it can be anything up to [Long.MAX_VALUE]. */
+    @Test
+    fun aDeclaredSizeNearTheLargestNumber_isNotEnoughSpace() {
+        val size = receipt.images.single().size
+        val items = archiveItems(listOf(receipt))
+        fun declaring(bytes: Long) = zipBytes(
+            items.map { item ->
+                val text = String(item.bytes, Charsets.UTF_8)
+                when (item.name) {
+                    "manifest.json" -> ZipItem(item.name, text.replace("\"image_bytes\": $size", "\"image_bytes\": $bytes").toByteArray(), false)
+                    "receipts.json" -> ZipItem(item.name, text.replace("\"bytes\": $size", "\"bytes\": $bytes").toByteArray(), false)
+                    else -> item
+                }
+            },
+        )
+
+        listOf(Long.MAX_VALUE, Long.MAX_VALUE - ArchiveFormat.FREE_SPACE_HEADROOM_BYTES + 1).forEachIndexed { i, bytes ->
+            val e = refused("huge-$i.zip", declaring(bytes), ImportRefusal.NO_SPACE)
+            assertEquals(Long.MAX_VALUE - vault.usableSpace(), e.bytesToFree)
+        }
+    }
+
     @Test
     fun aFileTruncatedInsideTheMetadata_isDamaged() {
         val bytes = zipBytes(validItems())

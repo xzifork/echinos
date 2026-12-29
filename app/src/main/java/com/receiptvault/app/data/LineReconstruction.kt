@@ -68,8 +68,10 @@ object LineReconstruction {
         val columns = columns(groupWords(boxes, pageUnit), pageUnit)
         // The photo's middle in the level frame.
         val middleX = imageWidth / 2.0 * cos(angle) + imageHeight / 2.0 * sin(angle)
+        fun fromMiddle(column: List<Group>) = max(0.0, max(column.minOf { it.left } - middleX, middleX - column.maxOf { it.right }))
         val main = columns.minWith(
-            compareBy<List<Group>> { column -> max(0.0, max(column.minOf { it.left } - middleX, middleX - column.maxOf { it.right })) }
+            // A single group beside the middle is the main column only when all are single.
+            compareBy<List<Group>>({ it.size == 1 && fromMiddle(it) > 0.0 && columns.any { other -> other.size > 1 } }, ::fromMiddle)
                 .thenByDescending { column -> column.sumOf { group -> group.textLength } },
         )
         // From here on, sizes are measured in the receipt's own word height.

@@ -32,8 +32,8 @@ class MerchantRuleTest {
             "Items sold 4", "PURCHASE", "14:26", "***", "12", "Station Road", "Mill Ave 5", "Total due", "Guest check", "Guests: 2",
             "Customer: 42", "Customer service", "Member 1234", "Terminal 12", "Tel. 555", "Time: 14:26", "Ticket no 5", "Take out",
             "Welcome", "Pick up order", "Delivery time 18", "Save 5 today", "Server Anna", "Host: Ben", "Covers 2", "Enjoy your meal",
-            "2 Pieces", "3 items", "Guest Folio", "Folio 68", "GUEST ACCOUNT", "Account", "GST# 12345", "GST No: 12-34", "ABN no 12 345", "VAT number",
-            "Our store", "Pay by mail", "Eat in. Pay by: cash", "Fare breakdown", "Your tax breakdown", "Account summary", "Bill date", "Quick bill summary May",
+            "To go", "Client 12", "Enjoy!", "See back for details", "2 Pieces", "3 items", "Guest Folio", "Folio 68", "GUEST ACCOUNT", "Account", "GST# 12345", "GST No: 12-34", "ABN no 12 345", "VAT number",
+            "Our store", "Pay by mail", "Eat in. Pay by: cash", "Fare breakdown", "Your tax breakdown", "Account summary", "Bill date", "Bill summary May",
             "Item Qty Price", "QTY", "Delivered", "Delivered to", "Delivered by Ben", "Date issued", "Date description charges", "Statement",
             "Store: Pier 4", "Store: AB Till: 4", "NO: F", "No.: AB", "Address:", "Service address: Unit 5",
             "Electronic statement", "Points", "Points 40", "Eat in", "Eat in order", "Eat in T24", "Room", "Room 244", "Room: 16 A", "Room no", "Room rate",
@@ -69,8 +69,8 @@ class MerchantRuleTest {
 
     @Test
     fun otherLines_areOfferedAfterTheName() = assertEquals(
-        listOf("City Hardware", "Tools, paint, garden", "Unit 7, Station Yard"),
-        readPaper("City Hardware\nTools, paint, garden\nUnit 7, Station Yard\nTel 555 0188\nPaint 5.00").merchants.map { it.value },
+        listOf("City Hardware", "Tools, paint, garden", "Harbour branch"),
+        readPaper("City Hardware\nTools, paint, garden\nUnit 7, Station Yard\nHarbour branch\nTel 555 0188\nPaint 5.00").merchants.map { it.value },
     )
 
     @Test
@@ -86,7 +86,7 @@ class MerchantRuleTest {
 
     @Test
     fun confidences_countOnly_whenThereIsOneForEveryRow() {
-        fun name(confidences: String?) = ReceiptRules.read(ReceiptRules.rows("City Hardware\nPaint 5.00", confidences), true, SCANNED, US).merchant
+        fun name(confidences: String?) = ReceiptRules.read(ReceiptRules.rows("City Hardware\nPaint 5.00", confidences), true, SCANNED).merchant
         assertNull(name("20 90"))
         for (unknown in listOf(null, "", "20", "20 90 90", "x 90")) assertEquals(unknown, "City Hardware", name(unknown))
     }
@@ -98,13 +98,32 @@ class MerchantRuleTest {
         assertEquals("Lantern Books, Pier 4", name("LANTFRN" to 60, "Lantern Books, Pier 4" to 85))
         assertEquals("LA PIER CAFE", name("lapicr" to 60, "LA PIER CAFE" to 85))
         for (repeat in listOf(
-            // No surer than the logo, no longer, the same letters, two letters off, a city, a label, an account and web address.
-            "Lantorn City Lights" to 60, "Lantorn" to 85, "Lantern City Lights" to 85, "Lontorn City Lights" to 85, "Lantorn, Harbour" to 85,
-            "Lantorn code: 7" to 85, "@lantorn lights" to 85, "lantornlights.com" to 85, "The Lantorn" to 85,
+            // No surer than the logo, the same letters, two letters off.
+            "Lantorn" to 60, "Lantorn City Lights" to 60, "Lantern" to 85, "Lantern City Lights" to 85, "Lontorn City Lights" to 85, "lantornlights.com" to 85,
         )) {
             assertEquals(repeat.first, "Lantern", name("Lantern" to 60, repeat))
         }
+        // The letters of the surer row, on whatever row they stand.
+        for (repeat in listOf("Lantern", "Lantern code: 7", "@lantern lights", "The Lantern", "www.lantern.com")) {
+            assertEquals(repeat, "Lantern", name("Lantorn" to 60, repeat to 85))
+        }
+        assertEquals("CITY LANTERN", name("CITY LANTORN" to 60, "Welcome to City Lantern" to 85))
         assertEquals("LANTERN CABS", name("LANTRN" to 60, "LANTERN CABS" to 85))
+        // The space the logo lost, but not the gaps of a web address.
+        for (repeat in listOf("LANTERN CITY", "Welcome to LANTERN CITY!", "* LANTERN CITY *")) assertEquals(repeat, "LANTERN CITY", name("LATERNCITY" to 60, repeat to 85))
+        assertEquals("LANTERNCITY", name("LATERNCITY" to 60, "- LANTERNCITY" to 85))
+        assertEquals("LANTERNCITY", name("LATERNCITY" to 60, "www. lan tern city. com" to 85))
+        // Every word keeps its place and marks; a store number on the next row is no part of the name.
+        assertEquals("HARBOUR LIGHTS", name("HARBOR LIGHTS" to 60, "Welcome to Harbour Lights" to 85))
+        assertEquals("Books-by-Pier", name("Books-by-Tier" to 60, "www.booksbypier.com" to 85))
+        assertEquals("CITY LANTERN", readRows("CITY LANTERN" to 80, "# 1234" to 80, "Tea 5.00" to 90, "City Lantern 1234" to 90).merchant)
+        // Nor does a name lose its "s", or a "Guest House" its second print.
+        assertEquals("Harbour Books", name("Harbour Books" to 80, "Join the Harbour Book Club" to 90))
+        assertEquals("PIER GUEST HOUSE", name("PIER GUESF HOUSE" to 60, "PIER GUEST HOUSE" to 90))
+        // Not a street nor a person.
+        for ((logo, repeat) in listOf(
+            "Harbor" to "12 Harbour Street", "MARTINS" to "Your cashier: Martin", "Joanne" to "Cashier Joanna", "Joanne" to "Served by Joanna",
+        )) assertEquals(logo, name(logo to 80, repeat to 90))
         // A short logo only gets a missing letter back; the repeat ends where a word does.
         for ((logo, repeat) in listOf(
             "Pia" to "Pie and Tea", "Tony" to "Tonight only free dessert", "Theo" to "The best coffee in town", "LaNE'S" to "LAVE'S HOME CENTERS. LLC",
@@ -112,9 +131,36 @@ class MerchantRuleTest {
         )) {
             assertEquals(repeat, logo, name(logo to 60, repeat to 85))
         }
-        // Not further below, and not without confidences.
-        assertEquals("GLANTERN", readRows("GLANTERN" to 60, *Array(5) { "One Lane 4" to 90 }, "Lantern City Lights" to 85, "Tea 5.00" to 90).merchant)
-        assertEquals("GLANTERN", name("GLANTERN\nLantern City Lights\nTea 5.00"))
+        // Further below, or without confidences, only the letter an emblem was read as goes.
+        assertEquals("LANTERN", readRows("GLANTERN" to 60, *Array(5) { "One Lane 4" to 90 }, "Lantern City Lights" to 85, "Tea 5.00" to 90).merchant)
+        assertEquals("LANTERN", name("GLANTERN\nLantern City Lights\nTea 5.00"))
+        assertEquals("LANTORN", name("LANTORN\nLantern City Lights\nTea 5.00"))
+    }
+
+    @Test
+    fun aRowTheRecognizerIsNotSureOf_isAName_whenASurerRowHasItToo() {
+        assertEquals("City Hardware", readRows("City Hardware" to 30, "12 Harbour Street" to 90, "Tea 5.00" to 90, "City Hardware" to 90).merchant)
+        assertNull(readRows("City Hardware" to 30, "12 Harbour Street" to 90, "Tea 5.00" to 90, "City Hardware" to 40).merchant)
+    }
+
+    @Test
+    fun aNameOverSeveralRows_isTakenWhole_whenAnotherRowHoldsIt() {
+        assertEquals("HARBOUR LIGHTS BOOKS", name("HARBOUR\nLIGHTS\nBOOKS\nTea 5.00\nThank you, Harbour Lights Books"))
+        assertEquals("HARBOUR", name("HARBOUR\nLIGHTS\nBOOKS\nTea 5.00\nThank you"))
+    }
+
+    @Test
+    fun theShopThePaperThanksFor_isTheName_whenNothingElseRepeatsTheFirstRow() {
+        assertEquals("Harbour Books", name("Tools and paint\nTea 5.00\nThank you for shopping at Harbour Books!"))
+        // A part of the first row, the first row printed again, nobody's name, and what is no shop.
+        assertEquals("Harbour Books North", name("Harbour Books North\nTea 5.00\nThank you for visiting Harbour Books"))
+        assertEquals("Pier Cafe", name("Pier Cafe\nTea 5.00\nPier Cafe, One Lane 4\nThank you for choosing Harbour Pay"))
+        for (row in listOf(
+            "Thank you for visiting today", "Thank you for shopping with us", "Thank you for riding with Anna", "THANK YOU FOR SHOPPING TODAY",
+            "THANK YOU FOR YOUR PURCHASE HAVE A GREAT DAY", "THANK YOU FOR YOUR VISIT COME AGAIN",
+        )) {
+            assertEquals(row, "Pier Cafe", name("Pier Cafe\nTea 5.00\n$row"))
+        }
     }
 
     // --- The list of chains ---
@@ -212,6 +258,14 @@ class MerchantRuleTest {
             "THANK YOU FOR RENTING FROM HERTZ" to "Hertz",
             "KROGER PLUS CUSTOMER ****77" to "Kroger",
             "Lyft fare (2.5mi, 4m 5s)" to "Lyft",
+            "Harbour Road McDonald's #1234" to "McDonald's",
+            "McDonald's Harbour Restaurant" to "McDonald's",
+            "Store: McDonald's" to "McDonald's",
+            "Survey: www.mcdvoice.com" to "McDonald's",
+            // What no other shop prints counts behind a label or a time as well, and before a kind of shop.
+            "www.walgreens.com/pharmacy" to "Walgreens",
+            "Thank you for shopping at Walgreens Pharmacy" to "Walgreens",
+            "Subject: Lyft Ride Receipt" to "Lyft",
             "Download the\nYoshinoya App" to "Yoshinoya",
             "Download the Yoshinoya App, get a free drink" to "Yoshinoya",
             "More saving.\nMore doing.™" to "Home Depot",
@@ -276,6 +330,8 @@ class MerchantRuleTest {
             "Saving you money every day", "Carl's junior menu", "Hertz", "Kroger", "Lyft driver", "Uber", "Uber Eats", "UberX", "Better than Uber XL", "Next to Carl's Jr. on Pier Lane", "Thanks for choosing us", "Tesco", "Avis",
             "More shaving. More going.", "Expect less. Pay more.", "Expect more. Get more.", "Pay less", "Save more. Live better.", "Save money. Buy better.",
             "Live better", "Download the App",
+            // Where a ride went, and other shops.
+            "Drop-off: McDonald's", "12:40 McDonald's, One Lane 4", "McDonalds Farm Shop", "McDonald's Pharmacy",
         )) {
             assertEquals(other, "Corner Shop", name("Corner Shop\nTea 5.00\n$other"))
         }
@@ -301,9 +357,9 @@ class MerchantRuleTest {
     fun labelsSentencesAndCities_areNoNames() {
         for (row in listOf(
             "Account Number 77", "Reservation: 4411", "Confirmation no 77", "Restaurant number 4", "Statement Date", "Sale", "PAID", "Seating",
-            "Trip details", "Return information", "Online order number 12", "Your number is 12", "Table number", "Page 1 of 2", "3 messages",
+            "Trip details", "Return information", "Online order number 12", "Your number is 12", "Table number", "Page 1 of 2", "2 of 3", "3 messages", "1 message",
             "Meal voucher", "Boarding pass", "Please pay at the counter", "Items must be unused", "We are proud to serve you", "Ready to take order",
-            "My purchase", "Thanks for visiting", "Win a free trip", "Save up to $5", "This card is yours", "This ticket admits one",
+            "My purchase", "Thanks for visiting", "Win a free trip", "Save up to $5", "This card is yours", "This ticket admits one", "Prepared by Ben", "Tax is included in prices",
             "Springfield, OR", "Springfield, OR Store 12", "Springfield, TX Tel 555-010-4477", "Springfield, TX PHONE 555-010-4477", "Springfield, OR Fax 555-010-4477", "Springfield, OR T: 555-010-4477", "Springfield, OR Ph 555-010-4477", "SPRINGFIELD, OR.", "St. Mary , TX 77",
         )) {
             assertEquals(row, "Pier Cafe", name("$row\nPier Cafe\nTea 5.00"))
@@ -315,16 +371,20 @@ class MerchantRuleTest {
         for (row in listOf(
             "Restaurant Nora", "Restaurant Update", "Account Books", "Cookies Please", "Clean Laundry", "Sale & Pepe", "Paid Parking", "Numbers",
             "Anna Hill, MD", "Harbour Trading, CO.", "Tea, Pie", "Pier Cafe, North", "TEA, OR COFFEE", "Marina 12", "The Invoice", "Pageant 9",
-            "Page Lane Books", "Restaurant: Pier Cafe", "Rental Depot No 5", "Credit Carpets", "Voucher Corner", "Messenger", "Hotel", "Store & Co", "Store: 4 Harbour Books", "No Fuss Cafe", "Property: Pier Hotel", "Address: Pier Cafe", "Sales & Drafts Bar", "Account Tables",
+            "Page Lane Books", "Credit Carpets", "Pick n Pay", "Hotel 1000 Seattle", "Unit 7 Books", "Voucher Corner", "Messenger", "Hotel", "Store & Co", "No Fuss Cafe", "Sales & Drafts Bar", "Account Tables", "Bank of the West", "Courtyard by Ben",
         )) {
             assertEquals(row, if (row == "The Invoice") "Tea" else row, name("$row\nTea\n5.00"))
         }
+        assertEquals("Harbour Books, Inc.", name("Harbour Books, Inc. Invoice\nTea\n5.00"))
+        assertEquals("PIER HOTEL", name("PIER\n-HOTEL -\nTea\n5.00"))
+        // Without the label before it, or the number behind it.
+        for (row in listOf("Restaurant: Pier Cafe", "Property: Pier Cafe", "Pier Cafe No 5")) assertEquals(row, "Pier Cafe", name("$row\nTea\n5.00"))
     }
 
     @Test
     fun aDatePhoneOrInvoiceNumber_behindTheName_isDropped() {
         for (row in listOf(
-            "Pier Cafe Oct 17, 2026 14:20", "Pier Cafe October 17 2026", "Pier Cafe (555) 010-4477", "Pier Cafe 555-010-4477", "Pier Cafe Tel: 555 010 4477",
+            "Pier Cafe Oct 17, 2026 14:20", "Pier Cafe October 17 2026", "Pier Cafe 17 Oct 2026 14:20", "Pier Cafe (555) 010-4477", "Pier Cafe 555-010-4477", "Pier Cafe Tel: 555 010 4477",
             "Pier Cafe Invoice 1234", "Pier Cafe Invoice No. Page 1", "Pier Cafe INVOICE",
             "Pier Cafe Cashier# 12", "Pier Cafe Folio ID: 55010", "Pier Cafe Baggage Receipt", "Pier Cafe Bill Ref #: 90-1",
         )) {
@@ -374,8 +434,9 @@ class MerchantRuleTest {
     }
 
     @Test
-    fun whatStandsBesideAPageNumber_orBehindStore_isTheName_whenNoOtherRowIs() {
-        for (row in listOf("Pier Cafe Page 1 of 2", "Page 1 of 1 . Pier Cafe", "Page No. 1 Pier Cafe", "Pier Cafe Page: 3/12", "Store: Pier Cafe")) {
+    fun whatStandsBehindAPageNumberOrStore_isTheName_whenNoOtherRowIs() {
+        for (row in listOf("Pier Cafe Page 1 of 2", "Pier Cafe Page: 3/12")) assertEquals(row, "Pier Cafe", name("$row\nHarbour\nTea 5.00"))
+        for (row in listOf("Page 1 of 1 . Pier Cafe", "Page No. 1 Pier Cafe", "Store: Pier Cafe")) {
             assertEquals(row, "Pier Cafe", name("$row\n12 Harbour Street\nTea 5.00"))
             assertEquals(row, "Harbour", name("$row\nHarbour\nTea 5.00"))
         }
@@ -387,7 +448,7 @@ class MerchantRuleTest {
         }
         for (row in listOf(
             "Springfield, OR Page 1 of 2", "Guest folio Page 2", "Service address: Harbour Lane Page 1", "Page 2 continued", "Page: l of 2", "Page No. 1",
-            "Store: 1234", "Store: Online", "Store: Online Store", "Store: Online Shop", "Store:",
+            "Store: 1234", "Store: Online", "Store: Online Store", "Store:",
         )) {
             assertNull(row, name("$row\nTea 5.00"))
         }

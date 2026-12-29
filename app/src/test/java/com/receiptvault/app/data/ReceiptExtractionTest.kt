@@ -8,7 +8,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.receiptvault.app.data.extraction.PaperRow
 import com.receiptvault.app.data.extraction.Reading
 import com.receiptvault.app.data.extraction.ReceiptRules
-import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.testutil.ArchiveTestVault
 import com.receiptvault.app.testutil.DelegatingReceiptDao
 import com.receiptvault.app.testutil.MutableClock
@@ -20,6 +19,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +54,7 @@ class ReceiptExtractionTest {
 
     private val ready = AtomicBoolean(true)
     private var model = ReadingState.READING
-    private var region = Region(isDayFirst = false, currency = "USD", currencySign = "$")
+    private var currency: String? = "USD"
     private var recognize: suspend () -> List<LineReconstruction.Word> = { throw IllegalStateException("nothing to recognize") }
 
     @After
@@ -66,7 +66,7 @@ class ReceiptExtractionTest {
 
     private fun recognition(
         dao: ReceiptDao = vault.database.receiptDao(),
-        read: (List<PaperRow>, Boolean, LocalDate, Region) -> Reading = ReceiptRules::read,
+        read: (List<PaperRow>, Boolean, LocalDate) -> Reading = ReceiptRules::read,
     ) = PageRecognition(
         dao = dao,
         files = vault.files,
@@ -74,7 +74,7 @@ class ReceiptExtractionTest {
         isArchiveJobActive = { false },
         ensureModel = { model },
         recognize = { _, _ -> recognize() },
-        extract = ReceiptExtraction(dao, { region }, read)::extractAll,
+        extract = ReceiptExtraction(dao, { currency }, read)::extractAll,
     )
 
     private fun run(recognition: PageRecognition = recognition()) = runBlocking { withTimeout(30_000) { recognition.readPendingPages() } }
@@ -209,15 +209,15 @@ class ReceiptExtractionTest {
         assertNull(name("44 30 90"))
     }
 
-    // --- Versions and regions ---
+    // --- Versions and the assumed currency ---
 
     @Test
     fun newRules_readEveryReceiptAgain_once() {
         val uuid = saved(paper)
         var runs = 0
-        val counting: (List<PaperRow>, Boolean, LocalDate, Region) -> Reading = { rows, complete, day, region ->
+        val counting: (List<PaperRow>, Boolean, LocalDate) -> Reading = { rows, complete, day ->
             runs++
-            ReceiptRules.read(rows, complete, day, region)
+            ReceiptRules.read(rows, complete, day)
         }
         run(recognition(read = counting))
         run(recognition(read = counting))
@@ -358,26 +358,35 @@ class ReceiptExtractionTest {
         assertEquals("USD", values(noSign).assumedCurrency)
         assertNull(values(withSign).assumedCurrency)
 
-        // The phone moves to the UK: new rules read the date the other way, the amount keeps its currency.
-        region = Region(isDayFirst = true, currency = "GBP", currencySign = "£")
+        // The phone moves to the UK: the amount keeps its currency.
+        currency = "GBP"
         sql("UPDATE receipts SET extraction_version = 0")
         run()
         assertEquals("USD", values(noSign).assumedCurrency)
-        assertEquals("2026-03-04", values(noSign).extractedDate)
         assertNull(values(withSign).assumedCurrency)
     }
 
     @Test
     fun aRegionWithoutACurrency_assumesNone_untilOneIsKnown() {
-        region = Region(isDayFirst = false, currency = null, currencySign = null)
+        currency = null
         val uuid = saved("CITY HARDWARE\nTOTAL 42.85")
         run()
         assertEquals("42.85", values(uuid).total)
         assertNull(values(uuid).currency)
-        region = Region(isDayFirst = false, currency = "USD", currencySign = "$")
+        currency = "USD"
         sql("UPDATE receipts SET extraction_version = 0")
         run()
         assertEquals(ShownCurrency.Code("USD"), values(uuid).currency)
+    }
+
+    @Test
+    fun theRegionsCurrency_isOneWhoseAmountsCanBeStored() {
+        assertEquals("USD", regionCurrency(Locale.US))
+        assertEquals("CAD", regionCurrency(Locale.CANADA))
+        assertEquals("JPY", regionCurrency(Locale.JAPAN))
+        assertNull(regionCurrency(Locale.ENGLISH))
+        // Three decimals.
+        assertNull(regionCurrency(Locale.forLanguageTag("ar-KW")))
     }
 
     // --- When something goes wrong ---
@@ -387,8 +396,8 @@ class ReceiptExtractionTest {
         val older = saved(paper)
         val newer = saved("BROKEN")
         sql("UPDATE receipts SET extracted_merchant = 'Found before' WHERE uuid = '$newer'")
-        val failing: (List<PaperRow>, Boolean, LocalDate, Region) -> Reading = { rows, complete, day, region ->
-            if (rows.first().text == "BROKEN") throw StackOverflowError() else ReceiptRules.read(rows, complete, day, region)
+        val failing: (List<PaperRow>, Boolean, LocalDate) -> Reading = { rows, complete, day ->
+            if (rows.first().text == "BROKEN") throw StackOverflowError() else ReceiptRules.read(rows, complete, day)
         }
         run(recognition(read = failing))
         assertEquals(found, values(older))
@@ -443,7 +452,7 @@ class ReceiptExtractionTest {
         assertEquals(ReceiptValues(), values(uuid))
         // It fails while the rules run.
         ready.set(true)
-        run(recognition(read = { rows, complete, day, region -> ready.set(false); ReceiptRules.read(rows, complete, day, region) }))
+        run(recognition(read = { rows, complete, day -> ready.set(false); ReceiptRules.read(rows, complete, day) }))
         assertEquals(ReceiptValues(), values(uuid))
     }
 
@@ -491,17 +500,37 @@ class ReceiptExtractionTest {
     }
 
     @Test
+    fun readAgain_stopsWriting_whenTheDatabaseFailsBetweenTwoPages() {
+        val uuid = saved(null, null)
+        val pages = vault.database.pagesOfReceipt(vault.row(uuid).id)
+        vault.wrapDao = { real ->
+            object : DelegatingReceiptDao(real) {
+                override suspend fun readAgain(pageId: Long): Int = super.readAgain(pageId).also { vault.failed.set(true) }
+            }
+        }
+        val repository = vault.newRepository()
+
+        assertThrows(DatabaseFailedException::class.java) { runBlocking { repository.readAgain(pages.map { it.id }) } }
+
+        assertEquals(
+            listOf(OcrStatus.PENDING, OcrStatus.FAILED),
+            vault.database.pagesOfReceipt(vault.row(uuid).id).map { it.ocrStatus },
+        )
+        assertEquals(setOf(pages[0].id), repository.pagesReadAgain.value)
+    }
+
+    @Test
     fun readAgainDuringTheRules_isNotLost() {
         val uuid = saved(paper, null)
         val failedPage = vault.database.pagesOfReceipt(vault.row(uuid).id)[1]
         var tapped = false
         run(
-            recognition(read = { rows, complete, day, region ->
+            recognition(read = { rows, complete, day ->
                 if (!tapped) {
                     tapped = true
                     runBlocking { vault.repository.readAgain(listOf(failedPage.id)) }
                 }
-                ReceiptRules.read(rows, complete, day, region)
+                ReceiptRules.read(rows, complete, day)
             }),
         )
         assertEquals(OcrStatus.PENDING, vault.database.pagesOfReceipt(vault.row(uuid).id)[1].ocrStatus)

@@ -77,7 +77,7 @@ internal object Amounts {
     private val DECIMALS = Regex("$START($GROUPED|[0-9]+[.,]\\s?[0-9]{2})$END")
     private val ANY = Regex("$START($GROUPED|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+[.,][0-9]{1,2}|[0-9]+)$END")
     private val CODE = Regex("(?<![A-Za-z])(?:$LETTERS)(?![A-Za-z])")
-    private val WORD = Regex("[A-Za-z]{3}")
+    private val WORD = Regex("\\p{L}{3}")
     private val SIGN_BEFORE = Regex("($SIGN)\\s?-?\\s?$")
     private val SIGN_AFTER = Regex("^\\s?($SIGN)(?![A-Za-z])")
 

@@ -3,14 +3,20 @@ package com.receiptvault.app.ui.detail
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.graphics.toPixelMap
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -22,16 +28,19 @@ import com.receiptvault.app.testutil.ScreenshotSamples
 import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.captureNotBlank
+import com.receiptvault.app.testutil.capturePixels
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
+import com.receiptvault.app.ui.theme.LightReceiptVaultColors
 import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.sign
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -92,8 +101,8 @@ class ReceiptDetailScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    private fun setScreen(imageHeight: Int = 1600, content: @Composable () -> Unit) {
-        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight)
+    private fun setScreen(imageHeight: Int = 1600, isDarkImage: Boolean = false, content: @Composable () -> Unit) {
+        val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight, isDark = isDarkImage)
         composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
         composeRule.waitForIdle()
     }
@@ -104,6 +113,7 @@ class ReceiptDetailScreenshotTest {
         showMoveToTrashDialog: Boolean = false,
         editor: EditorUi? = null,
         imageHeight: Int = 1600,
+        isDarkImage: Boolean = false,
         initialPage: Int = 0,
         trash: TrashedReceiptInfo? = null,
         showDeletePermanentlyDialog: Boolean = false,
@@ -111,7 +121,7 @@ class ReceiptDetailScreenshotTest {
         isSavingToGallery: Boolean = false,
         pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
-    ) = setScreen(imageHeight) {
+    ) = setScreen(imageHeight, isDarkImage) {
         ReceiptDetailScreen(
             receipt = receipt,
             isWriting = false,
@@ -175,7 +185,7 @@ class ReceiptDetailScreenshotTest {
         capture("detail_single_page_dark")
     }
 
-    /** The scroll bar of a long page stands clear of the next page's edge. */
+    /** The scroll bar of a long page stands beside it, and nothing of the next page shows. */
     @Test
     fun detail_long_page_of_two_light() {
         detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
@@ -187,6 +197,256 @@ class ReceiptDetailScreenshotTest {
     fun detail_long_page_of_two_dark() {
         detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
         capture("detail_long_page_of_two_dark")
+    }
+
+    /** A long page at its top, in the middle and at its end: it fades out at each edge beyond which it goes on. */
+    private fun longPage(name: String, isDarkImage: Boolean = false) {
+        detail(DetailSamples.singlePage, imageHeight = LONG_PAPER, isDarkImage = isDarkImage)
+        capture("detail_long_${name}_top")
+        scrollPage(0.2f)
+        capture("detail_long_${name}_middle")
+        scrollPage(0.9f)
+        capture("detail_long_${name}_end")
+    }
+
+    /** Drags the page up (down when negative) by [part] of the viewer's height. */
+    private fun scrollPage(part: Float) {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            val start = Offset(centerX, height * if (part > 0) 0.9f else 0.1f)
+            swipe(start, start - Offset(0f, height * part), durationMillis = 1_000)
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** Zooms in, or back out, at the page's left edge, so its margin stays where [marginOfThePage] looks. */
+    private fun doubleTapPage() {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { doubleClick(Offset(20.dp.toPx(), centerY)) }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun detail_long_paper_light() = longPage("paper_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_paper_dark() = longPage("paper_dark")
+
+    @Test
+    fun detail_long_dark_screenshot_light() = longPage("dark_screenshot_light", isDarkImage = true)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_dark_screenshot_dark() = longPage("dark_screenshot_dark", isDarkImage = true)
+
+    /** The viewer's pixels from top to bottom in the empty left margin of the page's paper. */
+    private fun marginOfThePage(): List<Color> {
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        val x = with(composeRule.density) { 20.dp.roundToPx() }
+        return List(pixels.height) { pixels[x, it] }
+    }
+
+    /** Whether the page's paper blends into the desk in the upper and in the lower half of the viewer. */
+    private fun fadedEdges(): Pair<Boolean, Boolean> {
+        val margin = marginOfThePage()
+        val half = margin.size / 2
+        val between = (LightReceiptVaultColors.desk.luminance() + 0.02f)..(margin[half].luminance() - 0.02f)
+        fun blends(rows: List<Color>) = rows.count { it.luminance() in between } > 5
+        return blends(margin.take(half)) to blends(margin.drop(half))
+    }
+
+    /** The edges of a long page: faded only where it goes on, and never while zoomed. */
+    @Test
+    fun aLongPage_fadesOut_onlyWhereItGoesOn_andNotWhileZoomed() {
+        detail(DetailSamples.singlePage, imageHeight = LONG_PAPER)
+        assertEquals("at the top", false to true, fadedEdges())
+        scrollPage(0.2f)
+        assertEquals("in the middle", true to true, fadedEdges())
+        scrollPage(0.9f)
+        assertEquals("at the end", true to false, fadedEdges())
+        doubleTapPage()
+        assertEquals("zoomed", false to false, fadedEdges())
+        doubleTapPage()
+        assertTrue("back at 1x", fadedEdges().first)
+    }
+
+    /** Drags the pages sideways by [part] of the viewer's width (to the next page when negative) and holds them there. */
+    private fun holdSwipe(part: Float) {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop * sign(part), 0f))
+            moveBy(Offset(width * part, 0f))
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun letGo() {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            // Held still first, so letting go is no fling.
+            advanceEventTime(500)
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun swipeToTheNextPage() {
+        holdSwipe(-0.7f)
+        letGo()
+    }
+
+    /** Page 1 scrolled down, half-way to page 2, and on page 2: only the bar of the page looked at is left. */
+    private fun swipeFromAScrolledPage(name: String) {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        holdSwipe(-0.5f)
+        capture("detail_long_swipe_half_way_$name")
+        letGo()
+        swipeToTheNextPage()
+        capture("detail_long_swipe_page_2_$name")
+    }
+
+    @Test
+    fun detail_long_swipe_light() = swipeFromAScrolledPage("light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_swipe_dark() = swipeFromAScrolledPage("dark")
+
+    /** Which rows of the viewer have text at [part] of its width: how far the page there is scrolled. */
+    private fun textRowsAt(part: Float): List<Boolean> {
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        val x = (pixels.width * part).toInt()
+        // Without the fades at the edges.
+        return (pixels.height / 5 until pixels.height * 4 / 5).map { pixels[x, it].luminance() < 0.4f }
+    }
+
+    /** The middle page of three, after page 1 was scrolled down. */
+    private fun middlePage() {
+        detail(DetailSamples.scanThreePages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        swipeToTheNextPage()
+    }
+
+    @Test
+    fun detail_long_middle_page_light() {
+        middlePage()
+        capture("detail_long_middle_page_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_middle_page_dark() {
+        middlePage()
+        capture("detail_long_middle_page_dark")
+    }
+
+    @Test
+    fun besideAPage_nothingOfItsNeighboursShows() {
+        middlePage()
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
+        fun colors(columns: IntRange) = columns.flatMap { x -> (0 until pixels.height).map { y -> pixels[x, y] } }.toSet()
+        assertEquals("left", setOf(LightReceiptVaultColors.desk), colors(0 until px(15)))
+        // The page's own scroll bar ends 6 dp beside it.
+        assertEquals("right", setOf(LightReceiptVaultColors.desk), colors(pixels.width - px(9) until pixels.width))
+    }
+
+    /** Page 1 stays where it was scrolled to while a swipe is held, and when it is let go and caught before it arrives. */
+    @Test
+    fun aPageStillInView_staysWhereItWasScrolledTo() {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        val scrolled = textRowsAt(0.35f)
+        holdSwipe(-0.55f)
+        assertEquals("held", scrolled, textRowsAt(0.25f))
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            advanceEventTime(500)
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(48)
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(100)
+        assertEquals("caught", scrolled, textRowsAt(0.21f))
+    }
+
+    /** Page 1, scrolled away and left for page 2, comes back as it was at first and does not jump there on arriving. */
+    private fun page1ComesBackAsItWas(scrolledBy: Float, editor: EditorUi? = null) {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER, editor = editor)
+        val atFirst = textRowsAt(0.35f)
+        scrollPage(scrolledBy)
+        assertNotEquals("scrolled", atFirst, textRowsAt(0.35f))
+        swipeToTheNextPage()
+        holdSwipe(0.5f)
+        assertEquals("on the way", atFirst, textRowsAt(0.25f))
+        letGo()
+        assertEquals("on arriving", atFirst, textRowsAt(0.35f))
+    }
+
+    @Test
+    fun aPage_comesBackAtItsTop() = page1ComesBackAsItWas(scrolledBy = 0.2f)
+
+    @Test
+    fun thePageOfTheEditorsValue_comesBackShowingIt() =
+        page1ComesBackAsItWas(scrolledBy = -0.2f, editor = DetailSamples.editor(EditorTab.TOTAL))
+
+    /** The editor showed its value on page 1 and was closed on page 2: page 1 comes back at its top. */
+    @Test
+    fun thePageOfTheEditorsValue_isAtItsTopAgainOnceTheEditorIsClosed() {
+        var editor by mutableStateOf<EditorUi?>(null)
+        setScreen(imageHeight = LONG_PAPER) {
+            ReceiptDetailScreen(
+                receipt = DetailSamples.scanTwoPages,
+                isWriting = false,
+                showMoveToTrashDialog = false,
+                editor = editor,
+                infoExpanded = false,
+                actions = detailActions(),
+            )
+        }
+        val top = textRowsAt(0.35f)
+        editor = DetailSamples.editor(EditorTab.TOTAL)
+        composeRule.waitForIdle()
+        swipeToTheNextPage()
+        editor = null
+        composeRule.waitForIdle()
+        holdSwipe(0.7f)
+        letGo()
+        assertEquals(top, textRowsAt(0.35f))
+    }
+
+    /** On a wide screen too, the last of the leaving page's scroll bar is still where it was scrolled to. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun theLastOfALeavingScrollBar_staysWhereItWas() {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.5f)
+        // 11.5 dp before the page is gone, 1.5 dp of its bar are left.
+        holdSwipe(-(1f - 11.5f / 1280f))
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        val bar = (0 until pixels.height).filter { pixels[0, it] != LightReceiptVaultColors.desk }
+        val pageTop = with(composeRule.density) { 12.dp.roundToPx() }
+        assertTrue("some of the bar is left", bar.isNotEmpty())
+        assertTrue("the bar went back to the top", bar.first() > pageTop + 10)
+    }
+
+    /** Beside the editor little of the page is left to read: the fades still show, and leave most of it clear. */
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun aShortView_keepsMostOfThePageClear() {
+        detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.DATE), imageHeight = LONG_PAPER)
+        composeRule.applyInsets()
+        assertEquals(true to true, fadedEdges())
+        val margin = marginOfThePage()
+        val clear = margin.count { it == margin[margin.size / 2] }
+        // Without the desk above and below the page.
+        val page = margin.size - with(composeRule.density) { 24.dp.roundToPx() }
+        assertTrue("$clear of $page rows are clear", clear > page * 0.6f)
+    }
+
+    @Test
+    fun aPageThatFits_doesNotFade() {
+        detail(DetailSamples.singlePage, imageHeight = 1200)
+        assertEquals(false to false, fadedEdges())
     }
 
     /** Page 2 of 3 cannot be shown; the others still can. */
@@ -490,10 +750,9 @@ class ReceiptDetailScreenshotTest {
     fun theEditor_fadesOut_whereItIsCutOff() {
         detail(DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
         composeRule.applyInsets(keyboard = 300.dp)
-        val image = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).captureToImage()
-        val pixels = image.toPixelMap()
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.EDITOR).capturePixels()
         fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
-        val end = image.height - px(300)
+        val end = pixels.height - px(300)
         val outline = pixels[px(17), end - px(24)]
         val atTheEnd = pixels[px(17), end - 2]
         val background = pixels[px(8), end - 2]
@@ -765,6 +1024,9 @@ internal object DetailSamples {
     }
 
     private fun files(count: Int) = (0 until count).map { DetailPage("$it", File("page-$it.jpg")) }
+
+    /** A scan with three pages. */
+    val scanThreePages = receipt(id = 12, pages = files(3))
 
     /** A scan with two pages and a note longer than one line. */
     val scanTwoPages = receipt(id = 1, note = "Kettle. Return by 12 Dec if it leaks, with the box and the receipt", pages = files(2))

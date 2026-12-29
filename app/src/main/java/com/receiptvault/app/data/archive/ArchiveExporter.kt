@@ -45,14 +45,12 @@ sealed interface ExportResult {
      * Not saved: nothing on the phone changed. [code] identifies the failure for a report (null when [cancelled]).
      * [fileUntouched]: the export stopped before it opened the document for writing, and the document held something
      * (or its size is unknown), so it was left exactly as it was (for example an earlier backup the owner chose to save
-     * over). Otherwise [fileDeleted] says whether the unfinished document was deleted, and [fileName] names it when the
-     * delete did not work.
+     * over). Otherwise [fileDeleted] says whether the unfinished document was deleted.
      */
     data class Failed(
         val code: String?,
         val cancelled: Boolean,
         val fileDeleted: Boolean,
-        val fileName: String?,
         val fileUntouched: Boolean = false,
     ) : ExportResult
 
@@ -458,7 +456,6 @@ class ArchiveExporter(
                         code = code,
                         cancelled = cancelled,
                         fileDeleted = false,
-                        fileName = null,
                         fileUntouched = true,
                     )
                 }
@@ -469,16 +466,7 @@ class ArchiveExporter(
                 Log.w(TAG, "Could not delete the unfinished backup file", e)
                 false
             }
-            val name = if (deleted) {
-                null
-            } else {
-                try {
-                    documents.displayName(uri)
-                } catch (e: Exception) {
-                    null
-                }
-            }
-            ExportResult.Failed(code = code, cancelled = cancelled, fileDeleted = deleted, fileName = name)
+            ExportResult.Failed(code = code, cancelled = cancelled, fileDeleted = deleted)
         }
 
     /** Runs a step that writes to the document: an I/O error there is [ExportResult.CODE_WRITE]. */

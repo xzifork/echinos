@@ -50,7 +50,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.receiptvault.app.R
 import com.receiptvault.app.data.ShownCurrency
-import com.receiptvault.app.data.extraction.Region
+import com.receiptvault.app.data.regionCurrency
 import com.receiptvault.app.ui.CurrencyChoice
 import com.receiptvault.app.ui.allCurrencies
 import com.receiptvault.app.ui.components.AppBar
@@ -126,7 +126,7 @@ internal fun CurrencyListScreen(editor: ReceiptEditor, onPicked: (ShownCurrency)
     val title = stringResource(R.string.currency_title)
     var search by rememberSaveable { mutableStateOf("") }
     val all = remember { allCurrencies() }
-    val regional = remember { Region.current().currency }
+    val regional = remember { regionCurrency() }
     val query = search.trim()
     BackHandler(onBack = onDismiss)
     Column(

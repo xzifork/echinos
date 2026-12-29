@@ -82,7 +82,7 @@ class ArchiveJobs(
                 throw e
             } catch (e: Throwable) {
                 Log.e(TAG, "The export stopped unexpectedly", e)
-                ExportResult.Failed(ExportResult.CODE_OTHER, cancelled = false, fileDeleted = false, fileName = null)
+                ExportResult.Failed(ExportResult.CODE_OTHER, cancelled = false, fileDeleted = false)
             }
             if (result is ExportResult.Failed && result.code == ExportResult.CODE_RECOGNITION_STUCK) onRecognitionStuck()
             _state.value = ArchiveJobState.ExportFinished(result)

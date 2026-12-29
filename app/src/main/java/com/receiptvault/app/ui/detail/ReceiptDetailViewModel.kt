@@ -26,7 +26,6 @@ import com.receiptvault.app.data.SharedPage
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.data.TrashRetention
 import com.receiptvault.app.data.TrashedRef
-import com.receiptvault.app.data.extraction.Region
 import com.receiptvault.app.ui.CorrectedDate
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.STOP_TIMEOUT_MS
@@ -87,8 +86,6 @@ class ReceiptDetailViewModel(
     saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
     /** What unread pages wait for ([com.receiptvault.app.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
-    /** The phone's region now, for the likely values the editor offers. */
-    private val region: () -> Region = { Region.current() },
     /**
      * Checks the page files for Share and Save to gallery ([ShareRequest.checkPages]); replaced only by tests. Runs off
      * the main thread.
@@ -112,7 +109,7 @@ class ReceiptDetailViewModel(
     private class LoadedReceipt(val row: ReceiptWithPages, val suggestions: Suggestions)
 
     private fun load(row: ReceiptWithPages) =
-        LoadedReceipt(row, if (mode == DetailMode.ACTIVE) Suggestions.of(row, region()) else Suggestions())
+        LoadedReceipt(row, if (mode == DetailMode.ACTIVE) Suggestions.of(row) else Suggestions())
 
     private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { row -> loaded = row?.let(::load) }
 

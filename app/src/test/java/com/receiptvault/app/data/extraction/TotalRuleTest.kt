@@ -59,6 +59,8 @@ class TotalRuleTest {
         assertEquals("60.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTIP 10.00\nVISA 60.00"))
         // A second total after the tip row.
         assertEquals("60.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTIP 10.00\nTOTAL 60.00"))
+        // None was given.
+        assertEquals("50.00", total("PIER CAFE\nTea 50.00\nTOTAL 50.00\nVISA 50.00\nTIP 0.00"))
         // Suggested tips are no tip.
         assertEquals("50.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nAMOUNT DUE 50.00\nGratuity\n18% 9.00\nTotal: 59.00")?.removeSuffix("?"))
         assertEquals("50.00", total("PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL 50.00\nTip 18% 9.00\nTip 20% 10.00"))
@@ -112,6 +114,7 @@ class TotalRuleTest {
     @Test
     fun amountsAreReadAsPrinted() {
         assertEquals("12.50", total("FOURNIL\nPain 12,50\nTOTAL 12,50 €")?.removeSuffix("?"))
+        assertEquals("12.50", total("FOURNIL\nPain 12,50\nTOTAL 12,50"))
         assertEquals("1234.50", total("MOBEL\nTOTAL 1.234,50")?.removeSuffix("?"))
         assertEquals("1234.50", total("FURNITURE\nTOTAL $1,234.50")?.removeSuffix("?"))
         assertEquals("1200", total("NOODLES\nTOTAL ¥1200")?.removeSuffix("?"))
@@ -126,6 +129,9 @@ class TotalRuleTest {
         for (printed in listOf("-42.85", "$-42.85", "-$42.85", "− 42.85".replace(" ", ""), "42.85-")) {
             assertEquals(printed, "-42.85", total("CITY HARDWARE\nRETURN\nTOTAL $printed")?.removeSuffix("?"))
         }
+        // Without the word, when nothing else is on the paper; but not a payment's.
+        assertEquals("-42.85", total("CITY HARDWARE\nLamp -42.85\nTOTAL -42.85\nVISA -42.85"))
+        assertEquals("42.85", total("PIER HOTEL\nVISA -42.85\nBALANCE -42.85")?.removeSuffix("?"))
         // A dash before the amount is none.
         assertEquals("42.85", total("CITY HARDWARE\nTOTAL - 42.85")?.removeSuffix("?"))
         assertEquals("42.85", total("CITY HARDWARE\nTOTAL-42.85")?.removeSuffix("?"))
@@ -250,8 +256,9 @@ class TotalRuleTest {
             assertEquals(row, "12.00?", total("FRESH MARKET\nMilk 4.00\nLamp 8.00\n12.00\n$row"))
             assertEquals(row, "40.00", first("FRESH MARKET\nMilk 4.00\nLamp 8.00\n12.00\n$row").last())
         }
-        assertEquals("12.00?", total("FRESH MARKET\nMilk 4.00\n12.00\nCASH 20.00\nCHANGE 7.90"))
-        assertEquals("5.00?", total("FRESH MARKET\nRice 5.00\nMilk 2.20\nCASH 20.00\nCHANGE 12.80"))
+        assertEquals("12.00", total("FRESH MARKET\nMilk 4.00\n12.00\nCASH 20.00\nCHANGE 8.00")?.removeSuffix("?"))
+        // Not printed: the cash less its change.
+        assertEquals("7.20?", total("FRESH MARKET\nRice 5.00\nMilk 2.20\nCASH 20.00\nCHANGE 12.80"))
         assertEquals("12.00?", total("FRESH MARKET\nSUBTOTAL 11.00\nTAX 0.90\n12.00"))
         // With nothing larger below it, a subtotal can be the total.
         assertEquals("11.00?", total("FRESH MARKET\nMilk 4.00\nSUBTOTAL 11.00\nVISA 11.00"))
@@ -485,6 +492,9 @@ class TotalRuleTest {
             assertEquals(row, "12.50", readPaper("KIOSK\n$row").total)
         }
         assertEquals("$", readPaper("KIOSK\nTOTAL $12 50").sign)
+        // Behind a currency sign a space in the number as well, and the look-alikes in the short names of a payment.
+        assertEquals("12.50?", total("KIOSK\nTOTAL $1 2.50"))
+        assertEquals("12.50", total("KIOSK\nTOTAL 12.50\nVl5A 12.50"))
     }
 
     @Test
@@ -620,6 +630,7 @@ class TotalRuleTest {
         assertEquals("4.00", total("PIER GIFTS\nGreeting card 6.00\nCoupon -2.00\nBALANCE DUE 4.00\nVISA 4.00"))
         assertEquals("4.00", total("PIER GIFTS\nGreeting card\n6.00\nCoupon\n-2.00\nBALANCE DUE\n4.00\nVISA\n4.00"))
         assertEquals("5.00?", total("PIER GIFTS\nDiscover Magazine 6.00\nPens 2.00\nBALANCE DUE 5.00"))
+        assertEquals("5.00", total("PIER GIFTS\nPens 5.00\nTOTAL 5.00\nDISCOVER ****4477 5.00\nBALANCE DUE 0.00"))
         // Another payment, a tip or a fee is none.
         for (row in listOf("CHECK 20.00", "TIP 5.00", "Fee 3.00")) {
             assertEquals(row, "90.00?", total("CITY GARAGE\nBrakes 90.00\nVISA 60.00\n$row\nBALANCE DUE 10.00"))
@@ -653,7 +664,8 @@ class TotalRuleTest {
     @Test
     fun aTotalPaidInParts_orWithATip_staysBeforeAProvenPart() {
         assertEquals("40.00?", total("PIER CAFE\nTOTAL 40.00\nVISA 20.00\nCASH 50.00\nCHANGE 30.00"))
-        assertEquals("40.00?", total("PIER CAFE\nTOTAL 40.00\nVISA 25.00\nMASTERCARD 20.00\nCHANGE 5.00"))
+        // Both payments less the change are the total.
+        assertEquals("40.00", total("PIER CAFE\nTOTAL 40.00\nVISA 25.00\nMASTERCARD 20.00\nCHANGE 5.00"))
         assertEquals("26.60?", total("PIER CAFE\nSUBTOTAL 20.00\nTAX 1.60\nVISA 21.60\nTIP\nTOTAL 26.60"))
     }
 
@@ -673,12 +685,17 @@ class TotalRuleTest {
         for (row in listOf("TOTAI 3.12", "TOTAI\n3.12")) assertEquals(row, "3.12", total("KIOSK\n$row"))
         // Being printed on another row as well does not confirm it.
         assertEquals("12.50?", total("KIOSK\nPens 12.50\nTOTAL 12 50"))
-        // The items' sum, subtotal plus tax, cash minus change, and a payment read as it is do; one that was put right does not.
+        // The items' sum, subtotal plus tax, cash minus change, and a payment do.
         assertEquals("12.50", total("KIOSK\nPens 4.50\nPaper 8.00\nTOTAL 12 50"))
         assertEquals("12.50", total("KIOSK\nSUBTOTAL 11.50\nTAX 1.00\nTOTAL 12 50"))
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nCASH 20.00\nCHANGE 7.50"))
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nVISA 12.50"))
-        assertEquals("12.50?", total("KIOSK\nTOTAL 12 50\nVISA \$12 50"))
+        // Put right alike on two rows.
+        assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nVISA \$12 50"))
+        assertEquals("80.11", total("KIOSK\nBALANCE 80 11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
+        assertEquals("80.11", total("KIOSK\nBALANCE 80,11\nPAYMENT AMOUNT 80 11\nVISA 80 11"))
+        // Two rows can lack the same point.
+        assertEquals("21.50?", total("PIER HOTEL\nRate 215.00\nTax 0.00\nTOTAL \$2150\nVISA \$2150"))
         // Another row names the same total and was read as it is; a repair elsewhere on the paper does not matter.
         assertEquals("12.50", total("KIOSK\nTOTAL 12 50\nAMOUNT DUE 12.50"))
         assertEquals("12.50", total("KIOSK\nSUBT0TAL 11.50\nTOTAL 12.50\nVISA 12.50"))
@@ -807,9 +824,9 @@ class TotalRuleTest {
 
     @Test
     fun aTipBelowThePayment_belongsToTheTotal_whenTheirSumIsPrinted() {
-        assertEquals("20.90?", total("CAFE\nTOTAL 19.00\nVISA 19.00\nTIP AMOUNT 1.90\nAUTHORIZED AMOUNT 20.90"))
-        // An item can cost as much as the sum.
-        assertEquals("18.00", total("CAFE\nSoup 21.00\nTOTAL 18.00\nVISA 18.00\nTIP 3.00"))
+        assertEquals("20.90", total("CAFE\nTOTAL 19.00\nVISA 19.00\nTIP AMOUNT 1.90\nAUTHORIZED AMOUNT 20.90"))
+        // An item can cost as much as the sum: nothing says whether the tip is in the total.
+        assertEquals("18.00?", total("CAFE\nSoup 21.00\nTOTAL 18.00\nVISA 18.00\nTIP 3.00"))
     }
 
     @Test
@@ -845,5 +862,49 @@ class TotalRuleTest {
             assertEquals(tips, "?", total("$bill\n$tips")?.takeLast(1))
         }
         assertEquals("64.80", total("CAFE\nAmount: 60.00\nTAX: 4.80\nTOTAL : 64.80\nSUGGESTED TIP\n18% 11.66\n20% 12.96"))
+    }
+
+    @Test
+    fun withoutAWordForTheTotal_whatWasPaidIsSure_whenTheRowsAboveAddUpToIt() {
+        val items = "PIER CAFE\nSoup 12.00\nTea 6.00"
+        assertEquals("18.00", total("$items\nVISA 18.00"))
+        assertEquals("19.44", total("$items\nTAX 1.44\nCASH 19.44"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nCASH 18.00"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nPAYMENT 18.00\nCASH 20.00\nCHANGE 2.00"))
+        // Not what the rows add up to, not paid, a tax beside it, or more was paid.
+        assertEquals("18.00?", total("PIER CAFE\nSoup 12.00\nVISA 18.00"))
+        assertEquals("18.00?", total("$items\n18.00"))
+        assertEquals("18.00?", total("$items\nSUBTOTAL 18.00\nTAX 1.44\nVISA 18.00"))
+        assertEquals("25.00?", total("$items\nVISA 18.00\nVISA 25.00"))
+        // The payment's amount is not the last on its row.
+        assertEquals("18.00?", total("$items\nCREDIT CARD 18.00 TIP 0.00"))
+        // Something was taken off or added below the subtotal, also when its amount was not read.
+        for (row in listOf("COUPON 2.00", "DISCOUNT -2.00\nTAX 1.44", "TAX")) assertEquals(row, "18.00?", total("$items\nSUBTOTAL 18.00\n$row\nCASH 18.00"))
+        assertEquals("18.00", total("$items\nSUBTOTAL 18.00\nTAX 0.00\nCASH 18.00"))
+    }
+
+    @Test
+    fun aSumTooLargeForAnAmount_isNoTotal() {
+        assertEquals("999999999.99?", total("FRESH MARKET\nSUBTOTAL 999,999,999.99\nTAX 1.00"))
+    }
+
+    @Test
+    fun aListOfSuggestedTips_isNoTip_alsoWithAPercentSignMisread() {
+        val bill = "PIER CAFE\nSUBTOTAL 46.30\nTAX 3.70\nTOTAL DUE 50.00\nVISA 50.00"
+        val alone = "PIER CAFE\nTOTAL DUE 50.00\nVISA 50.00"
+        for (first in listOf("188 Gratuity 9.00", "18X Gratuity 9.00")) {
+            assertEquals(first, "50.00", total("$bill\n$first\n20% Gratuity 10.00"))
+            assertEquals(first, "50.00", total("$alone\n$first\n20% Gratuity 10.00"))
+        }
+        assertEquals("50.00", total("$alone\n18% Gratuity 9.00\n208 Gratuity 10.00\n228 Gratuity 11.00"))
+        // A tip that was given.
+        assertEquals("50.00?", total("$alone\nGratuity 9.00"))
+        assertEquals("50.00?", total("$alone\nGratuity 9.00\n20% Gratuity 10.00"))
+    }
+
+    @Test
+    fun aSpaceBehindThePoint_isNoReasonForDoubt() {
+        assertEquals("40.00", total("CITY TAXI\nTOTAL $ 40. 00"))
+        assertEquals("40.00?", total("CITY TAXI\nTOTAL $ 40 00"))
     }
 }

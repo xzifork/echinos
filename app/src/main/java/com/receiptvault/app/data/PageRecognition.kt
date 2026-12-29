@@ -93,7 +93,7 @@ class PageRecognition(
      */
     private val ensureModel: suspend () -> ReadingState,
     /**
-     * The words of one decoded page or piece of a page, their corners in it turned upright by the rotation. Throws
+     * The words of one decoded page or piece of a page, their corners in it as it is given, before the rotation. Throws
      * [RecognitionModelMissingException] when the model is missing, [RecognitionTimeoutException] when it takes too long.
      */
     private val recognize: suspend (bitmap: Bitmap, rotationDegrees: Int) -> List<LineReconstruction.Word>,
@@ -350,9 +350,6 @@ class PageRecognition(
         Outcome.DecodeError
     }
 
-    /** The recognizer failed, not the decoding of the page. */
-    private class RecognizerException(cause: Throwable) : Exception(cause)
-
     /** Ends a run early; the pages left stay `'pending'` for a later run. */
     private class StopRun(message: String) : Exception(message)
 
@@ -364,7 +361,7 @@ class PageRecognition(
          * every change that can change a page's text: every page is then read again from its image. A change of the rules
          * raises only [com.receiptvault.app.data.extraction.ReceiptRules.VERSION].
          */
-        const val READING_VERSION = 1
+        const val READING_VERSION = 2
 
         /** Reading a page starts at most this often; then it is `'failed'`. */
         const val MAX_ATTEMPTS = 3
@@ -386,6 +383,9 @@ class PageRecognition(
         const val ARCHIVE_JOB_WAIT_MS = 90_000L
     }
 }
+
+/** The recognizer failed, not the decoding of the page. */
+internal class RecognizerException(cause: Throwable) : Exception(cause)
 
 /** Text recognition cannot run because its model is not on the phone (yet). */
 class RecognitionModelMissingException(cause: Throwable? = null) : Exception("The text recognition model is missing", cause)

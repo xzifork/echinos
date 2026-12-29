@@ -5,6 +5,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -179,6 +180,16 @@ class LineReconstructionTest {
             val page = words(layout(receipt) + right, photo) + words(left, twisted.then(photo), seed = 2)
             assertEquals(expected, rebuild(page.shuffled(Random(3))))
         }
+    }
+
+    @Test
+    fun aStrayTextNearerTheMiddleOfThePhoto_isNotTheReceipt() {
+        val paper = layout(receipt, x0 = 20.0)
+        val right = paper.maxOf { it.right }
+        assertTrue(right + 4 * h < cx)
+        assertEquals(expected, rebuild(paper + Placed("Exit", right + 2 * h, 30.0, right + 4 * h, 30.0 + h)))
+        // When nothing else is there it is all there is to read.
+        assertEquals("Exit", rebuild(listOf(Placed("Exit", right + 2 * h, 30.0, right + 4 * h, 30.0 + h))))
     }
 
     @Test

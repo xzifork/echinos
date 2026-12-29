@@ -347,7 +347,7 @@ class ArchiveExportTest {
     }
 
     @Test
-    fun aFailedDeleteNamesTheUnfinishedFile() = runTest {
+    fun aFailedDelete_isReported() = runTest {
         save(listOf(jpegBytes()))
         docs.readable = false
         docs.deletable = false
@@ -356,7 +356,6 @@ class ArchiveExportTest {
 
         assertEquals(ExportResult.CODE_VERIFY, result.code)
         assertFalse(result.fileDeleted)
-        assertEquals("backup.zip", result.fileName)
     }
 
     @Test

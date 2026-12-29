@@ -66,6 +66,10 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 - The owner's version: names the user typed are added to the app's list of known shop names and matched just as strictly. The owner left it out of step ⑥.
 
+## Reading with an AI through the user's own API key (not decided)
+
+- The user can enter an API key of their own, and an AI reads their receipts for better results. For users with unused API credit; a Claude Max plan, for example, includes some. This would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+
 ## Default currency symbol (not decided)
 
 - The user can set a default currency symbol, for receipts on which the currency cannot be seen.
@@ -77,6 +81,10 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ## Re-running OCR (not decided)
 
 - A button that reads any saved receipt again by hand.
+
+## Checking uncertain values (not decided)
+
+- An entry "Check receipts" in the ⋮ menu, where the user can settle the dates and totals marked "?" one by one when they have time.
 
 ## Page editing and version history (not decided)
 
@@ -110,8 +118,7 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 ## A small model of our own for the values (not decided)
 
-- Train a very small model that picks the shop name (perhaps later the total and date) from the rows the text recognition read, on the device and offline, instead of rules.
-
-## McDonald's in the shop names (to do with the next change to the extraction rules)
-
-- In `MerchantRule.kt`, the list `CHAINS`: McDonald's also gets the text "McDonald's"; now it is only a name. `ReceiptRules.VERSION` then rises by one.
+- Train a very small model that picks the shop name, the total and the date together from the rows the text recognition read, on the device and offline, instead of rules. The owner wants to train it.
+- When the model is unsure, the page can be read again in another way; a value still in doubt, the shop name included, is shown with "?" and not left out.
+- The training photos should be spread over the kinds of receipts about as ordinary people get them in person; the present test photos hold too many hotel bills.
+- Notes on how to train it: `lab/MODEL.md`.

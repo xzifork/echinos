@@ -2,6 +2,10 @@ package com.receiptvault.app.testutil
 
 import android.view.View
 import android.view.ViewGroup
+import androidx.compose.ui.graphics.PixelMap
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.captureToImage
 import androidx.test.platform.app.InstrumentationRegistry
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -13,23 +17,35 @@ import org.junit.Assert.assertFalse
 fun screenshotPath(name: String): String = "build/outputs/roborazzi/$name.png"
 
 /**
- * Captures the screenshot [name] with [capture] (which writes the file at the path it is given), after invalidating
- * every window's views, and fails the test when the image is one flat colour.
- *
- * Why the invalidation: Robolectric's hardware-rendered capture draws one frame of the window's renderer into a new
- * buffer and ignores the result of that frame. When nothing in the window had been invalidated since the renderer's
- * last frame, the frame was sometimes skipped as having nothing to draw, and the capture returned the untouched
- * buffer: a flat light-grey image instead of the screen (seen at random in full test runs, on the receipt screen).
- * Capturing again without a change gave the same flat image; invalidating the views first always gave the real
- * screen. Every screen this app draws has more than one colour, so a flat image is never right.
+ * Captures the screenshot [name] with [capture] (which writes the file at the path it is given) after
+ * [invalidateWindows], and fails the test when the image is one flat colour: every screen this app draws has more.
  */
 fun captureNotBlank(name: String, capture: (path: String) -> Unit) {
     val path = screenshotPath(name)
+    invalidateWindows()
+    capture(path)
+    assertFalse("Screenshot $path is a single flat colour: the frame was not rendered", isFlat(File(path)))
+}
+
+/**
+ * Invalidates every window's views; needed before every capture.
+ *
+ * Robolectric's hardware-rendered capture draws one frame of the window's renderer into a new buffer and ignores the
+ * result of that frame. When nothing in the window had been invalidated since the renderer's last frame, the frame was
+ * sometimes skipped as having nothing to draw, and the capture returned the untouched buffer: a flat light-grey image
+ * instead of the screen (seen at random in full test runs). Capturing again without a change gave the same flat image;
+ * invalidating the views first always gave the real screen.
+ */
+private fun invalidateWindows() {
     val instrumentation = InstrumentationRegistry.getInstrumentation()
     instrumentation.runOnMainSync { windowRoots().forEach(::invalidateTree) }
     instrumentation.waitForIdleSync()
-    capture(path)
-    assertFalse("Screenshot $path is a single flat colour: the frame was not rendered", isFlat(File(path)))
+}
+
+/** The node's pixels, captured after [invalidateWindows]. */
+fun SemanticsNodeInteraction.capturePixels(): PixelMap {
+    invalidateWindows()
+    return captureToImage().toPixelMap()
 }
 
 /** Captures every window in the screenshot [name], so dialogs and sheets are included. */
