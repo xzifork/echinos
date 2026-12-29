@@ -42,7 +42,7 @@ Only what the owner decided, one line each, with the reason and its origin: "(ow
 - No `permissions.deny` rule in `.claude/settings.json` protects `app/debug.keystore`, because the file is never edited and damage to it only affects local tests (owner decision, 2026-12-07).
 - A release gets no extra install check of the release app over the installed release, because the debug app has already run the same upgrade and a verified database safety copy is made before every upgrade (approved by the owner, 2026-12-07).
 - The implementer's `/simplify` may also change existing code to share it with code written in the task (in data-safety code only when clearly equivalent), because otherwise duplication between new and existing code stays until a whole-codebase pass (owner decision, 2026-12-08).
-- Change before adding (CLAUDE.md), because agents kept adding beside what exists instead of changing it: code copied into three screens, decision entries left beside the ones they superseded (owner decision, 2026-12-09).
+- Fix the cause, change before adding (CLAUDE.md), because agents kept adding to what exists instead of changing it: code copied into three screens, decision entries left beside the ones they superseded (owner decision, 2026-12-09), a sharp image laid over a slow way of loading that stayed underneath (owner decision, 2026-12-29).
 
 ## Roadmap and scope
 
