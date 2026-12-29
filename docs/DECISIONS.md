@@ -2,6 +2,7 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
+- 2026-12-29: When the app is uninstalled, Android offers to keep its data (`hasFragileUserData`), because the receipts exist only on the phone; the box is not ticked by itself, so the warnings against uninstalling stay (owner decision).
 - 2026-12-29: This log is in the order of dates, the newest first, without categories, because one category held a third of the entries, some stood under the wrong one, and entries are found by searching for words (owner decision).
 - 2026-12-29: Fix the cause, change before adding (CLAUDE.md), because agents kept adding to what exists instead of changing it: code copied into three screens, decision entries left beside the ones they superseded (owner decision, 2026-12-09), a sharp image laid over a slow way of loading that stayed underneath (owner decision, 2026-12-29).
 - 2026-12-29: A change to how receipts are read is checked by the rules in `lab/README.md`, "Checking a change", because a total score hides values that became wrong, and a wrong value is no less wrong because ML Kit misread it (owner decision).
