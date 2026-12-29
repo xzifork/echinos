@@ -216,17 +216,34 @@ class ReceiptDetailViewModelTest {
 
     /** On a long receipt the rules take longer than all the rest: only the editor needs what they read. */
     @Test
-    fun theReceiptShows_beforeTheEditorsValuesAreWorkedOut() {
+    fun theReceiptDoesNotWaitForTheEditorsValues_andEditOpensWithThem() {
         val (id, _) = saveReceipt()
         val runs = AtomicInteger(0)
-        val vm = viewModel(id, suggestionsFor = { runs.incrementAndGet(); Suggestions(merchants = listOf(Suggestion("Harbour Books"))) })
+        val canEnd = CountDownLatch(1)
+        val vm = viewModel(
+            id,
+            suggestionsFor = {
+                runs.incrementAndGet()
+                canEnd.await()
+                Suggestions(merchants = listOf(Suggestion("Harbour Books")))
+            },
+        )
 
         vm.awaitLoaded()
         assertEquals(0, runs.get())
+        // Before "Edit" is tapped, so that it need not wait for them.
+        vm.onShown()
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
 
         vm.onEditClick()
+        canEnd.countDown()
         awaitTrue("the editor opens") { vm.editor != null }
         assertEquals("Harbour Books", vm.editor!!.merchant.suggestions.single().value)
+
+        // The receipt did not change: they are still right.
+        vm.onEditCancel()
+        vm.onEditClick()
+        awaitTrue("the editor opens again") { vm.editor != null }
         assertEquals(1, runs.get())
     }
 

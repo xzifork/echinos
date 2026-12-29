@@ -63,6 +63,7 @@ import com.receiptvault.app.data.ReceiptFiles
 import com.receiptvault.app.data.ReceiptRepository
 import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptStager
+import com.receiptvault.app.data.ReceiptWithPages
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ShownCurrency
 import com.receiptvault.app.testutil.ThemeWithFakeImages
@@ -86,6 +87,7 @@ import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import java.time.Clock
 import java.time.LocalDate
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -1470,7 +1472,11 @@ class ReceiptDetailScreenTest {
 
     // --- "Discard changes?" with the real view model: the question, and the stored note untouched after Discard ---
 
-    private fun withRealViewModel(note: String, test: (viewModel: ReceiptDetailViewModel, read: () -> String?) -> Unit) {
+    private fun withRealViewModel(
+        note: String,
+        suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
+        test: (viewModel: ReceiptDetailViewModel, read: () -> String?) -> Unit,
+    ) {
         val context = composeRule.activity.applicationContext
         val database = Room.inMemoryDatabaseBuilder(context, ReceiptDatabase::class.java).build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -1496,6 +1502,7 @@ class ReceiptDetailScreenTest {
                 writeScope = scope,
                 onLoadFailed = {},
                 saveToGallery = { GallerySaveResult.Failed },
+                suggestionsFor = suggestionsFor,
             )
             composeRule.setContent { ReceiptVaultTheme { ReceiptDetailRoute(viewModel = viewModel, onClose = { calls += "close" }) } }
             composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.EDIT), timeoutMillis = 10_000)
@@ -1503,6 +1510,14 @@ class ReceiptDetailScreenTest {
         } finally {
             scope.cancel()
             database.close()
+        }
+    }
+
+    @Test
+    fun theEditorsValues_areWorkedOut_onceTheReceiptShows() {
+        val runs = AtomicInteger(0)
+        withRealViewModel("", suggestionsFor = { runs.incrementAndGet(); Suggestions() }) { _, _ ->
+            composeRule.waitUntil(10_000) { runs.get() == 1 }
         }
     }
 

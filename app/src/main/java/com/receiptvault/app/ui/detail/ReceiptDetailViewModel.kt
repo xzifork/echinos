@@ -37,8 +37,11 @@ import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -50,7 +53,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 /**
  * The receipt screen's logic, scoped to its navigation entry (cleared when the screen leaves the back stack).
@@ -106,9 +108,19 @@ class ReceiptDetailViewModel(
 
     /** The receipt as last shown; behind a write until Room reports it. Set off the main thread. */
     @Volatile
-    private var loaded: ReceiptWithPages? = null
+    private var loaded: LoadedReceipt? = null
 
-    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { loaded = it }
+    /**
+     * [row] and what the editor offers for it. On a long receipt that takes longer than everything else on the screen, so it
+     * is worked out in the background once the receipt shows ([onShown]), and is there when "Edit" is tapped.
+     */
+    private class LoadedReceipt(val row: ReceiptWithPages, val suggestions: Deferred<Suggestions>)
+
+    /** Room reports a receipt also when nothing in it changed. */
+    private fun load(row: ReceiptWithPages): LoadedReceipt = loaded?.takeIf { it.row == row }
+        ?: LoadedReceipt(row, viewModelScope.async(Dispatchers.Default, CoroutineStart.LAZY) { suggestionsFor(row) })
+
+    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { row -> loaded = row?.let(::load) }
 
     val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, ::contentFor)
         .flowOn(Dispatchers.IO)
@@ -117,6 +129,11 @@ class ReceiptDetailViewModel(
             onQueryFailed(e)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DetailContent.Loading)
+
+    /** The receipt is on the screen, as it is now: gets the editor ready, which the trash does not have. */
+    fun onShown() {
+        if (mode == DetailMode.ACTIVE) loaded?.suggestions?.start()
+    }
 
     private fun onQueryFailed(e: Throwable) {
         Log.e(LOAD_TAG, "Receipt query failed after the database opened; showing the database-error screen", e)
@@ -193,14 +210,14 @@ class ReceiptDetailViewModel(
     /**
      * "Edit" ([tab] null: the first missing value, else the first marked one, else the total), or the link beside the date:
      * opens the editor on the values the database holds now. The shown ones may still be those from before the last Save,
-     * and another Save would write them back. What the editor offers is worked out only now: on a long receipt that takes
-     * longer than everything else the screen needs.
+     * and another Save would write them back. It opens with everything it offers, so nothing in it moves later; right after
+     * the receipt opened it may wait for that ([LoadedReceipt]).
      */
     fun onEditClick(tab: EditorTab? = null) {
         if (isEditorOpening || !canEdit()) return
         editorOpening = viewModelScope.launch {
             val row = repository.observeReceipt(receiptId).catch { onQueryFailed(it) }.firstOrNull() ?: return@launch
-            val suggestions = withContext(Dispatchers.IO) { suggestionsFor(row) }
+            val suggestions = load(row).suggestions.await()
             if (!canEdit() || row.receipt.deletedAt != null) return@launch
             editSaveFailed = false
             isDiscardDialogOpen = false
@@ -329,7 +346,7 @@ class ReceiptDetailViewModel(
      */
     fun onReadAgainClick() {
         if (mode != DetailMode.ACTIVE) return
-        val pages = loaded?.let { pagesToReadAgain(it, repository.pagesReadAgain.value) }.orEmpty()
+        val pages = loaded?.let { pagesToReadAgain(it.row, repository.pagesReadAgain.value) }.orEmpty()
         if (pages.isEmpty()) return
         viewModelScope.launch {
             runInWriteScope(writeScope, TAG, "Could not put the pages back in the queue") { repository.readAgain(pages) }

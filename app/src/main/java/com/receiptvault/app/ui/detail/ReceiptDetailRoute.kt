@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -90,6 +91,12 @@ fun ReceiptDetailRoute(
                 .background(MaterialTheme.colorScheme.background),
         )
         return
+    }
+
+    LaunchedEffect(loaded) {
+        // After the frame that shows it.
+        withFrameNanos {}
+        viewModel.onShown()
     }
 
     val snackbarHostState = remember { SnackbarHostState() }
