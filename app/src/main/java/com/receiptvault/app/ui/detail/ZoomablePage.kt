@@ -1,6 +1,5 @@
 package com.receiptvault.app.ui.detail
 
-import android.graphics.RectF
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -13,6 +12,7 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -36,47 +36,34 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.setFrom
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.size.Precision
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import kotlin.math.roundToInt
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -97,7 +84,7 @@ internal class ZoomState {
     var containerSize: Size by mutableStateOf(Size.Zero)
         private set
 
-    /** The decoded image's own size, in pixels; unspecified until it is loaded. */
+    /** The image's own size, in pixels; unspecified until the file is open. */
     var imageSize: Size by mutableStateOf(Size.Unspecified)
         private set
 
@@ -111,13 +98,9 @@ internal class ZoomState {
     val restBelow: Float get() = if (scrolls) scrollLimit + zoom.offset.y else 0f
     private val scrollLimit: Float get() = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
 
-    /** What of [stored] to decode for the view; null while the decoded image already has a pixel for each of the screen's. */
-    fun partToDecode(stored: StoredImage): StoredImage.Part? =
-        if (imageSize.width >= contentSize.width * zoom.scale) {
-            null
-        } else {
-            stored.partFor(ZoomMath.visibleArea(zoom, contentSize, containerSize), contentSize, zoom.scale)
-        }
+    /** What of [image] to decode for the view; null while the sizes are not known. */
+    fun partInView(image: StoredImage): StoredImage.Part? =
+        if (contentSize.isEmpty()) null else image.partFor(ZoomMath.visibleArea(zoom, contentSize, containerSize), contentSize, zoom.scale)
 
     /** How much of the page the view shows (0 to 1), for the scroll bar. */
     val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
@@ -170,17 +153,13 @@ internal class ZoomState {
     }
 }
 
-/** A decoded part of a page, sharper than the page's shrunk image. */
-private class SharpPart(val stored: StoredImage, val part: StoredImage.Part, val image: ImageBitmap)
-
 /**
  * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls,
  * with a scroll bar beside it, and fades into the desk where it goes on) and zoomable.
  *
- * The image is decoded at its original size, so text stays sharp when zoomed. Coil shrinks one longer than 4096 px; where
- * that has fewer pixels than the screen shows, the part in view is decoded from the file ([StoredImage]) and drawn in its
- * place. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
- * null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or changed because of it.
+ * What the screen shows is decoded from the file at the sharpness it needs ([DecodedPage]). Nothing is written to disk. A
+ * page whose file is missing ([file] is null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or
+ * changed because of it.
  *
  * @param isCurrent whether this is the settled page; only it reacts to gestures.
  * @param isInView whether any of the page is on the screen; once it is not, it goes back to 1× and to its top, or to
@@ -214,33 +193,20 @@ internal fun ZoomablePage(
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 
-    var isShrunk by remember(file) { mutableStateOf(false) }
-    var sharpPart by remember(file) { mutableStateOf<SharpPart?>(null) }
-    LaunchedEffect(zoomState, isShrunk) {
-        if (!isShrunk) return@LaunchedEffect
-        withContext(Dispatchers.IO) { StoredImage.open(file) }?.use { stored ->
-            // While one part is decoded the view may move on; then the next one is for where it is by then.
-            snapshotFlow { zoomState.partToDecode(stored) }.collect { part ->
-                val shown = sharpPart?.part
-                if (part == null) {
-                    sharpPart = null
-                } else if (part.sample != shown?.sample || !shown.region.contains(part.needed)) {
-                    val bitmap = withContext(Dispatchers.IO) { stored.decode(part) }
-                    if (bitmap != null) sharpPart = SharpPart(stored, part, bitmap.asImageBitmap())
-                }
+    var decodedPage by remember(file) { mutableStateOf<DecodedPage?>(null) }
+    val decodeDispatcher = LocalDecodeDispatcher.current
+    LaunchedEffect(zoomState) {
+        // The second way only when nothing can be decoded the first way.
+        for (open in listOf(StoredImage::open, StoredImage::decodeWhole)) {
+            withContext(decodeDispatcher) { open(file) }?.use { image ->
+                zoomState.onImageSize(image.size)
+                val page = DecodedPage(image, decodeDispatcher).also { decodedPage = it }
+                page.load(snapshotFlow { zoomState.partInView(image) }.filterNotNull())
             }
         }
+        failed = true
     }
 
-    val context = LocalPlatformContext.current
-    val request = remember(context, file) {
-        ImageRequest.Builder(context)
-            .data(file)
-            // Full resolution (up to Coil's 4096 px cap) for zooming, instead of the view's size.
-            .size(coil3.size.Size.ORIGINAL)
-            .precision(Precision.INEXACT)
-            .build()
-    }
     val barColor = ReceiptVaultTheme.colors.fadedInk
     val deskColor = ReceiptVaultTheme.colors.desk
     // About 90 % brightness in dark mode, as every receipt image.
@@ -269,16 +235,7 @@ internal fun ZoomablePage(
                 enabled = isCurrent,
             ),
     ) {
-        AsyncImage(
-            model = request,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
-            colorFilter = imageFilter,
-            onSuccess = { state ->
-                zoomState.onImageSize(state.painter.intrinsicSize)
-                isShrunk = state.result.isSampled
-            },
-            onError = { failed = true },
+        Spacer(
             modifier = Modifier
                 .layout { measurable, constraints ->
                     val container = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -302,23 +259,11 @@ internal fun ZoomablePage(
                     translationX = zoom.offset.x
                     translationY = zoom.offset.y
                 }
-                .drawWithContent { sharpPart?.let { drawWithSharpPart(it, imageFilter) } ?: drawContent() },
-        )
-    }
-}
-
-/** The page with [sharp] in the place of that part of it: not over it, for an image can be see-through. */
-private fun ContentDrawScope.drawWithSharpPart(sharp: SharpPart, colorFilter: ColorFilter?) {
-    val region = sharp.part.region
-    val onPage = sharp.stored.onPage(size)
-    val place = RectF(region).also(onPage::mapRect)
-    clipRect(place.left, place.top, place.right, place.bottom, ClipOp.Difference) { this@drawWithSharpPart.drawContent() }
-    withTransform({ transform(Matrix().apply { setFrom(onPage) }) }) {
-        drawImage(
-            image = sharp.image,
-            dstOffset = IntOffset(region.left, region.top),
-            dstSize = IntSize(region.width(), region.height()),
-            colorFilter = colorFilter,
+                .drawBehind { decodedPage?.run { draw(imageFilter) } }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    role = Role.Image
+                },
         )
     }
 }

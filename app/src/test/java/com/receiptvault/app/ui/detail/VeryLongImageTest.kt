@@ -6,12 +6,15 @@ import android.graphics.Matrix
 import android.graphics.Rect
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect as ComposeRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
@@ -28,7 +31,10 @@ import com.receiptvault.app.testutil.withExif
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.ByteArrayOutputStream
 import java.io.File
+import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Runnable
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -81,18 +87,19 @@ class VeryLongImageTest {
         }
     }
 
-    private fun showPage() = composeRule.setContent {
-        ReceiptVaultTheme {
-            ZoomablePage(
-                file = file,
-                contentDescription = "",
-                isCurrent = true,
-                isInView = true,
-                onZoomedChange = {},
-                modifier = Modifier.fillMaxSize().testTag(PAGE),
-                showing = PaperPosition(0, fraction),
-            )
-        }
+    private fun showPage() = composeRule.setContent { Page() }
+
+    @Composable
+    private fun Page() = ReceiptVaultTheme {
+        ZoomablePage(
+            file = file,
+            contentDescription = "",
+            isCurrent = true,
+            isInView = true,
+            onZoomedChange = {},
+            modifier = Modifier.fillMaxSize().testTag(PAGE),
+            showing = PaperPosition(0, fraction),
+        )
     }
 
     /** The part of the squares in the middle of the view that have their colour, on a page of [image] pixels at [fraction]. */
@@ -176,7 +183,7 @@ class VeryLongImageTest {
         assertSharp("turned and zoomed", Size(540f, 6_144f), zoomed = true)
     }
 
-    /** The shrunk image does not show through the see-through squares, only the light desk. */
+    /** The whole image, which is not as sharp, does not show through the see-through squares, only the light desk. */
     @Test
     fun aSeeThroughWebp_isAsSharp() {
         file = store("long.webp", squares(540, 6_144, white = Color.TRANSPARENT), Bitmap.CompressFormat.WEBP_LOSSLESS)
@@ -215,9 +222,45 @@ class VeryLongImageTest {
         stored.close()
     }
 
-    /** What cannot be decoded in parts stays as Coil shows it. */
+    /** The part in view shows while nothing else is decoded yet, and is decoded without the rest of the image. */
     @Test
-    fun anImageThatCannotBeDecodedInParts_isLeftAsItIs() {
+    fun thePartInView_isShownFirst() {
+        val decodes = mutableListOf<Runnable>()
+        file = store("long.png", squares(1080, 12_288), Bitmap.CompressFormat.PNG)
+        val dispatcher = object : CoroutineDispatcher() {
+            override fun dispatch(context: CoroutineContext, block: Runnable) { decodes += block }
+        }
+        composeRule.setContent { CompositionLocalProvider(LocalDecodeDispatcher provides dispatcher) { Page() } }
+        fraction = 0.5f
+        for (step in listOf("the file is opened", "the part in view is decoded")) {
+            composeRule.waitForIdle()
+            assertEquals(step, 1, decodes.size)
+            decodes.removeAt(0).run()
+        }
+        composeRule.waitForIdle()
+        assertTrue(rightSquares(Size(1080f, 12_288f), zoomed = false) > 0.99f)
+        assertEquals("the whole image is not decoded yet", 1, decodes.size)
+
+        StoredImage.open(file!!)!!.use { image ->
+            val view = Size(990f, 1_700f)
+            val page = ZoomMath.pageSize(image.size, view)
+            val part = image.partFor(ComposeRect(Offset(0f, page.height / 2), view), page, 1f)
+            assertTrue("$part", part.region.height() < 12_288 / 3)
+        }
+    }
+
+    /** What cannot be decoded in parts is decoded whole, upright, and shown. */
+    @Test
+    fun anImageThatCannotBeDecodedInParts_isShownWhole() {
+        fraction = 0.3f
+        showPage()
+        // Robolectric has no HEIC decoder: a WebP under a HEIC page's name.
+        file = store("page.heic", squares(540, 4_000), Bitmap.CompressFormat.WEBP_LOSSLESS)
+        assertSharp("only whole", Size(540f, 4_000f))
+    }
+
+    @Test
+    fun whichImagesCannotBeDecodedInParts() {
         assertNull(StoredImage.open(File(composeRule.activity.filesDir, "missing.jpg")))
         val png = store("turned.png", squares(20, 40), Bitmap.CompressFormat.PNG, ExifInterface.ORIENTATION_ROTATE_90)
         assertEquals(90, ExifInterface(png).rotationDegrees)

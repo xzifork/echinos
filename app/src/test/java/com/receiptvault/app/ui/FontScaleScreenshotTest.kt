@@ -5,6 +5,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -19,6 +20,7 @@ import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.testutil.homeActions
+import com.receiptvault.app.testutil.withImage
 import com.receiptvault.app.ui.ReceiptRow
 import com.receiptvault.app.ui.backup.BackupDialogState
 import com.receiptvault.app.ui.backup.BackupSamples
@@ -238,7 +240,7 @@ class FontScaleScreenshotTest {
         isSavingToGallery: Boolean = false,
     ) = setScreen {
         ReceiptDetailScreen(
-            receipt = receipt,
+            receipt = remember { receipt.withImage(fakeReceiptBitmap()) },
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,

@@ -32,6 +32,7 @@ import com.receiptvault.app.testutil.capturePixels
 import com.receiptvault.app.testutil.captureScreen
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.fakeReceiptBitmap
+import com.receiptvault.app.testutil.withImage
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.theme.LightReceiptVaultColors
@@ -57,8 +58,8 @@ import org.robolectric.annotation.GraphicsMode
  * statuses, the editor and its states, the confirmations, Share's and Save to gallery's dialogs and the trashed
  * mode, each in light and dark mode. Output goes to app/build/outputs/roborazzi/ and CI uploads it.
  *
- * Locale and time zone are fixed so the dates are deterministic. Pages come from Coil's preview handler (a drawn
- * receipt), so no image loading races the capture.
+ * Locale and time zone are fixed so the dates are deterministic. The pages are files with a drawn receipt, decoded on the
+ * main thread, and the thumbnails come from Coil's preview handler, so no image loading races the capture.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -101,9 +102,16 @@ class ReceiptDetailScreenshotTest {
         Locale.setDefault(defaultLocale)
     }
 
-    private fun setScreen(imageHeight: Int = 1600, isDarkImage: Boolean = false, content: @Composable () -> Unit) {
+    /** Shows [content] of [receipt], whose pages have a receipt [imageHeight] high as their image. */
+    private fun setScreen(
+        receipt: ReceiptDetail,
+        imageHeight: Int = 1600,
+        isDarkImage: Boolean = false,
+        content: @Composable (ReceiptDetail) -> Unit,
+    ) {
         val receiptImage = fakeReceiptBitmap(width = 900, height = imageHeight, isDark = isDarkImage)
-        composeRule.setContent { ThemeWithFakeImages(receiptImage, content) }
+        val shown = receipt.withImage(receiptImage)
+        composeRule.setContent { ThemeWithFakeImages(receiptImage) { content(shown) } }
         composeRule.waitForIdle()
     }
 
@@ -121,9 +129,9 @@ class ReceiptDetailScreenshotTest {
         isSavingToGallery: Boolean = false,
         pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
-    ) = setScreen(imageHeight, isDarkImage) {
+    ) = setScreen(receipt, imageHeight, isDarkImage) { shown ->
         ReceiptDetailScreen(
-            receipt = receipt,
+            receipt = shown,
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
@@ -393,9 +401,9 @@ class ReceiptDetailScreenshotTest {
     @Test
     fun thePageOfTheEditorsValue_isAtItsTopAgainOnceTheEditorIsClosed() {
         var editor by mutableStateOf<EditorUi?>(null)
-        setScreen(imageHeight = LONG_PAPER) {
+        setScreen(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER) { shown ->
             ReceiptDetailScreen(
-                receipt = DetailSamples.scanTwoPages,
+                receipt = shown,
                 isWriting = false,
                 showMoveToTrashDialog = false,
                 editor = editor,
