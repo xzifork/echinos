@@ -37,7 +37,6 @@ import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -112,13 +111,17 @@ class ReceiptDetailViewModel(
 
     /**
      * [row] and what the editor offers for it. On a long receipt that takes longer than everything else on the screen, so it
-     * is worked out in the background once the receipt shows ([onShown]), and is there when "Edit" is tapped.
+     * is worked out in the background as soon as the row is there, and the receipt does not wait for it.
      */
     private class LoadedReceipt(val row: ReceiptWithPages, val suggestions: Deferred<Suggestions>)
 
     /** Room reports a receipt also when nothing in it changed. */
     private fun load(row: ReceiptWithPages): LoadedReceipt = loaded?.takeIf { it.row == row }
-        ?: LoadedReceipt(row, viewModelScope.async(Dispatchers.Default, CoroutineStart.LAZY) { suggestionsFor(row) })
+        ?: LoadedReceipt(
+            row,
+            // The trash has no editor.
+            viewModelScope.async(Dispatchers.Default) { if (mode == DetailMode.ACTIVE) suggestionsFor(row) else Suggestions() },
+        )
 
     private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { row -> loaded = row?.let(::load) }
 
@@ -129,11 +132,6 @@ class ReceiptDetailViewModel(
             onQueryFailed(e)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DetailContent.Loading)
-
-    /** The receipt is on the screen, as it is now: gets the editor ready, which the trash does not have. */
-    fun onShown() {
-        if (mode == DetailMode.ACTIVE) loaded?.suggestions?.start()
-    }
 
     private fun onQueryFailed(e: Throwable) {
         Log.e(LOAD_TAG, "Receipt query failed after the database opened; showing the database-error screen", e)

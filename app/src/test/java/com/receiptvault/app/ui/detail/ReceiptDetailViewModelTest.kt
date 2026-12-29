@@ -230,9 +230,7 @@ class ReceiptDetailViewModelTest {
         )
 
         vm.awaitLoaded()
-        assertEquals(0, runs.get())
         // Before "Edit" is tapped, so that it need not wait for them.
-        vm.onShown()
         awaitTrue("the editor's values are worked out") { runs.get() == 1 }
 
         vm.onEditClick()
@@ -245,6 +243,21 @@ class ReceiptDetailViewModelTest {
         vm.onEditClick()
         awaitTrue("the editor opens again") { vm.editor != null }
         assertEquals(1, runs.get())
+    }
+
+    /** What Room reports about a shown receipt can change without anything the screen shows ("ocr_attempts", the text). */
+    @Test
+    fun aChangeTheScreenDoesNotShow_getsTheEditorReadyAgain() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val vm = viewModel(id, suggestionsFor = { runs.incrementAndGet(); Suggestions() })
+        val shown = vm.awaitLoaded()
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
+
+        runBlocking { database.receiptDao().addOcrAttempts(repository().observeReceipt(id).first()!!.pages.single().id, 1) }
+
+        awaitTrue("they are worked out again") { runs.get() == 2 }
+        assertEquals(shown, vm.awaitLoaded())
     }
 
     @Test
