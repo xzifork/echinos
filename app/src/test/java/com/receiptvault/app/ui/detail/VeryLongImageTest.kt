@@ -222,6 +222,8 @@ class VeryLongImageTest {
         val png = store("turned.png", squares(20, 40), Bitmap.CompressFormat.PNG, ExifInterface.ORIENTATION_ROTATE_90)
         assertEquals(90, ExifInterface(png).rotationDegrees)
         assertNull(StoredImage.open(png))
+        // Robolectric has no HEIC decoder: a JPEG it could decode in parts, under a HEIC page's name.
+        assertNull(StoredImage.open(store("page.heic", squares(20, 40), Bitmap.CompressFormat.JPEG)))
         // ExifInterface runs out of memory on it.
         val hostile = File(composeRule.activity.filesDir, "hostile.png").apply { writeBytes(pngWithExifChunkLength(0x7FFF_FFF0)) }
         assertNull(StoredImage.open(hostile))
