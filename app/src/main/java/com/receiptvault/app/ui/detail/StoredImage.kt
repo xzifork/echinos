@@ -100,15 +100,13 @@ internal class StoredImage private constructor(
     fun decode(part: Part): List<Tile>? {
         if (decoded != null) return listOf(Tile(part.region, sample = 1, shift = 0f, decoded))
         val decoder = (if (part in wholes) wholeDecoder else viewDecoder) ?: return null
-        return try {
+        return orNull {
             val region = part.region
             // Without the last pixels of an image that its samples do not divide: a decoder would leave them out or shrink them
             // in, as its format goes, and then the same place would lie elsewhere in each part.
             fun divided(from: Int, to: Int) = if (to - from > part.sample) to - (to - from) % part.sample else to
             val samples = Rect(region.left, region.top, divided(region.left, region.right), divided(region.top, region.bottom))
             decoder.decodeRegion(samples, BitmapFactory.Options().apply { inSampleSize = part.sample })?.let { tiles(part, it) }
-        } catch (e: OutOfMemoryError) {
-            null
         }
     }
 
@@ -187,8 +185,9 @@ internal class StoredImage private constructor(
             StoredImage(bitmap.width, bitmap.height, Matrix(), wholeDecoder = null, viewDecoder = null, bitmap)
         }
 
-        private inline fun orNull(open: () -> StoredImage?): StoredImage? = try {
-            open()
+        /** What [read] gives; null when the file is damaged or there is no memory for it, so a bad image never ends the app. */
+        private inline fun <T> orNull(read: () -> T?): T? = try {
+            read()
         } catch (e: Exception) {
             null
         } catch (e: OutOfMemoryError) {
