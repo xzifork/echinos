@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Independent review of a step's plan or a branch's changes. Give it only the branch, whether to review the plan or the changes, and the docs that applied to the author; never explain the work.
+description: Independent review of a step's plan or a branch's changes. Give it only the branch, whether to review the plan or the changes, and the docs that applied to the author; never explain the work or say what to look for.
 model: opus
 effort: high
 isolation: worktree

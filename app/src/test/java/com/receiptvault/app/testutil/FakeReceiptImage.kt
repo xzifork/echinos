@@ -10,18 +10,33 @@ import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
+import com.receiptvault.app.ui.detail.LocalDecodeDispatcher
+import com.receiptvault.app.ui.detail.ReceiptDetail
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
+import java.io.File
+import kotlinx.coroutines.Dispatchers
 
-/** The app's theme around [content], in which every receipt image shows [image] and no file is read. */
+/**
+ * The app's theme around [content], in which every thumbnail shows [image] and no file is read; a page of the receipt screen
+ * is decoded from its file ([withImage]) before the screen is idle.
+ */
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 fun ThemeWithFakeImages(image: Bitmap, content: @Composable () -> Unit) {
     CompositionLocalProvider(
         LocalInspectionMode provides true,
         LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { image.asImage() },
+        LocalDecodeDispatcher provides Dispatchers.Unconfined,
     ) {
         ReceiptVaultTheme(content = content)
     }
+}
+
+/** This receipt with [image] in the file of every page that has one. */
+fun ReceiptDetail.withImage(image: Bitmap): ReceiptDetail {
+    val file = File.createTempFile("page", ".png").apply { deleteOnExit() }
+    file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    return copy(pages = pages.map { page -> if (page.file == null) page else page.copy(file = file) })
 }
 
 /**

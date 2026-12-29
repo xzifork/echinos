@@ -23,13 +23,13 @@ Nothing is kept only in conversation memory.
 
 - Archived decisions, criteria and plans exist only in git history; read them only if the owner asks.
 - This file and the docs in `docs/` other than plans and `docs/DEV-ENV.md` hold only what the owner decided, nothing added. Skills and roles hold the owner's rules plus the commands, refs and paths needed to carry them out, checked to work, and no new criteria. Each kind of information lives in its own file, and docs never repeat a rule stated elsewhere; `docs/DECISIONS.md` is a record, and rules are never written only there. When something fits no file, ask the owner whether to open a new one.
-- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
+- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry, with the new date and at the top. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
 - Never write your own ideas or proposals into docs other than plans; raise them with the owner. New ideas and decisions always need the owner.
 
 ## Key facts
 
 - **Simple code**: no interface layers, use-case layers or extra modules "for later".
-- **Change before adding**: edit the existing code, doc entry or rule instead of adding a copy, wrapper, flag, special case or new entry beside it.
+- **Fix the cause, change before adding**: find the cause of a problem and change that, even if it means redesigning the part, instead of treating the symptom; edit the existing code, doc entry or rule instead of adding a copy, wrapper, flag, special case or new entry beside it or a layer on top.
 - **Versions** live in `gradle/libs.versions.toml`; stable releases only (no alpha/beta/rc).
 - **Signing key**: the owner keeps the only backup of the signing key outside the repo; if it is lost, every future update requires an uninstall, which deletes all receipts. Never delete or regenerate the committed public `app/debug.keystore` (local builds and tests only), and never commit any other keystore.
 - **License**: after adding any library, confirm its license is compatible with GPLv3 or covered by the additional permission for the ML Kit / Google Play services libraries (`README.md`, "License"), and record it in the dependency table in `README.md` ("License").

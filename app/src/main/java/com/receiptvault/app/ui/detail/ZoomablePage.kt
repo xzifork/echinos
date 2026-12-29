@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -29,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -43,26 +45,27 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
-import coil3.compose.AsyncImage
-import coil3.compose.LocalPlatformContext
-import coil3.request.ImageRequest
-import coil3.size.Precision
 import com.receiptvault.app.R
 import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The zoom of one page. Pinch zooms around the fingers, drag moves the page while zoomed, and a double tap toggles
@@ -81,7 +84,7 @@ internal class ZoomState {
     var containerSize: Size by mutableStateOf(Size.Zero)
         private set
 
-    /** The decoded image's own size, in pixels; unspecified until it is loaded. */
+    /** The image's own size, in pixels; unspecified until the file is open. */
     var imageSize: Size by mutableStateOf(Size.Unspecified)
         private set
 
@@ -94,6 +97,10 @@ internal class ZoomState {
     val restAbove: Float get() = if (scrolls) scrollLimit - zoom.offset.y else 0f
     val restBelow: Float get() = if (scrolls) scrollLimit + zoom.offset.y else 0f
     private val scrollLimit: Float get() = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
+
+    /** What of [image] to decode for the view; null while the sizes are not known. */
+    fun partInView(image: StoredImage): StoredImage.Part? =
+        if (contentSize.isEmpty()) null else image.partFor(ZoomMath.visibleArea(zoom, contentSize, containerSize), contentSize, zoom.scale)
 
     /** How much of the page the view shows (0 to 1), for the scroll bar. */
     val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
@@ -150,9 +157,9 @@ internal class ZoomState {
  * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls,
  * with a scroll bar beside it, and fades into the desk where it goes on) and zoomable.
  *
- * The image is decoded at its original size (Coil caps it at 4096 px on the longest side), so text stays sharp
- * when zoomed. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
- * null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or changed because of it.
+ * What the screen shows is decoded from the file at the sharpness it needs ([DecodedPage]). Nothing is written to disk. A
+ * page whose file is missing ([file] is null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or
+ * changed because of it.
  *
  * @param isCurrent whether this is the settled page; only it reacts to gestures.
  * @param isInView whether any of the page is on the screen; once it is not, it goes back to 1× and to its top, or to
@@ -186,17 +193,24 @@ internal fun ZoomablePage(
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 
-    val context = LocalPlatformContext.current
-    val request = remember(context, file) {
-        ImageRequest.Builder(context)
-            .data(file)
-            // Full resolution (up to Coil's 4096 px cap) for zooming, instead of the view's size.
-            .size(coil3.size.Size.ORIGINAL)
-            .precision(Precision.INEXACT)
-            .build()
+    var decodedPage by remember(file) { mutableStateOf<DecodedPage?>(null) }
+    val decodeDispatcher = LocalDecodeDispatcher.current
+    LaunchedEffect(zoomState) {
+        // The second way only when nothing can be decoded the first way.
+        for (open in listOf(StoredImage::open, StoredImage::decodeWhole)) {
+            withContext(decodeDispatcher) { open(file) }?.use { image ->
+                zoomState.onImageSize(image.size)
+                val page = DecodedPage(image, decodeDispatcher).also { decodedPage = it }
+                page.load(snapshotFlow { zoomState.partInView(image) }.filterNotNull())
+            }
+        }
+        failed = true
     }
+
     val barColor = ReceiptVaultTheme.colors.fadedInk
     val deskColor = ReceiptVaultTheme.colors.desk
+    // About 90 % brightness in dark mode, as every receipt image.
+    val imageFilter = ReceiptVaultTheme.imageColorFilter
     Box(
         modifier = modifier
             .drawBehind { drawScrollBar(zoomState, barColor) }
@@ -221,14 +235,7 @@ internal fun ZoomablePage(
                 enabled = isCurrent,
             ),
     ) {
-        AsyncImage(
-            model = request,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
-            // About 90 % brightness in dark mode, as every receipt image.
-            colorFilter = ReceiptVaultTheme.imageColorFilter,
-            onSuccess = { state -> zoomState.onImageSize(state.painter.intrinsicSize) },
-            onError = { failed = true },
+        Spacer(
             modifier = Modifier
                 .layout { measurable, constraints ->
                     val container = Size(constraints.maxWidth.toFloat(), constraints.maxHeight.toFloat())
@@ -251,6 +258,11 @@ internal fun ZoomablePage(
                     scaleY = zoom.scale
                     translationX = zoom.offset.x
                     translationY = zoom.offset.y
+                }
+                .drawBehind { decodedPage?.run { draw(imageFilter) } }
+                .semantics {
+                    this.contentDescription = contentDescription
+                    role = Role.Image
                 },
         )
     }

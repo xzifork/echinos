@@ -4,13 +4,11 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import android.view.MotionEvent
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -57,10 +55,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import coil3.annotation.ExperimentalCoilApi
-import coil3.asImage
-import coil3.compose.AsyncImagePreviewHandler
-import coil3.compose.LocalAsyncImagePreviewHandler
 import com.receiptvault.app.R
 import com.receiptvault.app.data.GallerySaveResult
 import com.receiptvault.app.data.ReadingState
@@ -71,6 +65,7 @@ import com.receiptvault.app.data.ReceiptSource
 import com.receiptvault.app.data.ReceiptStager
 import com.receiptvault.app.data.ReceiptValues
 import com.receiptvault.app.data.ShownCurrency
+import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.applyInsets
 import com.receiptvault.app.testutil.detailActions
 import com.receiptvault.app.testutil.editorActions
@@ -79,6 +74,7 @@ import com.receiptvault.app.testutil.findReceiptByUuid
 import com.receiptvault.app.testutil.jpegBytes
 import com.receiptvault.app.testutil.scannerOutputFile
 import com.receiptvault.app.testutil.updateNote
+import com.receiptvault.app.testutil.withImage
 import com.receiptvault.app.ui.ReadStatus
 import com.receiptvault.app.ui.ShownValues
 import com.receiptvault.app.ui.components.AppBarTestTags
@@ -261,23 +257,12 @@ class ReceiptDetailScreenTest {
             .assertContentDescriptionEquals("Page 2 of 3")
     }
 
-    @OptIn(ExperimentalCoilApi::class)
     @Test
     fun onePage_hasNoPill_butKeepsItsPageLabel_andTheBarHasNoTitle() {
-        val image = fakeReceiptBitmap().asImage()
+        val image = fakeReceiptBitmap()
+        val receipt = receipt(pages = 1).withImage(image)
         composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { image },
-            ) {
-                ReceiptVaultTheme {
-                    ReceiptDetailScreen(
-                        receipt = receipt(pages = 1, files = listOf(File("page.jpg"))),
-                        isWriting = false,
-                        actions = detailActions(),
-                    )
-                }
-            }
+            ThemeWithFakeImages(image) { ReceiptDetailScreen(receipt = receipt, isWriting = false, actions = detailActions()) }
         }
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.PAGE_LABEL).assertCountEquals(0)
         composeRule.onNodeWithContentDescription("Page 1 of 1").assertExists()
@@ -1343,10 +1328,10 @@ class ReceiptDetailScreenTest {
     @Config(qualifiers = "en-rUS-w360dp-h640dp")
     fun theReceipt_staysInViewAboveTheEditor_onASmallPhone() = assertTheReceiptStaysInView()
 
-    @OptIn(ExperimentalCoilApi::class)
     @Test
     fun theReceipt_isShownWhereTheValueWasRead_onItsPage() {
-        val image = fakeReceiptBitmap(width = 900, height = 5000).asImage()
+        val image = fakeReceiptBitmap(width = 900, height = 5000)
+        val receipt = receipt(pages = 2).withImage(image)
         val places = mapOf(
             EditorTab.MERCHANT to PaperPosition(0, 0.3f),
             EditorTab.TOTAL to PaperPosition(1, 0.8f),
@@ -1361,18 +1346,8 @@ class ReceiptDetailScreenTest {
         }
         var ui by mutableStateOf(start)
         composeRule.setContent {
-            CompositionLocalProvider(
-                LocalInspectionMode provides true,
-                LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { image },
-            ) {
-                ReceiptVaultTheme {
-                    ReceiptDetailScreen(
-                        receipt = receipt(pages = 2),
-                        isWriting = false,
-                        editor = ui,
-                        actions = detailActions(),
-                    )
-                }
+            ThemeWithFakeImages(image) {
+                ReceiptDetailScreen(receipt = receipt, isWriting = false, editor = ui, actions = detailActions())
             }
         }
         // Each tab twice: the first, and one that was left scrolled elsewhere.

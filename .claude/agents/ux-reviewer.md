@@ -1,6 +1,6 @@
 ---
 name: ux-reviewer
-description: Independent review of any change that affects the UX (flows, behaviour, texts, not only screens), on its plan and on the built change. Give it only the branch, the plan or the CI run, and the docs that applied; never explain the work.
+description: Independent review of any change that affects the UX (flows, behaviour, texts, not only screens), on its plan and on the built change. Give it only the branch, the plan or the CI run, and the docs that applied; never explain the work or say what to look for.
 model: opus
 effort: high
 isolation: worktree
