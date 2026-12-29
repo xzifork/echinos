@@ -22,5 +22,5 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 
 ## Next
 
-- [ ] **⑧ Automatic updates** — needs a plan
-- [ ] **⑨ Diagnostics button** — needs a plan
+- [ ] **Automatic updates** — needs a plan
+- [ ] **Diagnostics button** — needs a plan
