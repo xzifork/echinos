@@ -114,6 +114,7 @@ class ReceiptDetailViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         mode: DetailMode = DetailMode.ACTIVE,
         reading: ReadingState = ReadingState.READING,
+        suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
     ) = ReceiptDetailViewModel(
         receiptId = id,
         mode = mode,
@@ -125,6 +126,7 @@ class ReceiptDetailViewModelTest {
         onLoadFailed = { loadFailures.incrementAndGet() },
         saveToGallery = { GallerySaveResult.Failed },
         reading = MutableStateFlow(reading),
+        suggestionsFor = suggestionsFor,
     )
 
     private fun saveReceipt(pages: Int = 1): Pair<Long, String> = runBlocking {
@@ -210,6 +212,22 @@ class ReceiptDetailViewModelTest {
         assertEquals(1, receipt.pages.size)
         assertNull(receipt.pages.single().file)
         assertEquals(0, loadFailures.get())
+    }
+
+    /** On a long receipt the rules take longer than all the rest: only the editor needs what they read. */
+    @Test
+    fun theReceiptShows_beforeTheEditorsValuesAreWorkedOut() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val vm = viewModel(id, suggestionsFor = { runs.incrementAndGet(); Suggestions(merchants = listOf(Suggestion("Harbour Books"))) })
+
+        vm.awaitLoaded()
+        assertEquals(0, runs.get())
+
+        vm.onEditClick()
+        awaitTrue("the editor opens") { vm.editor != null }
+        assertEquals("Harbour Books", vm.editor!!.merchant.suggestions.single().value)
+        assertEquals(1, runs.get())
     }
 
     @Test

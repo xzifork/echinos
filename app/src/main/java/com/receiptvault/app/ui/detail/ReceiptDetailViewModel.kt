@@ -91,6 +91,8 @@ class ReceiptDetailViewModel(
      * the main thread.
      */
     checkSharePages: (List<File?>) -> List<SharePageCheck> = { ShareRequest.checkPages(it) },
+    /** The values the editor offers for a receipt; replaced only by tests. Runs off the main thread. */
+    private val suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
 ) : ViewModel() {
 
     /**
@@ -102,16 +104,11 @@ class ReceiptDetailViewModel(
     var receiptUuid: String? = null
         private set
 
-    /** The receipt as last shown, with the values the editor offers; behind a write until Room reports it. Set off the main thread. */
+    /** The receipt as last shown; behind a write until Room reports it. Set off the main thread. */
     @Volatile
-    private var loaded: LoadedReceipt? = null
+    private var loaded: ReceiptWithPages? = null
 
-    private class LoadedReceipt(val row: ReceiptWithPages, val suggestions: Suggestions)
-
-    private fun load(row: ReceiptWithPages) =
-        LoadedReceipt(row, if (mode == DetailMode.ACTIVE) Suggestions.of(row) else Suggestions())
-
-    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { row -> loaded = row?.let(::load) }
+    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { loaded = it }
 
     val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, ::contentFor)
         .flowOn(Dispatchers.IO)
@@ -196,18 +193,19 @@ class ReceiptDetailViewModel(
     /**
      * "Edit" ([tab] null: the first missing value, else the first marked one, else the total), or the link beside the date:
      * opens the editor on the values the database holds now. The shown ones may still be those from before the last Save,
-     * and another Save would write them back.
+     * and another Save would write them back. What the editor offers is worked out only now: on a long receipt that takes
+     * longer than everything else the screen needs.
      */
     fun onEditClick(tab: EditorTab? = null) {
         if (isEditorOpening || !canEdit()) return
         editorOpening = viewModelScope.launch {
             val row = repository.observeReceipt(receiptId).catch { onQueryFailed(it) }.firstOrNull() ?: return@launch
-            val receipt = loaded?.takeIf { it.row == row } ?: withContext(Dispatchers.IO) { load(row) }
+            val suggestions = withContext(Dispatchers.IO) { suggestionsFor(row) }
             if (!canEdit() || row.receipt.deletedAt != null) return@launch
             editSaveFailed = false
             isDiscardDialogOpen = false
             isCurrencyListOpen = false
-            editor = ReceiptEditor.of(row.receipt.values, row.receipt.note, receipt.suggestions, tab)
+            editor = ReceiptEditor.of(row.receipt.values, row.receipt.note, suggestions, tab)
         }
     }
 
@@ -331,7 +329,7 @@ class ReceiptDetailViewModel(
      */
     fun onReadAgainClick() {
         if (mode != DetailMode.ACTIVE) return
-        val pages = loaded?.let { pagesToReadAgain(it.row, repository.pagesReadAgain.value) }.orEmpty()
+        val pages = loaded?.let { pagesToReadAgain(it, repository.pagesReadAgain.value) }.orEmpty()
         if (pages.isEmpty()) return
         viewModelScope.launch {
             runInWriteScope(writeScope, TAG, "Could not put the pages back in the queue") { repository.readAgain(pages) }

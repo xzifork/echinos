@@ -222,29 +222,36 @@ class VeryLongImageTest {
         stored.close()
     }
 
-    /** The part in view shows while nothing else is decoded yet, and is decoded without the rest of the image. */
+    /** The part in view is sharp, also after a scroll, while the whole image is not yet, and is decoded without the rest. */
     @Test
-    fun thePartInView_isShownFirst() {
+    fun thePartInView_doesNotWaitForTheWholeImage() {
         val decodes = mutableListOf<Runnable>()
+        val image = Size(1080f, 12_288f)
         file = store("long.png", squares(1080, 12_288), Bitmap.CompressFormat.PNG)
         val dispatcher = object : CoroutineDispatcher() {
             override fun dispatch(context: CoroutineContext, block: Runnable) { decodes += block }
         }
         composeRule.setContent { CompositionLocalProvider(LocalDecodeDispatcher provides dispatcher) { Page() } }
         fraction = 0.5f
-        for (step in listOf("the file is opened", "the part in view is decoded")) {
-            composeRule.waitForIdle()
-            assertEquals(step, 1, decodes.size)
-            decodes.removeAt(0).run()
-        }
         composeRule.waitForIdle()
-        assertTrue(rightSquares(Size(1080f, 12_288f), zoomed = false) > 0.99f)
-        assertEquals("the whole image is not decoded yet", 1, decodes.size)
+        decodes.removeAt(0).run()
+        composeRule.waitForIdle()
+        assertEquals("the whole image, shrunk, and beside it the part in view", 2, decodes.size)
+        repeat(2) { decodes.removeAt(0).run() }
+        composeRule.waitForIdle()
+        assertTrue(rightSquares(image, zoomed = false) > 0.99f)
+        assertEquals("the whole image is not decoded in full yet", 1, decodes.size)
 
-        StoredImage.open(file!!)!!.use { image ->
+        fraction = 1f
+        composeRule.waitForIdle()
+        decodes.removeAt(1).run()
+        composeRule.waitForIdle()
+        assertTrue(rightSquares(image, zoomed = false) > 0.99f)
+
+        StoredImage.open(file!!)!!.use { stored ->
             val view = Size(990f, 1_700f)
-            val page = ZoomMath.pageSize(image.size, view)
-            val part = image.partFor(ComposeRect(Offset(0f, page.height / 2), view), page, 1f)
+            val page = ZoomMath.pageSize(stored.size, view)
+            val part = stored.partFor(ComposeRect(Offset(0f, page.height / 2), view), page, 1f)
             assertTrue("$part", part.region.height() < 12_288 / 3)
         }
     }

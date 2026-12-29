@@ -58,7 +58,10 @@ internal object MerchantRule {
      */
     private fun byText(rows: List<String>): Candidate? {
         if (hasGiftCard(rows)) return null
+        val letters = rows.map(::looksWithoutPoints)
         rows.forEachIndexed { i, row ->
+            // Nearly every row ends here: looking at each part of a row takes long.
+            if (!ANY_TEXT.containsMatchIn(letters[i] + letters.getOrElse(i + 1) { "" })) return@forEachIndexed
             val ends = TEXT_END.findAll(row).map { it.range.first + 1 }.toList()
             val parts = TEXT_START.findAll(row).map { it.range.first }
                 .flatMap { start -> ends.filter { it in start + 1..start + LONGEST_TEXT }.map { start until it } }.filter { '@' !in row.substring(it) }
@@ -303,6 +306,9 @@ internal object MerchantRule {
     /** The [letters] of [text], those that look alike being the same ("She||"), and the points of an address. */
     private fun looks(text: String): String = letters(Misreadings.withLetters(OTHER_POINT.replace(text, "")), ".#").replace('I', 'L')
 
+    /** The same without any point: whatever part of [text] is looked at, its [looks] without the points are in this. */
+    private fun looksWithoutPoints(text: String): String = letters(Misreadings.withLetters(text)).replace('I', 'L')
+
     private fun pattern(text: String) = Regex(text, RegexOption.IGNORE_CASE)
 
     /** Not inside a web address; above the list, which needs it. */
@@ -315,6 +321,7 @@ internal object MerchantRule {
     private class Chain(val name: String, names: List<String> = emptyList(), texts: List<String> = emptyList()) {
         val names = names.map(::looks)
         val texts = texts.map { Regex(looks(it).replace(".", "\\.").replace("#", ANY_DIGIT)) }
+        val textsWithoutPoints = texts.map { looks(it).replace(".", "").replace("#", ANY_DIGIT) }
     }
 
     private val CHAINS = listOf(
@@ -346,6 +353,9 @@ internal object MerchantRule {
         Chain("WinCo Foods", texts = listOf("wincofoods.com")),
         Chain("Yoshinoya", texts = listOf("Download the Yoshinoya App", "yoshinoyaamerica.com")),
     )
+
+    /** Any text of any chain, without its points ([looksWithoutPoints]). */
+    private val ANY_TEXT = Regex(CHAINS.flatMap { it.textsWithoutPoints }.joinToString("|"))
 
     /** What can be a letter or an edge. */
     private val BARS = Regex("[|!)\\]\\\\]")
