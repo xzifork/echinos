@@ -25,5 +25,6 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 - [ ] **Very long images**
 - [ ] **Keeping the receipts when uninstalling**
 - [ ] **Smaller APK**
+- [ ] **New name Echinos and new application id
 - [ ] **Automatic updates** — needs a plan
 - [ ] **Diagnostics button** — needs a plan
