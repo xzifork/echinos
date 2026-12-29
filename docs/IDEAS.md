@@ -18,6 +18,10 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 - Owner preference: swipe-to-delete was not wanted while delete was permanent. Since ③c a delete from the list would only move a receipt to the trash, but a swipe is still not planned; it needs the owner's decision like the rest of this idea.
 - Export selected receipts: not part of ④ (owner decision, 2026-11-29). It would need a mark for a partial backup in a later archive `format_version`.
 
+## Folders (not decided)
+
+- Folders for receipts.
+
 ## Duplicate import warning (not decided)
 
 - Warn when an imported image is already stored in the app, using a content hash per page. Step ④e, which would have stored a per-page fingerprint (SHA-256), was cancelled (2026-12-05), so this would need its own hash.
