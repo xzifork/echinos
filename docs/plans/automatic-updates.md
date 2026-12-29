@@ -1,5 +1,3 @@
-Draft — not approved
-
 # Automatic updates
 
 Numbers in brackets are the drawings in `automatic-updates/`, light and dark; the empty list and the largest font size only light.
@@ -59,11 +57,11 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 - Samsung's Auto Blocker, on by default on newer Samsung phones, blocks updates from outside the stores until the user turns it off.
 - App stores: Google Play forbids apps that update themselves. F-Droid allows it only if the user turns it on after an explanation that it bypasses F-Droid's checks. A version for either would have to leave this out or change it.
 
-## Who downloads: a choice for the owner
+## Who downloads: the first way, approved
 
 | | Without the app | Notification | Permissions besides `INTERNET` |
 |---|---|---|---|
-| **Android's download service (`DownloadManager`), recommended** | Yes, also after a restart; continues where it stopped | Android's own, without asking the user | None |
+| **Android's download service (`DownloadManager`)** | Yes, also after a restart; continues where it stopped | Android's own, without asking the user | None |
 | The same, hidden | Yes, but Android may put it off, because only a visible download runs with priority | None | `DOWNLOAD_WITHOUT_NOTIFICATION` |
 | The app, as a background job (WorkManager) | Usually; Android may put it off, or stop it after 10 minutes | None | `ACCESS_NETWORK_STATE` |
 | The app, as a job started by the user | Yes, from Android 14 on; Android 11 to 13 need a second way | The app's own; Android asks the user to allow it | `RUN_USER_INITIATED_JOBS`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, and those of the second way |
@@ -100,7 +98,7 @@ The first needs the least code and the fewest permissions, and Android shows ope
 
 ## Rules, docs and texts that change
 
-The wording of the rules, `CLAUDE.md` and `README.md` is proposed to the owner separately and needs approval.
+The rules and decisions are already changed on this branch; the wording of `CLAUDE.md` needs the owner's approval.
 
 - `docs/CONSTRAINTS.md`, rules 1 and 2: `INTERNET` and `REQUEST_INSTALL_PACKAGES`, for updates only. `ACCESS_NETWORK_STATE` and every other permission stay forbidden. Rule 6 stays as it is.
 - `CLAUDE.md`, "Project in one sentence"; `README.md`, the introduction and "Download and install", which say that the app checks by itself; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.

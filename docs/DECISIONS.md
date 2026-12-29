@@ -2,6 +2,8 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
+- 2026-12-29: The app may use the network, only to look for updates and fetch them, because an app that is not in a store has to update itself; it checks by itself when it is opened, at least 6 hours apart, without a question or a setting (owner decision).
+- 2026-12-29: Android downloads and installs the update, because the phone can then be put away during the download, and "App installed." ends with "Open"; an app that installs by itself just disappears (approved by the owner).
 - 2026-12-29: A release is built from the `release` build type, signed with the same fixed key as the debug app (the `SIGNING_*` secrets), and shrunk with R8 (supersedes R8 off, 2026-12-05, because almost all of the APK is unused library code: 33 MB, 5 MB shrunk). The app the owner tests is built the same way, so what is tested is what users get (owner decision).
 - 2026-12-29: When the app is uninstalled, Android offers to keep its data (`hasFragileUserData`), because the receipts exist only on the phone; the box is not ticked by itself, so the warnings against uninstalling stay (owner decision).
 - 2026-12-29: This log is in the order of dates, the newest first, without categories, because one category held a third of the entries, some stood under the wrong one, and entries are found by searching for words (owner decision).
