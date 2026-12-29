@@ -90,17 +90,3 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ### Lasting rules and implementation notes in CONSTRAINTS (not decided)
 
 - `docs/CONSTRAINTS.md` mixes lasting rules with temporary implementation notes; tell them apart and sort them out later.
-
-## Not sorted yet
-
-### Flexible grouping on import (not decided)
-
-- Choosing which of several picked images form which receipt. Today: one image is imported directly; several images are either combined into one receipt or imported as one receipt each.
-
-### Duplicate import warning (not decided)
-
-- Warn when an imported image is already stored in the app, using a content hash per page. Step ④e, which would have stored a per-page fingerprint (SHA-256), was cancelled (2026-12-05), so this would need its own hash.
-
-### Checking uncertain values (not decided)
-
-- An entry "Check receipts" in the ⋮ menu, where the user can settle the dates and totals marked "?" one by one when they have time.
