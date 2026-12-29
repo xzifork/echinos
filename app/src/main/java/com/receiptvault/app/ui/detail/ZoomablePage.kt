@@ -154,8 +154,9 @@ internal class ZoomState {
  * when zoomed. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
  * null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or changed because of it.
  *
- * @param isCurrent whether this is the settled page; only it reacts to gestures, and it resets its zoom when it
- *   stops being the current page.
+ * @param isCurrent whether this is the settled page; only it reacts to gestures.
+ * @param isInView whether any of the page is on the screen; once it is not, it goes back to 1× and to its top, or to
+ *   the part to show.
  * @param onZoomedChange called with whether the current page is zoomed in, so the pager can stop page swipes.
  * @param showing the part of the page to show now (0 its top, 1 its end), or null to leave it where it is.
  */
@@ -164,6 +165,7 @@ internal fun ZoomablePage(
     file: File?,
     contentDescription: String,
     isCurrent: Boolean,
+    isInView: Boolean,
     onZoomedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     showing: PaperPosition? = null,
@@ -177,9 +179,9 @@ internal fun ZoomablePage(
     val zoomState = remember(file) { ZoomState() }
     val scope = rememberCoroutineScope()
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
-    // Changing page resets the zoom.
-    LaunchedEffect(zoomState, isCurrent) { if (!isCurrent) zoomState.show(0f) }
-    LaunchedEffect(zoomState, isCurrent, showing) { if (isCurrent && showing != null) zoomState.show(showing.fraction) }
+    LaunchedEffect(zoomState, showing) { if (showing != null) zoomState.show(showing.fraction) }
+    // Only out of view, so no page is seen to jump.
+    LaunchedEffect(zoomState, isInView) { if (!isInView) zoomState.show(showing?.fraction ?: 0f) }
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 

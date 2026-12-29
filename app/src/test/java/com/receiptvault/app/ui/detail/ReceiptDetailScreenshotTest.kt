@@ -13,7 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -37,6 +37,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.util.Locale
 import java.util.TimeZone
+import kotlin.math.sign
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -205,10 +206,11 @@ class ReceiptDetailScreenshotTest {
         capture("detail_long_${name}_end")
     }
 
-    /** Drags the page up by [part] of the viewer's height. */
+    /** Drags the page up (down when negative) by [part] of the viewer's height. */
     private fun scrollPage(part: Float) {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
-            swipeUp(startY = height * 0.95f, endY = height * (0.95f - part), durationMillis = 1_000)
+            val start = Offset(centerX, height * if (part > 0) 0.9f else 0.1f)
+            swipe(start, start - Offset(0f, height * part), durationMillis = 1_000)
         }
         composeRule.waitForIdle()
     }
@@ -263,6 +265,126 @@ class ReceiptDetailScreenshotTest {
         doubleTapPage()
         assertTrue("back at 1x", fadedEdges().first)
     }
+
+    /** Drags the pages sideways by [part] of the viewer's width (to the next page when negative) and holds them there. */
+    private fun holdSwipe(part: Float) {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            down(center)
+            moveBy(Offset(viewConfiguration.touchSlop * sign(part), 0f))
+            moveBy(Offset(width * part, 0f))
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun letGo() {
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            // Held still first, so letting go is no fling.
+            advanceEventTime(500)
+            up()
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun swipeToTheNextPage() {
+        holdSwipe(-0.7f)
+        letGo()
+    }
+
+    /** Page 1 scrolled down, half-way to page 2, and on page 2: only the bar of the page looked at is left. */
+    private fun swipeFromAScrolledPage(name: String) {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        holdSwipe(-0.5f)
+        capture("detail_long_swipe_half_way_$name")
+        letGo()
+        swipeToTheNextPage()
+        capture("detail_long_swipe_page_2_$name")
+    }
+
+    @Test
+    fun detail_long_swipe_light() = swipeFromAScrolledPage("light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_swipe_dark() = swipeFromAScrolledPage("dark")
+
+    /** Which rows of the viewer have text at [part] of its width: how far the page there is scrolled. */
+    private fun textRowsAt(part: Float): List<Boolean> {
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        val x = (pixels.width * part).toInt()
+        // Without the fades at the edges.
+        return (pixels.height / 5 until pixels.height * 4 / 5).map { pixels[x, it].luminance() < 0.4f }
+    }
+
+    /** The middle page of three, after page 1 was scrolled down. */
+    private fun middlePage() {
+        detail(DetailSamples.scanThreePages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        swipeToTheNextPage()
+    }
+
+    @Test
+    fun detail_long_middle_page_light() {
+        middlePage()
+        capture("detail_long_middle_page_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_long_middle_page_dark() {
+        middlePage()
+        capture("detail_long_middle_page_dark")
+    }
+
+    @Test
+    fun besideAPage_nothingOfItsNeighboursShows() {
+        middlePage()
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
+        fun colors(columns: IntRange) = columns.flatMap { x -> (0 until pixels.height).map { y -> pixels[x, y] } }.toSet()
+        assertEquals("left", setOf(LightReceiptVaultColors.desk), colors(0 until px(15)))
+        // The page's own scroll bar ends 6 dp beside it.
+        assertEquals("right", setOf(LightReceiptVaultColors.desk), colors(pixels.width - px(9) until pixels.width))
+    }
+
+    /** Page 1 stays where it was scrolled to while a swipe is held, and when it is let go and caught before it arrives. */
+    @Test
+    fun aPageStillInView_staysWhereItWasScrolledTo() {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.2f)
+        val scrolled = textRowsAt(0.35f)
+        holdSwipe(-0.55f)
+        assertEquals("held", scrolled, textRowsAt(0.25f))
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput {
+            advanceEventTime(500)
+            up()
+        }
+        composeRule.mainClock.advanceTimeBy(48)
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { down(center) }
+        composeRule.mainClock.advanceTimeBy(100)
+        assertEquals("caught", scrolled, textRowsAt(0.21f))
+    }
+
+    /** Page 1, scrolled away and left for page 2, comes back as it was at first and does not jump there on arriving. */
+    private fun page1ComesBackAsItWas(scrolledBy: Float, editor: EditorUi? = null) {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER, editor = editor)
+        val atFirst = textRowsAt(0.35f)
+        scrollPage(scrolledBy)
+        assertNotEquals("scrolled", atFirst, textRowsAt(0.35f))
+        swipeToTheNextPage()
+        holdSwipe(0.5f)
+        assertEquals("on the way", atFirst, textRowsAt(0.25f))
+        letGo()
+        assertEquals("on arriving", atFirst, textRowsAt(0.35f))
+    }
+
+    @Test
+    fun aPage_comesBackAtItsTop() = page1ComesBackAsItWas(scrolledBy = 0.2f)
+
+    @Test
+    fun thePageOfTheEditorsValue_comesBackShowingIt() =
+        page1ComesBackAsItWas(scrolledBy = -0.2f, editor = DetailSamples.editor(EditorTab.TOTAL))
 
     /** Beside the editor little of the page is left to read: the fades still show, and leave most of it clear. */
     @Test
@@ -859,6 +981,9 @@ internal object DetailSamples {
     }
 
     private fun files(count: Int) = (0 until count).map { DetailPage("$it", File("page-$it.jpg")) }
+
+    /** A scan with three pages. */
+    val scanThreePages = receipt(id = 12, pages = files(3))
 
     /** A scan with two pages and a note longer than one line. */
     val scanTwoPages = receipt(id = 1, note = "Kettle. Return by 12 Dec if it leaks, with the box and the receipt", pages = files(2))

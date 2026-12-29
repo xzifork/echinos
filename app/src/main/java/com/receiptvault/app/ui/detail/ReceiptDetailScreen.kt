@@ -2,20 +2,17 @@ package com.receiptvault.app.ui.detail
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -24,6 +21,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +59,7 @@ import com.receiptvault.app.ui.spaceToFree
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import com.receiptvault.app.ui.theme.TABULAR_NUMBERS
 import java.time.LocalDate
+import kotlin.math.abs
 
 object ReceiptDetailTestTags {
     const val SCREEN = "detail_screen"
@@ -178,10 +177,10 @@ data class SharingUi(
 
 /**
  * The receipt screen: an app bar with Back only and the labelled "Move to trash" (or, in the trash, "Delete
- * permanently" in red); the viewer, where the page lies on the desk colour with the edges of its neighbours peeking in
- * at the sides and an "n / N" pill for several pages (swipe between pages at 1×, pinch or double-tap to zoom,
- * [ZoomablePage]); and the [InfoStrip] below it. While the editor is open ([EditorDock]), it takes the panel's place and
- * the app bar goes, so the receipt stays in view above it. Stateless; all events go to [actions].
+ * permanently" in red); the viewer, where the page lies on the desk colour, with an "n / N" pill for several pages
+ * (swipe between pages at 1×, pinch or double-tap to zoom, [ZoomablePage]); and the [InfoStrip] below it. While the
+ * editor is open ([EditorDock]), it takes the panel's place and the app bar goes, so the receipt stays in view above it.
+ * Stateless; all events go to [actions].
  *
  * Two modes:
  * - [trash] null (opened from the list): its values and note can be edited, the receipt's images can be shared (Share) or
@@ -479,8 +478,9 @@ private fun GallerySaveNoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
 }
 
 /**
- * The pages on the desk. Each page is inset from the sides, so the gutters can show that a neighbour exists (its paper
- * edge peeks in) and a zoomed page stays clipped to its own bounds; page swipes work only at 1×.
+ * The pages on the desk, one at a time: nothing of its neighbours shows beside a page at rest, and what comes into view
+ * moves with them. Each page has a gutter at both sides, the right one for its scroll bar, and stays clipped to its own
+ * bounds while zoomed; page swipes work only at 1×.
  *
  * @param showing the page and the part of it to show whenever it changes (the editor's value), or null.
  */
@@ -505,14 +505,11 @@ private fun Viewer(
             .background(colors.desk)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
-        if (several) {
-            if (pagerState.currentPage > 0) Peek(Modifier.align(Alignment.CenterStart), start = true)
-            if (pagerState.currentPage < pageCount - 1) Peek(Modifier.align(Alignment.CenterEnd), start = false)
-        }
         HorizontalPager(
             state = pagerState,
             key = { index -> receipt.pages[index].key },
-            beyondViewportPageCount = 0,
+            // The neighbours are loaded before they come into view.
+            beyondViewportPageCount = 1,
             // While zoomed, drags move the page instead of changing page.
             userScrollEnabled = !currentPageZoomed,
             contentPadding = PaddingValues(
@@ -522,15 +519,21 @@ private fun Viewer(
                 // Room for the pill, so it never covers the bottom of a page.
                 bottom = if (several) 44.dp else 12.dp,
             ),
-            pageSpacing = PageGutter,
+            // A page's own gutters lie between it and the next one.
+            pageSpacing = PageGutter * 2,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(ReceiptDetailTestTags.PAGER),
         ) { index ->
+            // At a distance of 1 the page is off the screen by the width of a gutter; the rest is for rounding.
+            val isInView by remember(pagerState, index) {
+                derivedStateOf { abs(pagerState.getOffsetDistanceInPages(index)) < 0.99f }
+            }
             ZoomablePage(
                 file = receipt.pages[index].file,
                 contentDescription = stringResource(R.string.detail_page_label, index + 1, pageCount),
                 isCurrent = index == pagerState.settledPage,
+                isInView = isInView,
                 onZoomedChange = { zoomed -> currentPageZoomed = zoomed },
                 modifier = Modifier.fillMaxSize(),
                 showing = showing?.takeIf { it.page == index },
@@ -549,30 +552,8 @@ private fun Viewer(
     }
 }
 
-/** The space between a page and the viewer's side (and between two pages). */
+/** The space between a page and the viewer's side. */
 private val PageGutter = 16.dp
-
-/**
- * A neighbouring page's paper edge, in the gutter on its side. Decorative. In light mode it is opaque paper with a
- * hairline outline, so it stands out from the light desk; in dark mode it is faded paper without one.
- */
-@Composable
-private fun Peek(modifier: Modifier, start: Boolean) {
-    val colors = ReceiptVaultTheme.colors
-    val shape = if (start) {
-        RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
-    } else {
-        RoundedCornerShape(topStart = 2.dp, bottomStart = 2.dp)
-    }
-    Box(
-        modifier
-            .width(8.dp)
-            .fillMaxHeight(0.6f)
-            .clip(shape)
-            .background(colors.peek)
-            .border(1.dp, colors.peekLine, shape),
-    )
-}
 
 /** "1 / 2", announced as "Page 1 of 2" whenever it changes. */
 @Composable

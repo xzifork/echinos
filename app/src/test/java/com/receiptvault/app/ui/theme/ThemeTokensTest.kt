@@ -82,16 +82,6 @@ class ThemeTokensTest {
     }
 
     @Test
-    fun theNeighbourPeek_standsOutFromTheDesk_inLight_andKeepsItsFadedLookInDark() {
-        // Light: opaque paper with an outline darker than the desk, so the edge is visible on the light desk.
-        assertEquals(1f, LightReceiptVaultColors.peek.alpha)
-        assertTrue(LightReceiptVaultColors.peekLine.luminance() < LightReceiptVaultColors.desk.luminance())
-        // Dark: unchanged, faded paper without an outline.
-        assertEquals(Color.White.copy(alpha = 0.45f), DarkReceiptVaultColors.peek)
-        assertEquals(Color.Transparent, DarkReceiptVaultColors.peekLine)
-    }
-
-    @Test
     fun imagesAreDimmedOnlyInDarkMode() {
         assertEquals(1f, LightReceiptVaultColors.imageDim)
         assertEquals(0.9f, DarkReceiptVaultColors.imageDim)
@@ -144,7 +134,7 @@ class ThemeTokensTest {
 
     private fun tokenColors(c: ReceiptVaultColors) = listOf(
         c.bg, c.surface, c.tray, c.ink, c.fadedInk, c.hairline, c.accent, c.onAccent, c.accentWash, c.red, c.onRed,
-        c.redWash, c.desk, c.paper, c.peek, c.peekLine, c.pill, c.pillText, c.scrim, c.snackbar, c.snackbarText,
+        c.redWash, c.desk, c.paper, c.pill, c.pillText, c.scrim, c.snackbar, c.snackbarText,
         c.snackbarLine, c.disabled,
     )
 
