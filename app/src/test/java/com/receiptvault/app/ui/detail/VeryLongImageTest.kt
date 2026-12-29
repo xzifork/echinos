@@ -316,6 +316,14 @@ class VeryLongImageTest {
         stored.close()
     }
 
+    /** Whatever the decoder throws (here because it is closed), so the page says that it cannot be shown and the app stays open. */
+    @Test
+    fun aPartThatFailsToDecode_isNull() {
+        val stored = StoredImage.open(store("closed.png", squares(20, 40), Bitmap.CompressFormat.PNG))!!
+        stored.close()
+        assertNull(stored.decode(stored.wholes.first()))
+    }
+
     /** What cannot be decoded in parts is decoded whole, upright, and shown. */
     @Test
     fun anImageThatCannotBeDecodedInParts_isShownWhole() {

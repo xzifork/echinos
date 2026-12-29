@@ -37,21 +37,24 @@ import java.io.File
 import java.time.Clock
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -95,7 +98,7 @@ class ReceiptDetailViewModel(
      */
     checkSharePages: (List<File?>) -> List<SharePageCheck> = { ShareRequest.checkPages(it) },
     /** The values the editor offers for a receipt; replaced only by tests. Runs off the main thread. */
-    private val suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
+    suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
 ) : ViewModel() {
 
     /**
@@ -107,25 +110,24 @@ class ReceiptDetailViewModel(
     var receiptUuid: String? = null
         private set
 
-    /** The receipt as last shown; behind a write until Room reports it. Set off the main thread. */
-    @Volatile
-    private var loaded: LoadedReceipt? = null
+    /** The receipt as Room last reported it; behind a write until Room reports it. */
+    private val loaded = MutableStateFlow<ReceiptWithPages?>(null)
+
+    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { loaded.value = it }
+
+    private class Editable(val row: ReceiptWithPages, val suggestions: Suggestions)
 
     /**
-     * [row] and what the editor offers for it. On a long receipt that takes longer than everything else on the screen, so it
-     * is worked out in the background as soon as the row is there, and the receipt does not wait for it.
+     * The last [loaded] receipt with what the editor offers for it. On a long receipt that takes longer than everything else on
+     * the screen, so it is worked out in the background as soon as the receipt is there, which does not wait for it.
      */
-    private class LoadedReceipt(val row: ReceiptWithPages, val suggestions: Deferred<Suggestions>)
-
-    /** Room reports a receipt also when nothing in it changed. */
-    private fun load(row: ReceiptWithPages): LoadedReceipt = loaded?.takeIf { it.row == row }
-        ?: LoadedReceipt(
-            row,
-            // The trash has no editor.
-            viewModelScope.async(Dispatchers.Default) { if (mode == DetailMode.ACTIVE) suggestionsFor(row) else Suggestions() },
-        )
-
-    private val receipt: Flow<ReceiptWithPages?> = repository.observeReceipt(receiptId).onEach { row -> loaded = row?.let(::load) }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val editable: SharedFlow<Editable> = loaded.filterNotNull()
+        // The trash has no editor.
+        .filter { mode == DetailMode.ACTIVE }
+        .mapLatest { row -> Editable(row, suggestionsFor(row)) }
+        .flowOn(Dispatchers.Default)
+        .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
     val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, ::contentFor)
         .flowOn(Dispatchers.IO)
@@ -211,21 +213,22 @@ class ReceiptDetailViewModel(
      * "Edit" ([tab] null: the first missing value, else the first marked one, else the total), or the link beside the date:
      * opens the editor on the values the database holds now. The shown ones may still be those from before the last Save,
      * and another Save would write them back. It opens with everything it offers, so nothing in it moves later; right after
-     * the receipt opened it may wait for that ([LoadedReceipt]), and for that of a newer row when one comes meanwhile.
+     * the receipt opened it may wait for that ([editable]), and for that of a newer row when one comes meanwhile.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun onEditClick(tab: EditorTab? = null) {
         if (isEditorOpening || !canEdit()) return
         editorOpening = viewModelScope.launch {
-            val (row, suggestions) = repository.observeReceipt(receiptId)
-                .mapLatest { row -> row?.let { it to load(it).suggestions.await() } }
+            val ready = receipt
+                .mapLatest { row -> row?.let { editable.first { it.row == row } } }
                 .catch { onQueryFailed(it) }
                 .firstOrNull() ?: return@launch
-            if (!canEdit() || row.receipt.deletedAt != null) return@launch
+            val stored = ready.row.receipt
+            if (!canEdit() || stored.deletedAt != null) return@launch
             editSaveFailed = false
             isDiscardDialogOpen = false
             isCurrencyListOpen = false
-            editor = ReceiptEditor.of(row.receipt.values, row.receipt.note, suggestions, tab)
+            editor = ReceiptEditor.of(stored.values, stored.note, ready.suggestions, tab)
         }
     }
 
@@ -349,7 +352,7 @@ class ReceiptDetailViewModel(
      */
     fun onReadAgainClick() {
         if (mode != DetailMode.ACTIVE) return
-        val pages = loaded?.let { pagesToReadAgain(it.row, repository.pagesReadAgain.value) }.orEmpty()
+        val pages = loaded.value?.let { pagesToReadAgain(it, repository.pagesReadAgain.value) }.orEmpty()
         if (pages.isEmpty()) return
         viewModelScope.launch {
             runInWriteScope(writeScope, TAG, "Could not put the pages back in the queue") { repository.readAgain(pages) }
