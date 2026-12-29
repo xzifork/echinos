@@ -23,7 +23,7 @@ Nothing is kept only in conversation memory.
 
 - Archived decisions, criteria and plans exist only in git history; read them only if the owner asks.
 - This file and the docs in `docs/` other than plans and `docs/DEV-ENV.md` hold only what the owner decided, nothing added. Skills and roles hold the owner's rules plus the commands, refs and paths needed to carry them out, checked to work, and no new criteria. Each kind of information lives in its own file, and docs never repeat a rule stated elsewhere; `docs/DECISIONS.md` is a record, and rules are never written only there. When something fits no file, ask the owner whether to open a new one.
-- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
+- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry, with the new date and at the end. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
 - Never write your own ideas or proposals into docs other than plans; raise them with the owner. New ideas and decisions always need the owner.
 
 ## Key facts
