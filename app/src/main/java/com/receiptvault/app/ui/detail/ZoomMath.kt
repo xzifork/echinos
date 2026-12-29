@@ -1,7 +1,9 @@
 package com.receiptvault.app.ui.detail
 
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.geometry.isSpecified
 import kotlin.math.max
 import kotlin.math.min
@@ -82,6 +84,12 @@ object ZoomMath {
     fun clampOffset(offset: Offset, scale: Float, content: Size, container: Size): Offset {
         val limit = maxOffset(scale, content, container)
         return Offset(offset.x.coerceIn(-limit.x, limit.x), offset.y.coerceIn(-limit.y, limit.y))
+    }
+
+    /** What the container shows, in pixels of the content at 1×; it reaches beyond content that is smaller. */
+    fun visibleArea(zoom: Zoom, content: Size, container: Size): Rect {
+        val size = container / zoom.scale
+        return Rect(content.center - zoom.offset / zoom.scale - size.center, size)
     }
 
     /**

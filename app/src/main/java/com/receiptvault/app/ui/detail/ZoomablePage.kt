@@ -1,5 +1,6 @@
 package com.receiptvault.app.ui.detail
 
+import android.graphics.RectF
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
@@ -29,19 +30,30 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Matrix
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.setFrom
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
@@ -51,6 +63,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import coil3.compose.AsyncImage
@@ -62,7 +76,9 @@ import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * The zoom of one page. Pinch zooms around the fingers, drag moves the page while zoomed, and a double tap toggles
@@ -94,6 +110,14 @@ internal class ZoomState {
     val restAbove: Float get() = if (scrolls) scrollLimit - zoom.offset.y else 0f
     val restBelow: Float get() = if (scrolls) scrollLimit + zoom.offset.y else 0f
     private val scrollLimit: Float get() = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
+
+    /** What of [stored] to decode for the view; null while the decoded image already has a pixel for each of the screen's. */
+    fun partToDecode(stored: StoredImage): StoredImage.Part? =
+        if (imageSize.width >= contentSize.width * zoom.scale) {
+            null
+        } else {
+            stored.partFor(ZoomMath.visibleArea(zoom, contentSize, containerSize), contentSize, zoom.scale)
+        }
 
     /** How much of the page the view shows (0 to 1), for the scroll bar. */
     val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
@@ -146,12 +170,16 @@ internal class ZoomState {
     }
 }
 
+/** A decoded part of a page, sharper than the page's shrunk image. */
+private class SharpPart(val stored: StoredImage, val part: StoredImage.Part, val image: ImageBitmap)
+
 /**
  * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls,
  * with a scroll bar beside it, and fades into the desk where it goes on) and zoomable.
  *
- * The image is decoded at its original size (Coil caps it at 4096 px on the longest side), so text stays sharp
- * when zoomed. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
+ * The image is decoded at its original size, so text stays sharp when zoomed. Coil shrinks one longer than 4096 px; where
+ * that has fewer pixels than the screen shows, the part in view is decoded from the file ([StoredImage]) and drawn in its
+ * place. Nothing is written to disk (Coil's disk cache is off). A page whose file is missing ([file] is
  * null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or changed because of it.
  *
  * @param isCurrent whether this is the settled page; only it reacts to gestures.
@@ -186,6 +214,24 @@ internal fun ZoomablePage(
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 
+    var isShrunk by remember(file) { mutableStateOf(false) }
+    var sharpPart by remember(file) { mutableStateOf<SharpPart?>(null) }
+    LaunchedEffect(zoomState, isShrunk) {
+        if (!isShrunk) return@LaunchedEffect
+        withContext(Dispatchers.IO) { StoredImage.open(file) }?.use { stored ->
+            // While one part is decoded the view may move on; then the next one is for where it is by then.
+            snapshotFlow { zoomState.partToDecode(stored) }.collect { part ->
+                val shown = sharpPart?.part
+                if (part == null) {
+                    sharpPart = null
+                } else if (part.sample != shown?.sample || !shown.region.contains(part.needed)) {
+                    val bitmap = withContext(Dispatchers.IO) { stored.decode(part) }
+                    if (bitmap != null) sharpPart = SharpPart(stored, part, bitmap.asImageBitmap())
+                }
+            }
+        }
+    }
+
     val context = LocalPlatformContext.current
     val request = remember(context, file) {
         ImageRequest.Builder(context)
@@ -197,6 +243,8 @@ internal fun ZoomablePage(
     }
     val barColor = ReceiptVaultTheme.colors.fadedInk
     val deskColor = ReceiptVaultTheme.colors.desk
+    // About 90 % brightness in dark mode, as every receipt image.
+    val imageFilter = ReceiptVaultTheme.imageColorFilter
     Box(
         modifier = modifier
             .drawBehind { drawScrollBar(zoomState, barColor) }
@@ -225,9 +273,11 @@ internal fun ZoomablePage(
             model = request,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
-            // About 90 % brightness in dark mode, as every receipt image.
-            colorFilter = ReceiptVaultTheme.imageColorFilter,
-            onSuccess = { state -> zoomState.onImageSize(state.painter.intrinsicSize) },
+            colorFilter = imageFilter,
+            onSuccess = { state ->
+                zoomState.onImageSize(state.painter.intrinsicSize)
+                isShrunk = state.result.isSampled
+            },
             onError = { failed = true },
             modifier = Modifier
                 .layout { measurable, constraints ->
@@ -251,7 +301,24 @@ internal fun ZoomablePage(
                     scaleY = zoom.scale
                     translationX = zoom.offset.x
                     translationY = zoom.offset.y
-                },
+                }
+                .drawWithContent { sharpPart?.let { drawWithSharpPart(it, imageFilter) } ?: drawContent() },
+        )
+    }
+}
+
+/** The page with [sharp] in the place of that part of it: not over it, for an image can be see-through. */
+private fun ContentDrawScope.drawWithSharpPart(sharp: SharpPart, colorFilter: ColorFilter?) {
+    val region = sharp.part.region
+    val onPage = sharp.stored.onPage(size)
+    val place = RectF(region).also(onPage::mapRect)
+    clipRect(place.left, place.top, place.right, place.bottom, ClipOp.Difference) { this@drawWithSharpPart.drawContent() }
+    withTransform({ transform(Matrix().apply { setFrom(onPage) }) }) {
+        drawImage(
+            image = sharp.image,
+            dstOffset = IntOffset(region.left, region.top),
+            dstSize = IntSize(region.width(), region.height()),
+            colorFilter = colorFilter,
         )
     }
 }
