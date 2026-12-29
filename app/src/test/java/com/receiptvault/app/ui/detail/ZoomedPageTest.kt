@@ -1,27 +1,28 @@
 package com.receiptvault.app.ui.detail
 
+import android.graphics.Bitmap
+import android.graphics.Color
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.receiptvault.app.testutil.ThemeWithFakeImages
 import com.receiptvault.app.testutil.capturePixels
 import com.receiptvault.app.testutil.detailActions
-import com.receiptvault.app.testutil.fakeReceiptBitmap
 import com.receiptvault.app.testutil.withImage
-import com.receiptvault.app.ui.theme.LightReceiptVaultColors
 import kotlin.math.abs
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -29,7 +30,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** How a zoomed page moves, on the whole receipt screen. Where it is, its scroll bars show. */
+/** How a zoomed page moves, on the whole receipt screen. Its image tells by its colours which part of it shows. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "en-rUS-" + RobolectricDeviceQualifiers.Pixel7)
@@ -45,8 +46,14 @@ class ZoomedPageTest {
 
     private var editor by mutableStateOf<EditorUi?>(null)
 
+    /** Redder to the right and greener to the bottom. */
+    private fun ramps(width: Int, height: Int): Bitmap {
+        val pixels = IntArray(width * height) { Color.rgb(it % width * 255 / width, it / width * 255 / height, 0) }
+        return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
+    }
+
     private fun showPages(imageHeight: Int = PAPER) {
-        val image = fakeReceiptBitmap(width = 900, height = imageHeight)
+        val image = ramps(width = 900, height = imageHeight)
         val receipt = DetailSamples.scanTwoPages.withImage(image)
         composeRule.setContent {
             ThemeWithFakeImages(image) {
@@ -75,43 +82,26 @@ class ZoomedPageTest {
 
     private fun waitFrames(count: Int) = repeat(count) { composeRule.mainClock.advanceTimeByFrame() }
 
-    private data class Bar(val start: Int, val length: Int)
+    /** The place of the page in the middle of the view, and how much of its height shows, as parts of the page. */
+    private data class Shown(val x: Float, val y: Float, val height: Float)
 
-    /** The bar at the right and the one below; null: there is none. */
-    private data class Bars(val right: Bar?, val below: Bar?)
-
-    private fun bars(): Bars {
+    private fun shown(): Shown {
         val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
-        fun px(dp: Int) = with(composeRule.density) { dp.dp.roundToPx() }
-        fun bar(length: Int, isBar: (Int) -> Boolean) =
-            (0 until length).filter(isBar).takeIf { it.isNotEmpty() }?.let { Bar(it.first(), it.last() - it.first() + 1) }
-        val desk = LightReceiptVaultColors.desk
-        // In the middle of the bars, 4 dp beside the page.
-        return Bars(
-            right = bar(pixels.height) { pixels[pixels.width - px(12), it] != desk },
-            below = bar(pixels.width) { pixels[it, pixels.height - px(40)] != desk },
-        )
+        val view = view()
+        val center = view.center.round()
+        // Around the middle, without the fades at the edges; the mean of many pixels is finer than one colour.
+        val across = view.width.toInt() / 4
+        val down = view.height.toInt() / 4
+        val x = (-across until across).map { pixels[center.x + it, center.y].red }.average()
+        val above = (-down until 0).map { pixels[center.x, center.y + it].green }.average()
+        val below = (0 until down).map { pixels[center.x, center.y + it].green }.average()
+        return Shown(x.toFloat(), ((above + below) / 2).toFloat(), ((below - above) * 4).toFloat())
     }
 
-    @Test
-    fun aBarShows_forEachDirectionInWhichThePageIsLarger() {
-        showPages()
-        assertEquals("it fits", Bars(null, null), bars())
-        doubleTap()
-        val zoomed = bars()
-        assertTrue("$zoomed", zoomed.right != null && zoomed.below != null)
-        doubleTap()
-        assertEquals("back at 1x", Bars(null, null), bars())
-    }
-
-    @Test
-    fun aLongPage_hasItsBarBelow_onlyWhileZoomed() {
-        showPages(LONG_PAPER)
-        val atOne = bars()
-        assertNull(atOne.below)
-        doubleTap()
-        val zoomed = bars()
-        assertTrue("$zoomed", zoomed.below != null && zoomed.right!!.length < atOne.right!!.length)
+    /** The page's place in the pager, between its gutters and above the pill. */
+    private fun view(): Rect {
+        val size = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).fetchSemanticsNode().size
+        return with(composeRule.density) { Rect(16.dp.toPx(), 12.dp.toPx(), size.width - 16.dp.toPx(), size.height - 44.dp.toPx()) }
     }
 
     @Test
@@ -121,28 +111,24 @@ class ZoomedPageTest {
         composeRule.mainClock.autoAdvance = false
         drag(Offset(-100f, -200f), millis = 60)
         waitFrames(1)
-        val letGo = bars()
+        val letGo = shown()
         waitFrames(8)
-        val gliding = bars()
+        val gliding = shown()
         waitFrames(200)
-        val still = bars()
-        assertTrue("$letGo, $gliding", gliding.right!!.start > letGo.right!!.start + 5 && gliding.below!!.start > letGo.below!!.start + 5)
-        assertTrue("$gliding, $still", still.right!!.start > gliding.right.start && still.below!!.start >= gliding.below!!.start)
-        assertEquals(still, bars().also { waitFrames(5) })
+        val still = shown()
+        assertTrue("$letGo, $gliding", gliding.x > letGo.x + 0.01f && gliding.y > letGo.y + 0.01f)
+        assertTrue("$gliding, $still", still.x > gliding.x && still.y > gliding.y)
     }
 
-    /** Up and down as at 1x: the same flick takes a long page as far. */
+    /** Up and down as at 1x: the same flick takes a long page as far, but for the few pixels until a drag begins. */
     @Test
     fun itGlidesAsFar_asALongPageScrolls() {
         showPages(LONG_PAPER)
         fun flicked(): Float {
-            val viewer = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).fetchSemanticsNode().size.height
-            val view = viewer - with(composeRule.density) { (12 + 44).dp.toPx() }
-            val before = bars()
+            val before = shown()
             drag(Offset(0f, -100f), millis = 60)
             composeRule.waitForIdle()
-            // A pixel of the bar is as many of the page as the page is longer than the view.
-            return (bars().right!!.start - before.right!!.start) * view / before.right.length
+            return (shown().y - before.y) / before.height * view().height
         }
         val atOne = flicked()
         doubleTap()
@@ -156,10 +142,10 @@ class ZoomedPageTest {
         doubleTap()
         drag(Offset(-100f, -200f), millis = 200, holds = true)
         composeRule.waitForIdle()
-        val held = bars()
+        val held = shown()
         touch { advanceEventTime(100); up() }
         composeRule.waitForIdle()
-        assertEquals(held, bars())
+        assertEquals(held, shown())
     }
 
     /** At its left edge a flick to the right goes nowhere, not to the page before or after either; down it glides on. */
@@ -168,18 +154,18 @@ class ZoomedPageTest {
         showPages()
         doubleTap()
         repeat(3) { drag(Offset(400f, 0f), millis = 60); composeRule.waitForIdle() }
-        val atTheEdge = bars()
+        val atTheEdge = shown()
         composeRule.mainClock.autoAdvance = false
         drag(Offset(200f, -200f), millis = 60)
         waitFrames(1)
-        val letGo = bars()
+        val letGo = shown()
         waitFrames(200)
-        assertEquals("at the edge", atTheEdge.below, bars().below)
-        assertTrue("along it", bars().right!!.start > letGo.right!!.start + 10)
+        assertEquals("at the edge", atTheEdge.x, shown().x)
+        assertTrue("along it", shown().y > letGo.y + 0.01f)
         composeRule.mainClock.autoAdvance = true
         repeat(4) { drag(Offset(-600f, 0f), millis = 60); composeRule.waitForIdle() }
         composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGE_LABEL).assertTextEquals("1 / 2")
-        assertTrue("still zoomed", bars().below != null)
+        assertEquals("still zoomed", atTheEdge.height, shown().height, 0.01f)
     }
 
     /** That touch does nothing else: with the next one it is no double tap. */
@@ -192,12 +178,12 @@ class ZoomedPageTest {
         waitFrames(3)
         touch { down(center) }
         waitFrames(1)
-        val stopped = bars()
+        val stopped = shown()
         waitFrames(10)
-        assertEquals("held", stopped, bars())
+        assertEquals("held", stopped, shown())
         touch { up(); advanceEventTime(100); down(center); up() }
         waitFrames(60)
-        assertEquals("tapped", stopped, bars())
+        assertEquals("tapped", stopped, shown())
     }
 
     /** A second finger can join a drag to zoom; the page then stays where the fingers let go of it. */
@@ -205,7 +191,7 @@ class ZoomedPageTest {
     fun aDrag_canBecomeAPinch_whichIsNoFlick() {
         showPages()
         doubleTap()
-        val before = bars()
+        val before = shown()
         drag(Offset(-50f, -100f), millis = 60, holds = true)
         composeRule.mainClock.autoAdvance = false
         touch {
@@ -216,10 +202,10 @@ class ZoomedPageTest {
             up(0)
         }
         waitFrames(1)
-        val pinched = bars()
-        assertTrue("$before, $pinched", pinched.right!!.length < before.right!!.length * 0.8f)
+        val pinched = shown()
+        assertTrue("$before, $pinched", pinched.height < before.height * 0.8f)
         waitFrames(60)
-        assertEquals(pinched, bars())
+        assertEquals(pinched, shown())
     }
 
     /** Whether at 1x or zoomed: a page still moving when the editor opens shows the editor's value. */
@@ -231,9 +217,9 @@ class ZoomedPageTest {
             composeRule.waitForIdle()
             waitFrames(200)
         }
-        fun shownByTheEditor(): Bars {
+        fun shownByTheEditor(): Shown {
             setEditor(DetailSamples.editor(EditorTab.TOTAL))
-            return bars().also { setEditor(null) }
+            return shown().also { setEditor(null) }
         }
         composeRule.mainClock.autoAdvance = false
         val atRest = shownByTheEditor()

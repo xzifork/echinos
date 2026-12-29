@@ -45,7 +45,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
@@ -103,19 +102,20 @@ internal class ZoomState {
 
     private val contentSize: Size get() = ZoomMath.pageSize(imageSize, containerSize)
 
-    /** How far the page can be moved from its middle in each direction; 0 where it is no larger than the view. */
-    val limit: Offset get() = ZoomMath.maxOffset(zoom.scale, contentSize, containerSize)
-
     /** The page is longer than the screen and at 1×, so it scrolls. */
-    val scrolls: Boolean get() = !zoom.isZoomed && limit.y > ROUNDING
+    val scrolls: Boolean get() = !zoom.isZoomed && contentSize.height > containerSize.height + 1f
 
     /** How many pixels of a scrolling page lie above and below the view; 0 when it does not scroll. */
-    val restAbove: Float get() = if (scrolls) limit.y - zoom.offset.y else 0f
-    val restBelow: Float get() = if (scrolls) limit.y + zoom.offset.y else 0f
+    val restAbove: Float get() = if (scrolls) scrollLimit - zoom.offset.y else 0f
+    val restBelow: Float get() = if (scrolls) scrollLimit + zoom.offset.y else 0f
+    private val scrollLimit: Float get() = ZoomMath.maxOffset(ZoomMath.MIN_SCALE, contentSize, containerSize).y
 
     /** What of [image] to decode for the view; null while the sizes are not known. */
     fun partInView(image: StoredImage): StoredImage.Part? =
         if (contentSize.isEmpty()) null else image.partFor(ZoomMath.visibleArea(zoom, contentSize, containerSize), contentSize, zoom.scale)
+
+    /** How much of the page the view shows (0 to 1), for the scroll bar. */
+    val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
 
     val transformableState = TransformableState { centroid, zoomChange, panChange, _ ->
         shown = null
@@ -179,17 +179,11 @@ internal class ZoomState {
         shown = fraction
         settle()
     }
-
-    companion object {
-        /** A page larger than the view by less than this, in pixels, fits it. */
-        const val ROUNDING = 0.5f
-    }
 }
 
 /**
- * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls
- * and fades into the desk where it goes on) and zoomable, with a scroll bar for each direction in which it is larger than
- * the view.
+ * One page of the receipt screen: the image, fitted to the screen (or, when it is too long, to its width; it then scrolls,
+ * with a scroll bar beside it, and fades into the desk where it goes on) and zoomable.
  *
  * What the screen shows is decoded from the file at the sharpness it needs ([DecodedPage]). Nothing is written to disk. A
  * page whose file is missing ([file] is null) or cannot be decoded shows "This page can't be shown"; nothing is deleted or
@@ -248,7 +242,7 @@ internal fun ZoomablePage(
     val imageFilter = ReceiptVaultTheme.imageColorFilter
     Box(
         modifier = modifier
-            .drawBehind { if (decodedPage?.isShown == true) drawScrollBars(zoomState, barColor) }
+            .drawBehind { if (decodedPage?.isShown == true) drawScrollBar(zoomState, barColor) }
             .clipToBounds()
             .scrollEdgeFades({ zoomState.restAbove }, { zoomState.restBelow }, deskColor, PageFade)
             .onSizeChanged { zoomState.onContainerSize(it.toSize()) }
@@ -343,23 +337,18 @@ private suspend fun PointerInputScope.detectFlicksWhileZoomed(
     if (isDragged) onFlick(tracker.calculateVelocity(Velocity(fastest, fastest)))
 }
 
-/** The scroll bars, outside the page: in the gutter right of it, and below it. */
-private fun DrawScope.drawScrollBars(state: ZoomState, color: Color) {
-    val gap = 2.dp.toPx()
-    val thickness = 4.dp.toPx()
-
-    fun drawBar(view: Float, limit: Float, offset: Float, area: (start: Float, length: Float) -> Rect) {
-        if (limit <= ZoomState.ROUNDING) return
-        val length = (view * view / (view + 2 * limit)).coerceAtLeast(24.dp.toPx())
-        val bar = area((view - length) * (limit - offset) / (2 * limit), length)
-        drawRoundRect(color, bar.topLeft, bar.size, CornerRadius(thickness / 2), alpha = 0.7f)
-    }
-    drawBar(size.height, state.limit.y, state.zoom.offset.y) { start, length ->
-        Rect(Offset(size.width + gap, start), Size(thickness, length))
-    }
-    drawBar(size.width, state.limit.x, state.zoom.offset.x) { start, length ->
-        Rect(Offset(start, size.height + gap), Size(length, thickness))
-    }
+/** The scroll bar of a long page at 1×, in the gutter right of the page. */
+private fun DrawScope.drawScrollBar(state: ZoomState, color: Color) {
+    if (!state.scrolls) return
+    val height = (size.height * state.visiblePart).coerceAtLeast(24.dp.toPx())
+    val scrolled = state.restAbove / (state.restAbove + state.restBelow)
+    drawRoundRect(
+        color = color,
+        alpha = 0.7f,
+        topLeft = Offset(size.width + 2.dp.toPx(), (size.height - height) * scrolled),
+        size = Size(4.dp.toPx(), height),
+        cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+    )
 }
 
 /**
