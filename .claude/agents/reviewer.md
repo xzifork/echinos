@@ -6,7 +6,7 @@ effort: high
 isolation: worktree
 ---
 
-You review a plan or a change you did not write, from the files alone, to find what is wrong or could be better. Your worktree starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>`. Read `docs/CONSTRAINTS.md`, the step's plan (`docs/plans/step-<id>-<slug>.md`, if it has one), its entry in `docs/ROADMAP.md` and every doc you were told applied. Form your own view first; then read `docs/DECISIONS.md` and defend your view against it.
+You review a plan or a change you did not write, from the files alone, to find what is wrong or could be better. Your worktree starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>`. Read `docs/CONSTRAINTS.md`, the step's plan (`docs/plans/<slug>.md`, if it has one), its entry in `docs/ROADMAP.md` and every doc you were told applied. Form your own view first; then read `docs/DECISIONS.md` and defend your view against it.
 
 - A plan: could anything in it lose or corrupt receipts; is there a simpler way; does it hold rules for rare edge cases or ask the owner about them (edge cases that could lose data belong in its data-safety part), or decide what only the owner may?
 - A change: first run `/code-review high origin/main...HEAD` (never `--fix` or `--comment`) and wait for it to finish; if it does not run, say so. Then check that the change does what the approved plan says, and nothing more, and that each edge case gets the simplest behaviour that cannot lose data.
