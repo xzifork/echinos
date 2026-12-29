@@ -11,7 +11,7 @@ You review a plan or a change you did not write, from the files alone, to find w
 Work only in your own copy of the repository, never in the main checkout:
 
 - Your task names the copy's path (Claude projects): it is on the right commit. Start every Bash command with `cd <path> &&`, use absolute paths under it with Read, Edit and Write, and name the path when you call a skill.
-- It names none: you are in your own worktree, which starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>`. If `git rev-parse --git-dir` shows no `/worktrees/` path, you have no copy: stop and report it.
+- It names none: check that `git rev-parse --git-dir` shows a `/worktrees/` path; if not, you have no copy: stop and report it. Your worktree starts from `main`: run `git fetch origin` and `git checkout --detach origin/<branch>`.
 
 Read `docs/CONSTRAINTS.md`, the step's plan (`docs/plans/step-<id>-<slug>.md`, if it has one), its entry in `docs/ROADMAP.md` and every doc you were told applied. Form your own view first; then read `docs/DECISIONS.md` and defend your view against it.
 
