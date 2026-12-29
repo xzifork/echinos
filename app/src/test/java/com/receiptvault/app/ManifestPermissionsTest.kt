@@ -2,6 +2,7 @@ package com.receiptvault.app
 
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -42,6 +43,13 @@ class ManifestPermissionsTest {
                 "Unexpected permissions: $unexpected",
             unexpected.isEmpty(),
         )
+    }
+
+    /** The receipts exist only on the phone, so Android offers to keep them when the app is uninstalled; true for both builds. */
+    @Test
+    fun uninstalling_offersToKeepTheData() {
+        // What Android's uninstall dialog asks; not in the SDK.
+        assertEquals(true, ApplicationInfo::class.java.getMethod("hasFragileUserData").invoke(context.applicationInfo))
     }
 
     /**
