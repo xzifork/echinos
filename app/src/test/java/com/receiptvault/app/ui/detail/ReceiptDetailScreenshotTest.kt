@@ -451,6 +451,35 @@ class ReceiptDetailScreenshotTest {
         assertTrue("$clear of $page rows are clear", clear > page * 0.6f)
     }
 
+    /** Zoomed in the middle, a page is larger than the view in both directions: a bar for each, clear of the pill and the panel. */
+    private fun zoomedPage(name: String, receipt: ReceiptDetail, imageHeight: Int = 1600, editor: EditorUi? = null) {
+        detail(receipt, imageHeight = imageHeight, editor = editor)
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { doubleClick(center) }
+        composeRule.waitForIdle()
+        capture("detail_zoomed_$name")
+    }
+
+    @Test
+    fun detail_zoomed_page_light() = zoomedPage("page_light", DetailSamples.scanTwoPages)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_zoomed_page_dark() = zoomedPage("page_dark", DetailSamples.scanTwoPages)
+
+    @Test
+    fun detail_zoomed_long_page_light() = zoomedPage("long_page_light", DetailSamples.singlePage, imageHeight = LONG_PAPER)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_zoomed_long_page_dark() = zoomedPage("long_page_dark", DetailSamples.singlePage, imageHeight = LONG_PAPER)
+
+    @Test
+    fun detail_zoomed_in_the_editor_light() = zoomedPage("in_the_editor_light", DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_zoomed_in_the_editor_dark() = zoomedPage("in_the_editor_dark", DetailSamples.unsure, editor = DetailSamples.editor(EditorTab.TOTAL))
+
     @Test
     fun aPageThatFits_doesNotFade() {
         detail(DetailSamples.singlePage, imageHeight = 1200)

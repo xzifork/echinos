@@ -184,8 +184,8 @@ class PageSmoothnessTest {
         }
     }
 
-    /** The frames of [gesture], from when the page shows on, each decode ending [slowness] frames after it began. */
-    private fun frames(image: File, slowness: Int, gesture: TouchInjectionScope.() -> Unit): Sequence<Frame> {
+    /** The frames of [gesture] on the page, [zoomed] or at 1×, each decode ending [slowness] frames after it began. */
+    private fun frames(image: File, slowness: Int, zoomed: Boolean, gesture: TouchInjectionScope.() -> Unit): Sequence<Frame> {
         decoding = SlowDecoding(slowness)
         file = image
         fun next() {
@@ -195,18 +195,22 @@ class PageSmoothnessTest {
         }
         // The file is opened and the whole page decoded.
         repeat(30) { next() }
+        if (zoomed) {
+            touch { doubleTap() }
+            repeat(40) { next() }
+        }
         touch(gesture)
         return generateSequence { next(); frame() }.take(50)
     }
 
-    private fun assertRightInEveryFrame(name: String, spots: Bitmap, gesture: TouchInjectionScope.() -> Unit) {
+    private fun assertRightInEveryFrame(name: String, spots: Bitmap, zoomed: Boolean = false, gesture: TouchInjectionScope.() -> Unit) {
         composeRule.mainClock.autoAdvance = false
         fraction = 0.1f
         showPage()
         val image = store("page.png", spots, Bitmap.CompressFormat.PNG)
         val sameImage = image.copyTo(File(composeRule.activity.filesDir, "same.png"))
-        val sharp = frames(image, slowness = 0, gesture).toList()
-        frames(sameImage, slowness = 12, gesture).forEachIndexed { i, shown -> assertSame("$name, frame $i", shown, sharp[i]) }
+        val sharp = frames(image, slowness = 0, zoomed, gesture).toList()
+        frames(sameImage, slowness = 12, zoomed, gesture).forEachIndexed { i, shown -> assertSame("$name, frame $i", shown, sharp[i]) }
         // It did move.
         assertTrue(name, sharp.first().beside(sharp.last()).third > 0.2)
     }
@@ -215,6 +219,10 @@ class PageSmoothnessTest {
     @Test
     fun aFastFling_showsTheRightPart_inEveryFrame() =
         assertRightInEveryFrame("fling", spots(1_083, 16_001)) { swipeUp(durationMillis = 60) }
+
+    @Test
+    fun aFastFlingWhileZoomed_showsTheRightPart_inEveryFrame() =
+        assertRightInEveryFrame("zoomed fling", spots(1_083, 16_001), zoomed = true) { swipeUp(durationMillis = 60) }
 
     /** On an image with more pixels than the screen: it gets sharper as it is zoomed. */
     @Test
