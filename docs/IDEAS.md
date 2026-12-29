@@ -23,10 +23,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 - Owner preference: swipe-to-delete was not wanted while delete was permanent. Since ③c a delete from the list would only move a receipt to the trash, but a swipe is still not planned; it needs the owner's decision like the rest of this idea.
 - Export selected receipts: not part of ④ (owner decision, 2026-11-29). It would need a mark for a partial backup in a later archive `format_version`.
 
-### Very long images (not decided)
-
-- Tiled decoding so very long images (e.g. a long scrolling screenshot of a digital receipt) stay readable when zoomed. Today the viewer decodes at most 4096 px on the long side, so such images are blurry when zoomed (accepted limitation in ③/③a, approved by the owner).
-
 ### Multi-language support
 
 - Receipts in languages other than English: OCR models, extraction rules and search (including CJK search, moved here from step ⑦). More languages than CJK may be needed later.
