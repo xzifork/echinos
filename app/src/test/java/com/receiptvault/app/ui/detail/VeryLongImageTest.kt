@@ -5,7 +5,9 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.Rect
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
@@ -34,8 +37,13 @@ import java.io.File
 import kotlin.coroutines.CoroutineContext
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -57,8 +65,17 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "en-rUS-" + RobolectricDeviceQualifiers.Pixel7)
 class VeryLongImageTest {
 
+    /** Each decode ends only when the test runs it. */
+    private class PendingDecodes : CoroutineDispatcher() {
+        val pending = mutableListOf<Runnable>()
+
+        override fun dispatch(context: CoroutineContext, block: Runnable) { pending += block }
+        fun end(index: Int) = pending.removeAt(index).run()
+    }
+
     private companion object {
         const val PAGE = "page"
+        const val DESK = "desk"
         const val SQUARE = 2
         const val ZOOM = ZoomMath.DOUBLE_TAP_SCALE
     }
@@ -222,31 +239,89 @@ class VeryLongImageTest {
         stored.close()
     }
 
-    /** The part in view shows while nothing else is decoded yet, and is decoded without the rest of the image. */
+    /** The part in view is sharp, also after a scroll, while the whole image is not yet, and is decoded without the rest. */
     @Test
-    fun thePartInView_isShownFirst() {
-        val decodes = mutableListOf<Runnable>()
+    fun thePartInView_doesNotWaitForTheWholeImage() {
+        val decodes = PendingDecodes()
+        val image = Size(1080f, 12_288f)
         file = store("long.png", squares(1080, 12_288), Bitmap.CompressFormat.PNG)
-        val dispatcher = object : CoroutineDispatcher() {
-            override fun dispatch(context: CoroutineContext, block: Runnable) { decodes += block }
-        }
-        composeRule.setContent { CompositionLocalProvider(LocalDecodeDispatcher provides dispatcher) { Page() } }
+        composeRule.setContent { CompositionLocalProvider(LocalDecodeDispatcher provides decodes) { Page() } }
         fraction = 0.5f
-        for (step in listOf("the file is opened", "the part in view is decoded")) {
-            composeRule.waitForIdle()
-            assertEquals(step, 1, decodes.size)
-            decodes.removeAt(0).run()
-        }
         composeRule.waitForIdle()
-        assertTrue(rightSquares(Size(1080f, 12_288f), zoomed = false) > 0.99f)
-        assertEquals("the whole image is not decoded yet", 1, decodes.size)
+        decodes.end(0)
+        composeRule.waitForIdle()
+        assertEquals("the whole image, shrunk, and beside it the part in view", 2, decodes.pending.size)
+        repeat(2) { decodes.end(0) }
+        composeRule.waitForIdle()
+        assertTrue(rightSquares(image, zoomed = false) > 0.99f)
+        assertEquals("the whole image is not decoded in full yet", 1, decodes.pending.size)
 
-        StoredImage.open(file!!)!!.use { image ->
+        fraction = 1f
+        composeRule.waitForIdle()
+        decodes.end(1)
+        composeRule.waitForIdle()
+        assertTrue(rightSquares(image, zoomed = false) > 0.99f)
+
+        StoredImage.open(file!!)!!.use { stored ->
             val view = Size(990f, 1_700f)
-            val page = ZoomMath.pageSize(image.size, view)
-            val part = image.partFor(ComposeRect(Offset(0f, page.height / 2), view), page, 1f)
+            val page = ZoomMath.pageSize(stored.size, view)
+            val part = stored.partFor(ComposeRect(Offset(0f, page.height / 2), view), page, 1f)
             assertTrue("$part", part.region.height() < 12_288 / 3)
         }
+    }
+
+    /** Nothing stands beside a desk that is still empty. */
+    @Test
+    fun theScrollBar_showsOnlyWithThePage() {
+        val decodes = PendingDecodes()
+        file = store("long.png", squares(1080, 12_288), Bitmap.CompressFormat.PNG)
+        composeRule.setContent {
+            CompositionLocalProvider(LocalDecodeDispatcher provides decodes) {
+                Box(Modifier.fillMaxSize().testTag(DESK).padding(end = 20.dp)) { Page() }
+            }
+        }
+        fun isBarShown(): Boolean {
+            composeRule.waitForIdle()
+            val pixels = composeRule.onNodeWithTag(DESK).capturePixels()
+            val x = pixels.width - with(composeRule.density) { 16.dp.roundToPx() }
+            return (0 until pixels.height).map { pixels[x, it] }.distinct().size > 1
+        }
+        assertFalse("before the file is open", isBarShown())
+        decodes.end(0)
+        assertFalse("before anything of the page is decoded", isBarShown())
+        decodes.end(0)
+        assertTrue("with the page", isBarShown())
+    }
+
+    /** In either order: a part of the view takes memory only until the whole page is as sharp. */
+    @Test
+    fun onceThePageIsSharp_thePartInViewIsLetGo() {
+        val stored = StoredImage.open(store("long.png", squares(1080, 12_288), Bitmap.CompressFormat.PNG))!!
+        val page = ZoomMath.pageSize(stored.size, Size(990f, 1_700f))
+        val part = stored.partFor(ComposeRect(Offset.Zero, Size(990f, 1_700f)), page, 1f)
+        for (isViewLast in listOf(false, true)) {
+            val decodes = PendingDecodes()
+            val decoded = DecodedPage(stored, decodes)
+            val job = CoroutineScope(Dispatchers.Unconfined).launch { decoded.load(flowOf(part)) }
+            assertFalse(decoded.isShown)
+            // The whole image, shrunk, and beside it the part in view.
+            assertEquals(2, decodes.pending.size)
+            decodes.end(if (isViewLast) 0 else 1)
+            assertTrue(decoded.isShown)
+            while (decodes.pending.isNotEmpty()) decodes.end(if (isViewLast) decodes.pending.lastIndex else 0)
+            assertTrue(job.isCompleted)
+            assertEquals(1, decoded.whole!!.part.sample)
+            assertNull("the part in view, last: $isViewLast", decoded.view)
+        }
+        stored.close()
+    }
+
+    /** Whatever the decoder throws (here because it is closed), so the page says that it cannot be shown and the app stays open. */
+    @Test
+    fun aPartThatFailsToDecode_isNull() {
+        val stored = StoredImage.open(store("closed.png", squares(20, 40), Bitmap.CompressFormat.PNG))!!
+        stored.close()
+        assertNull(stored.decode(stored.wholes.first()))
     }
 
     /** What cannot be decoded in parts is decoded whole, upright, and shown. */

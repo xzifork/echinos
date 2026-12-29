@@ -36,6 +36,9 @@ object ZoomMath {
     /** The least part of the container's width a page shown whole must fill. */
     const val MIN_FITTED_WIDTH = 0.75f
 
+    /** A zoom left below this goes back to 1×: it is hardly visible, but would stop page swipes. As in Chrome. */
+    const val MIN_ZOOMED_SCALE = 1.05f
+
     /** A double tap at 1× zooms to this scale at the tapped point. */
     const val DOUBLE_TAP_SCALE = 2.5f
 

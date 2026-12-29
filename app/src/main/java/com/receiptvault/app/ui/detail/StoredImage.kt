@@ -26,8 +26,12 @@ internal class StoredImage private constructor(
     private val height: Int,
     /** Turns and mirrors them as the EXIF orientation says. */
     private val toUpright: Matrix,
-    private val decoder: BitmapRegionDecoder?,
+    /** One decodes one part at a time, so the parts of the view have their own and never wait for the whole image. */
+    private val wholeDecoder: BitmapRegionDecoder?,
+    private val viewDecoder: BitmapRegionDecoder?,
     private val decoded: Bitmap?,
+    /** Whether a shrunk part holds single stored pixels and not what several of them give together. */
+    private val skipsPixels: Boolean = false,
 ) : AutoCloseable {
 
     private val upright = RectF(0f, 0f, width.toFloat(), height.toFloat()).also(toUpright::mapRect)
@@ -41,10 +45,11 @@ internal class StoredImage private constructor(
         fun covers(other: Part): Boolean = sample <= other.sample && region.contains(other.needed)
     }
 
-    /** The whole image, as sharp as it fits in a bitmap of [MAX_SIDE]. */
-    val whole: Part = Rect(0, 0, width, height).let { all ->
-        Part(all, all, generateSequence(1) { it * 2 }.first { max(width, height) <= MAX_SIDE.toLong() * it })
-    }
+    /** The whole image, first so that it is there soon, then as sharp as it is kept in memory; one when that is the same. */
+    val wholes: List<Part> = listOf(FIRST_PIXELS, MAX_PIXELS).map { most ->
+        val all = Rect(0, 0, width, height)
+        Part(all, all, if (decoded != null) 1 else generateSequence(1) { it * 2 }.first { pixels(all, it) <= most })
+    }.distinct()
 
     /** Where the stored pixels lie on the page shown at the size [page]. */
     fun onPage(page: Size): Matrix = Matrix(toUpright).apply {
@@ -57,7 +62,7 @@ internal class StoredImage private constructor(
      * seldom has to wait, but holds at most [MAX_PIXELS].
      */
     fun partFor(visible: ComposeRect, page: Size, scale: Float): Part {
-        if (decoder == null) return whole
+        if (decoded != null) return wholes.first()
         val onPage = onPage(page)
         val fromPage = Matrix().also(onPage::invert)
         val view = visible.toAndroidRectF().also(fromPage::mapRect)
@@ -66,7 +71,7 @@ internal class StoredImage private constructor(
             .flatMap { sample ->
                 MARGINS.asSequence().map { Part(region = around(view, it, sample), needed = around(view, it / 2, sample), sample) }
             }
-            .first { it.region.width().toLong() / it.sample * (it.region.height() / it.sample) <= MAX_PIXELS }
+            .first { pixels(it.region, it.sample) <= MAX_PIXELS }
     }
 
     /** [view] and [margin] times its size beyond each side, as far as the image reaches. */
@@ -78,32 +83,68 @@ internal class StoredImage private constructor(
         return Rect(
             (view.left - dx).toInt().coerceAtLeast(0) / step * step,
             (view.top - dy).toInt().coerceAtLeast(0) / step * step,
-            (view.right + dx).toInt().coerceAtMost(width - 1) + 1,
-            (view.bottom + dy).toInt().coerceAtMost(height - 1) + 1,
+            ((view.right + dx).toInt() / step * step + step).coerceIn(1, width),
+            ((view.bottom + dy).toInt() / step * step + step).coerceIn(1, height),
         )
     }
 
+    private fun pixels(region: Rect, sample: Int): Long = region.width().toLong() / sample * (region.height() / sample)
+
+    /**
+     * The pixels of [region] of the image in one [bitmap]: a pixel of it stands for [sample] × [sample] of them. The first one
+     * lies [shift] of the image's pixels right of and below the region's corner.
+     */
+    class Tile(val region: Rect, val sample: Int, val shift: Float, val bitmap: Bitmap)
+
     /** The pixels of [part], or null when they cannot be decoded. */
-    fun decode(part: Part): Bitmap? {
-        if (decoder == null) return decoded
-        return try {
-            val pixels = decoder.decodeRegion(part.region, BitmapFactory.Options().apply { inSampleSize = part.sample }) ?: return null
-            // Moved to the graphics memory here, so that the first frame with it does not wait for that; if there is no room
-            // for it there, it is drawn from where it is.
-            if (max(pixels.width, pixels.height) > MAX_SIDE) return pixels
-            pixels.copy(Bitmap.Config.HARDWARE, false)?.also { pixels.recycle() } ?: pixels
-        } catch (e: OutOfMemoryError) {
-            null
+    fun decode(part: Part): List<Tile>? {
+        if (decoded != null) return listOf(Tile(part.region, sample = 1, shift = 0f, decoded))
+        val decoder = (if (part in wholes) wholeDecoder else viewDecoder) ?: return null
+        return orNull {
+            val region = part.region
+            // Without the last pixels of an image that its samples do not divide: a decoder would leave them out or shrink them
+            // in, as its format goes, and then the same place would lie elsewhere in each part.
+            fun divided(from: Int, to: Int) = if (to - from > part.sample) to - (to - from) % part.sample else to
+            val samples = Rect(region.left, region.top, divided(region.left, region.right), divided(region.top, region.bottom))
+            decoder.decodeRegion(samples, BitmapFactory.Options().apply { inSampleSize = part.sample })?.let { tiles(part, it) }
         }
     }
 
+    /** [pixels], those of [part], in bitmaps that fit in the graphics memory. */
+    private fun tiles(part: Part, pixels: Bitmap): List<Tile> {
+        // The pixel that is kept is the one right of and below the middle of those it stands for.
+        val shift = if (skipsPixels && part.sample > 1) 0.5f else 0f
+        val tiles = (0 until pixels.height step MAX_SIDE).flatMap { top ->
+            (0 until pixels.width step MAX_SIDE).map { left ->
+                val right = minOf(left + MAX_SIDE, pixels.width)
+                val bottom = minOf(top + MAX_SIDE, pixels.height)
+                val region = Rect(
+                    part.region.left + left * part.sample,
+                    part.region.top + top * part.sample,
+                    if (right == pixels.width) part.region.right else part.region.left + right * part.sample,
+                    if (bottom == pixels.height) part.region.bottom else part.region.top + bottom * part.sample,
+                )
+                val tile = Bitmap.createBitmap(pixels, left, top, right - left, bottom - top)
+                // Moved to the graphics memory here, so that the first frame with it does not wait for that; if there is no
+                // room for it there, it is drawn from where it is.
+                Tile(region, part.sample, shift, tile.copy(Bitmap.Config.HARDWARE, false)?.also { tile.recycle() } ?: tile)
+            }
+        }
+        if (tiles.none { it.bitmap === pixels }) pixels.recycle()
+        return tiles
+    }
+
     override fun close() {
-        decoder?.recycle()
+        wholeDecoder?.recycle()
+        viewDecoder?.recycle()
     }
 
     companion object {
         /** 64 MB. */
         const val MAX_PIXELS = 16_000_000L
+
+        /** What is decoded soon: more than most screens have. */
+        private const val FIRST_PIXELS = 4_000_000L
 
         /** The longest side of a bitmap that every phone's graphics memory takes. */
         private const val MAX_SIDE = 4096
@@ -123,8 +164,9 @@ internal class StoredImage private constructor(
             val toUpright = Matrix().apply { setScale(if (exif.isFlipped) -1f else 1f, 1f); postRotate(exif.rotationDegrees.toFloat()) }
             // The variant without isShareable, which Android ignores, needs Android 12.
             @Suppress("DEPRECATION")
-            val decoder = BitmapRegionDecoder.newInstance(file.path, false)
-            StoredImage(decoder.width, decoder.height, toUpright, decoder, decoded = null)
+            val decoders = List(2) { BitmapRegionDecoder.newInstance(file.path, false) }
+            val (whole, view) = decoders
+            StoredImage(whole.width, whole.height, toUpright, whole, view, decoded = null, skipsPixels = format == ImageFormat.PNG)
         }
 
         /** Decodes all of [file] at once, for one that [open] cannot open; the platform turns it upright itself. Null when it cannot. */
@@ -140,11 +182,12 @@ internal class StoredImage private constructor(
                 // A damaged image is shown as far as it goes.
                 decoder.setOnPartialImageListener { true }
             }
-            StoredImage(bitmap.width, bitmap.height, Matrix(), decoder = null, bitmap)
+            StoredImage(bitmap.width, bitmap.height, Matrix(), wholeDecoder = null, viewDecoder = null, bitmap)
         }
 
-        private inline fun orNull(open: () -> StoredImage?): StoredImage? = try {
-            open()
+        /** What [read] gives; null when the file is damaged or there is no memory for it, so a bad image never ends the app. */
+        private inline fun <T> orNull(read: () -> T?): T? = try {
+            read()
         } catch (e: Exception) {
             null
         } catch (e: OutOfMemoryError) {
