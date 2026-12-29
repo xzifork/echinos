@@ -88,12 +88,20 @@ internal class StoredImage private constructor(
         /** Null when the image cannot be decoded in parts. */
         fun open(file: File): StoredImage? = try {
             val exif = ExifInterface(file)
-            // Whether the platform turns a PNG as its EXIF data say depends on the Android version; screenshots have none.
-            val isTurnedPng = ImageFormat.ofFileName(file.name) == ImageFormat.PNG && (exif.rotationDegrees != 0 || exif.isFlipped)
+            val canOpen = when (ImageFormat.ofFileName(file.name)) {
+                // Whether the platform turns a PNG as its EXIF data say depends on the Android version; screenshots have none.
+                ImageFormat.PNG -> exif.rotationDegrees == 0 && !exif.isFlipped
+                // The platform turns a HEIC image as its container says, not as its EXIF data do, and keeps all of it in memory.
+                ImageFormat.HEIC -> false
+                else -> true
+            }
             // The variant without isShareable, which Android ignores, needs Android 12.
             @Suppress("DEPRECATION")
-            if (isTurnedPng) null else StoredImage(BitmapRegionDecoder.newInstance(file.path, false), exif.rotationDegrees, exif.isFlipped)
+            if (canOpen) StoredImage(BitmapRegionDecoder.newInstance(file.path, false), exif.rotationDegrees, exif.isFlipped) else null
         } catch (e: Exception) {
+            null
+        } catch (e: OutOfMemoryError) {
+            // Corrupt metadata can declare a huge length.
             null
         }
     }

@@ -23,6 +23,7 @@ import androidx.exifinterface.media.ExifInterface
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.receiptvault.app.testutil.capturePixels
+import com.receiptvault.app.testutil.pngWithExifChunkLength
 import com.receiptvault.app.testutil.withExif
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.ByteArrayOutputStream
@@ -221,5 +222,8 @@ class VeryLongImageTest {
         val png = store("turned.png", squares(20, 40), Bitmap.CompressFormat.PNG, ExifInterface.ORIENTATION_ROTATE_90)
         assertEquals(90, ExifInterface(png).rotationDegrees)
         assertNull(StoredImage.open(png))
+        // ExifInterface runs out of memory on it.
+        val hostile = File(composeRule.activity.filesDir, "hostile.png").apply { writeBytes(pngWithExifChunkLength(0x7FFF_FFF0)) }
+        assertNull(StoredImage.open(hostile))
     }
 }
