@@ -1,6 +1,6 @@
 # Roadmap
 
-Each step is one PR. A new session picks up a step in progress from the open PRs (`gh pr list`), the step branches (`git branch -r`) and the first line of the step's plan, which says whether the owner has approved it.
+Each step is one PR. A new session picks up a step in progress from the open PRs (`gh api repos/xzifork/receipt-vault/pulls`), the step branches (`git branch -r`) and the first line of the step's plan, which says whether the owner has approved it.
 
 ## Done
 

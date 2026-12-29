@@ -53,15 +53,16 @@ Nothing is kept only in conversation memory.
 - Small docs or rule changes the owner approves between steps go into the current step's PR (or the next one if none is open), not a PR of their own.
 - Branches are `<prefix>/<step-id>-<slug>`, or `<prefix>/<slug>` for a PR outside a step, and the owner has allowed pushing to them: `feat/` for feature steps, `chore/` for tooling, CI, signing and docs, `fix/` for problems found after a PR was merged. Review findings and problems found while the owner is verifying are fixed on the same branch: by the `implementer`, except in a docs-only change, where the coordinator fixes them; the coordinator also removes a plan's "Draft — not approved" line once the owner approves it.
 - Push with `git push origin HEAD:refs/heads/<branch>`. If the push is rejected, `git fetch origin`, rebase onto `origin/<branch>` and push again. Nobody force-pushes any branch, with one exception: if content that must not be in the repository gets committed, the coordinator rewrites the branch history (amend or rebuild, then `git push --force-with-lease`) instead of adding a fix commit on top, and only while no subagent is working on that branch.
-- Never record the owner's personal details (where they live, which receipts they have, etc.) anywhere in the repository: code, docs, commit messages or PR text.
+- Never record the owner's personal details (where they live, which receipts they have, etc.) anywhere in the repository: code, docs, commit messages or PR text. Commits and PRs carry no session link, thread link or "Requested by" line.
 - Rare edge cases and failure details: the `implementer` handles them with the simplest behaviour that cannot lose data, the `reviewer` checks them, and the coordinator settles disagreements; they are not owner questions and are not written into docs. The owner is asked only about what they see and use, scope, and anything that could lose data.
+- Subagents report only to the coordinator and never message the owner themselves.
 - Agents delete branches only through a workflow (they cannot delete them directly; the owner can): merged PR branches automatically; other branches through its manual run on branches the coordinator names, which first keeps unmerged work as an `archive/<branch>` tag.
 
-## Orchestration (main session)
+## Orchestration (coordinator)
 
 This section applies to the coordinator only.
 
-The main session is the coordinator: feature code is written by the `implementer` in its worktree. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
+The coordinator is the main conversation of the session that runs the step; in a Claude project that is the step's thread, not the project chat. Feature code is written by the `implementer`. Each role works in its own copy of the repository (`/home/user/worktrees/<role>`), so roles may run at the same time, but only one Gradle build at a time. The coordinator stays in the main checkout and removes a role's copy (`git worktree remove --force`) once its work is pushed or taken over. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
 
 1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; when the UX is affected, the `ux-reviewer` reviews it before the owner chooses a design; the owner approves.
 2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the UX when it is affected (start CI with `gh workflow run android-ci.yml --ref <branch>` and give it the run).
