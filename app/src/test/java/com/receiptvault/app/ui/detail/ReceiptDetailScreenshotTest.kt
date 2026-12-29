@@ -3,6 +3,9 @@ package com.receiptvault.app.ui.detail
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -182,7 +185,7 @@ class ReceiptDetailScreenshotTest {
         capture("detail_single_page_dark")
     }
 
-    /** The scroll bar of a long page stands clear of the next page's edge. */
+    /** The scroll bar of a long page stands beside it, and nothing of the next page shows. */
     @Test
     fun detail_long_page_of_two_light() {
         detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
@@ -385,6 +388,46 @@ class ReceiptDetailScreenshotTest {
     @Test
     fun thePageOfTheEditorsValue_comesBackShowingIt() =
         page1ComesBackAsItWas(scrolledBy = -0.2f, editor = DetailSamples.editor(EditorTab.TOTAL))
+
+    /** The editor showed its value on page 1 and was closed on page 2: page 1 comes back at its top. */
+    @Test
+    fun thePageOfTheEditorsValue_isAtItsTopAgainOnceTheEditorIsClosed() {
+        var editor by mutableStateOf<EditorUi?>(null)
+        setScreen(imageHeight = LONG_PAPER) {
+            ReceiptDetailScreen(
+                receipt = DetailSamples.scanTwoPages,
+                isWriting = false,
+                showMoveToTrashDialog = false,
+                editor = editor,
+                infoExpanded = false,
+                actions = detailActions(),
+            )
+        }
+        val top = textRowsAt(0.35f)
+        editor = DetailSamples.editor(EditorTab.TOTAL)
+        composeRule.waitForIdle()
+        swipeToTheNextPage()
+        editor = null
+        composeRule.waitForIdle()
+        holdSwipe(0.7f)
+        letGo()
+        assertEquals(top, textRowsAt(0.35f))
+    }
+
+    /** On a wide screen too, the last of the leaving page's scroll bar is still where it was scrolled to. */
+    @Test
+    @Config(qualifiers = TABLET)
+    fun theLastOfALeavingScrollBar_staysWhereItWas() {
+        detail(DetailSamples.scanTwoPages, imageHeight = LONG_PAPER)
+        scrollPage(0.5f)
+        // 11.5 dp before the page is gone, 1.5 dp of its bar are left.
+        holdSwipe(-(1f - 11.5f / 1280f))
+        val pixels = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).capturePixels()
+        val bar = (0 until pixels.height).filter { pixels[0, it] != LightReceiptVaultColors.desk }
+        val pageTop = with(composeRule.density) { 12.dp.roundToPx() }
+        assertTrue("some of the bar is left", bar.isNotEmpty())
+        assertTrue("the bar went back to the top", bar.first() > pageTop + 10)
+    }
 
     /** Beside the editor little of the page is left to read: the fades still show, and leave most of it clear. */
     @Test

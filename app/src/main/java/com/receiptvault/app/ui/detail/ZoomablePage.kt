@@ -179,9 +179,10 @@ internal fun ZoomablePage(
     val zoomState = remember(file) { ZoomState() }
     val scope = rememberCoroutineScope()
     val currentOnZoomedChange by rememberUpdatedState(onZoomedChange)
-    LaunchedEffect(zoomState, showing) { if (showing != null) zoomState.show(showing.fraction) }
-    // Only out of view, so no page is seen to jump.
-    LaunchedEffect(zoomState, isInView) { if (!isInView) zoomState.show(showing?.fraction ?: 0f) }
+    // Without a part to show, back to the top only out of view, so no page is seen to jump.
+    LaunchedEffect(zoomState, isInView, showing) {
+        if (showing != null || !isInView) zoomState.show(showing?.fraction ?: 0f)
+    }
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 
@@ -258,7 +259,7 @@ internal fun ZoomablePage(
 /** The height of a long page's fades: enough to see on white paper on the light desk, with the lines in it still legible. */
 private val PageFade = 48.dp
 
-/** The scroll bar of a long page at 1×, in the gutter right of the page, between it and the next page's edge. */
+/** The scroll bar of a long page at 1×, in the gutter right of the page. */
 private fun DrawScope.drawScrollBar(state: ZoomState, color: Color) {
     if (!state.scrolls) return
     val height = (size.height * state.visiblePart).coerceAtLeast(24.dp.toPx())

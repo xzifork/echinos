@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -505,6 +506,7 @@ private fun Viewer(
             .background(colors.desk)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
+        val halfGutter = with(LocalDensity.current) { PageGutter.toPx() / 2 }
         HorizontalPager(
             state = pagerState,
             key = { index -> receipt.pages[index].key },
@@ -525,9 +527,12 @@ private fun Viewer(
                 .fillMaxSize()
                 .testTag(ReceiptDetailTestTags.PAGER),
         ) { index ->
-            // At a distance of 1 the page is off the screen by the width of a gutter; the rest is for rounding.
-            val isInView by remember(pagerState, index) {
-                derivedStateOf { abs(pagerState.getOffsetDistanceInPages(index)) < 0.99f }
+            // A page next to the settled one is off the screen by a gutter, and its scroll bar by more than half of one.
+            val isInView by remember(pagerState, index, halfGutter) {
+                derivedStateOf {
+                    val pageStep = pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing
+                    (1 - abs(pagerState.getOffsetDistanceInPages(index))) * pageStep > halfGutter
+                }
             }
             ZoomablePage(
                 file = receipt.pages[index].file,
