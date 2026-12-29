@@ -32,6 +32,15 @@ New photos come only from sources not used before; every source used is listed i
 
 `score.py` counts a value as right only when every letter is. `diff.py` lists every photo that got worse: look at each one.
 
+## Checking a change
+
+1. Name, total and date are all measured, each as thoroughly.
+2. Every value that became wrong is listed with its cause, and fixed. "ML Kit misread it" is not a cause: the change is what made it wrong.
+3. It is measured on photos not used for writing the rules, too.
+4. The owner hears the result when all of this is done, not in between.
+
+Test and training photos are spread over the kinds of receipts by the number of transactions in the US, not by the amount spent. Estimated share of the transactions / of the 2,824 US photos there are, in %: groceries 26 / 12, other stores 22 / 21, fast food and coffee 19 / 13, gas 10 / 6, restaurants 8 / 22, transport 4 / 8, services 4 / 6, entertainment 4 / 1, health 3 / 1, hotels 1 / 11.
+
 ## Reading the photos again
 
 A change to what happens before the rules (preparing the image, the ML Kit version) needs new words. `gh workflow run lab.yml --ref <branch>` downloads the photos with a clear license (`ids.txt`, `fetch.py`) and reads them with the app in an emulator; each artifact holds the `.words` of a part of them (kept one day, public). The other photos must not be read in this repository.
