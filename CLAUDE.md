@@ -46,7 +46,6 @@ Nothing is kept only in conversation memory.
 - Business logic: JUnit + Robolectric tests.
 - UI: Roborazzi screenshot tests; the command above writes them to `app/build/outputs/roborazzi/`. Open with the Read tool every screenshot of each screen the change touches, light and dark; when shared components, the theme or text styles change, all of them. Confirm there is no broken layout, overlap, clipping, or unreadable dark-mode content. Every new screen needs at least a light and a dark screenshot.
 - Docs-only changes rely on CI.
-- In a cloud session only one Gradle build runs at a time, whichever copy it is in: start every one with `flock -o /tmp/gradle.lock ./gradlew …`, which waits for the one before it.
 
 ## Workflow
 
