@@ -20,7 +20,7 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 ## Folders (not decided)
 
-- Folders for receipts.
+- Folders the user sorts receipts into, for whatever they like, for example to keep personal receipts apart from those to be reimbursed. The app only offers the folders and sets no purpose.
 
 ## Duplicate import warning (not decided)
 
