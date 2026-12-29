@@ -23,5 +23,6 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 ## Next
 
 - [ ] **Very long images**
+- [ ] **Keeping the receipts when uninstalling**
 - [ ] **Automatic updates** — needs a plan
 - [ ] **Diagnostics button** — needs a plan
