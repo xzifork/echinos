@@ -10,7 +10,6 @@ import io.github.xzifork.echinos.ui.detail.TrashActions
 /** The receipt screen's events, of which a test names only those it needs. */
 fun detailActions(
     onBack: () -> Unit = {},
-    onInfoExpandedChange: (Boolean) -> Unit = {},
     onEditClick: (EditorTab?) -> Unit = {},
     onReadAgainClick: () -> Unit = {},
     onUpdatePlayServicesClick: () -> Unit = {},
@@ -31,7 +30,6 @@ fun detailActions(
     onSaveNoSpaceOk: () -> Unit = {},
 ) = ReceiptDetailActions(
     onBack = onBack,
-    onInfoExpandedChange = onInfoExpandedChange,
     onEditClick = onEditClick,
     onReadAgainClick = onReadAgainClick,
     onUpdatePlayServicesClick = onUpdatePlayServicesClick,

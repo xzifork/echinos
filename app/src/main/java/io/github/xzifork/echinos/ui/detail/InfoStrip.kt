@@ -2,12 +2,8 @@ package io.github.xzifork.echinos.ui.detail
 
 import android.text.format.DateUtils
 import androidx.annotation.StringRes
-import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -27,26 +23,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -55,12 +43,9 @@ import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.ReadingState
 import io.github.xzifork.echinos.ui.ReadStatus
 import io.github.xzifork.echinos.ui.ShownValues
-import io.github.xzifork.echinos.ui.asOneLine
 import io.github.xzifork.echinos.ui.components.AppButton
 import io.github.xzifork.echinos.ui.components.AppButtonSize
 import io.github.xzifork.echinos.ui.components.AppButtonStyle
-import io.github.xzifork.echinos.ui.components.GrabHandle
-import io.github.xzifork.echinos.ui.components.Hairline
 import io.github.xzifork.echinos.ui.components.MerchantText
 import io.github.xzifork.echinos.ui.components.ReadStatusLine
 import io.github.xzifork.echinos.ui.components.TotalText
@@ -78,14 +63,14 @@ import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
 
 /**
  * The panel below the viewer, never over the image, so it cannot clash with pan gestures: the shop name and the total,
- * the date, and one link beside it: "Check total", else "Check date", else "Add note". Above them, why a value is missing
- * or marked ([DetailStatus]), with what helps. While every value is empty, only that and the day it was added.
+ * the date (the day it was added when it has none), and one link beside it: "Check total", else "Check date", else "Add
+ * note". Above them, why a value is missing or marked ([DetailStatus]), with what helps; while every value is empty, no
+ * shop name and total.
  *
- * Tapping it outside its buttons toggles [expanded] (200 ms height animation; instant when the phone's animations are
- * off), which shows the whole note and the time lines; TalkBack names the tap "Show details" / "Show less". It takes at
- * most [maxHeight] (60 % of the screen) and its text scrolls inside (fading at an edge with more beyond it), while its
- * buttons stay at the bottom, in thumb reach: "Edit", "To gallery" and "Share" (the last two only with an image). In the
- * trash ([trash] set) nothing can be edited: the red banner and Restore instead.
+ * It shows the whole note, takes at most [maxHeight] (about a third of the screen), and its text scrolls inside (fading
+ * at an edge with more beyond it), while its buttons stay at the bottom, in thumb reach: "Edit", "To gallery" and
+ * "Share" (the last two only with an image). In the trash ([trash] set) nothing can be edited: the red banner stands
+ * first, and Restore takes the buttons' place.
  *
  * The panel draws under the navigation bar and pads its content by it.
  */
@@ -93,7 +78,6 @@ import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
 internal fun InfoStrip(
     receipt: ReceiptDetail,
     trash: TrashedReceiptInfo?,
-    expanded: Boolean,
     isWriting: Boolean,
     actions: ReceiptDetailActions,
     maxHeight: Dp,
@@ -101,34 +85,19 @@ internal fun InfoStrip(
 ) {
     val colors = EchinosTheme.colors
     val type = EchinosTheme.type
-    val currentExpanded by rememberUpdatedState(expanded)
-    val currentOnExpandedChange by rememberUpdatedState(actions.onInfoExpandedChange)
-    val toggleLabel = stringResource(if (expanded) R.string.detail_show_less else R.string.detail_show_details)
     Column(
         modifier
             .fillMaxWidth()
             .heightIn(max = maxHeight)
             .background(colors.surface)
             .topHairline(colors.hairline)
-            // A tap anywhere outside a button toggles; a button's own tap is consumed before it gets here. Not a
-            // `clickable`, so the panel's texts stay separate nodes instead of being merged.
-            .pointerInput(Unit) { detectTapGestures(onTap = { currentOnExpandedChange(!currentExpanded) }) }
-            .semantics {
-                role = Role.Button
-                onClick(label = toggleLabel) {
-                    currentOnExpandedChange(!currentExpanded)
-                    true
-                }
-            }
             .testTag(ReceiptDetailTestTags.INFO_STRIP)
-            .animateContentSize(animationSpec = tween(durationMillis = 200))
             .windowInsetsPadding(
                 WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)
                     .union(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
             )
-            .padding(horizontal = 16.dp),
+            .padding(start = 16.dp, top = 8.dp, end = 16.dp),
     ) {
-        Box(Modifier.fillMaxWidth().padding(top = 5.dp), contentAlignment = Alignment.Center) { GrabHandle(width = 32.dp) }
         val textScroll = rememberScrollState()
         Column(
             Modifier
@@ -137,18 +106,15 @@ internal fun InfoStrip(
                 .scrollEdgeFades(textScroll, colors.surface)
                 .verticalScroll(textScroll),
         ) {
+            if (trash != null) TrashBanner(trash)
             receipt.status?.let { status ->
                 StatusBlock(status, trash != null, actions)
             }
             val values = receipt.values
-            val showsValues = !values.isEmpty || receipt.status == null
-            if (showsValues) ValuesLine(values)
+            if (!values.isEmpty || receipt.status == null) ValuesLine(values)
             DateLine(
-                text = when {
-                    values.date != null -> fullDay(LocalContext.current, values.date)
-                    showsValues -> stringResource(R.string.value_no_date)
-                    else -> stringResource(R.string.added_on, fullDay(LocalContext.current, dayAdded(receipt.addedAtMillis)))
-                },
+                text = values.date?.let { fullDay(LocalContext.current, it) }
+                    ?: stringResource(R.string.added_on, fullDay(LocalContext.current, dayAdded(receipt.addedAtMillis))),
                 isUnsure = values.isDateUnsure,
                 link = when {
                     trash != null -> null
@@ -162,21 +128,14 @@ internal fun InfoStrip(
             )
             if (receipt.note != null) {
                 Text(
-                    text = if (expanded) receipt.note else receipt.note.asOneLine(),
+                    text = receipt.note,
                     style = type.body,
                     color = colors.ink,
-                    maxLines = if (expanded) Int.MAX_VALUE else 1,
-                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier
                         .padding(top = LineSpacing)
                         .testTag(ReceiptDetailTestTags.NOTE),
                 )
             }
-            if (expanded) {
-                Hairline(Modifier.padding(top = if (receipt.note != null) 10.dp else 0.dp, bottom = 6.dp))
-                receipt.timeLines.forEach { TimeLineRow(it) }
-            }
-            if (trash != null) TrashBanner(trash)
         }
         if (trash != null) {
             AppButton(
@@ -460,41 +419,12 @@ private fun StripButtons(
 
 /** A date and time with weekday and year, in the phone's own format and current time zone. */
 @Composable
-internal fun detailDateTime(millis: Long): String = DateUtils.formatDateTime(
+private fun detailDateTime(millis: Long): String = DateUtils.formatDateTime(
     LocalContext.current,
     millis,
     DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or
         DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME,
 )
-
-/** "Scanned" on the left, the date and time on the right; one TalkBack item. Wraps rather than cuts. */
-@Composable
-private fun TimeLineRow(line: TimeLine) {
-    val colors = EchinosTheme.colors
-    val type = EchinosTheme.type
-    val label = when (line.kind) {
-        TimeLine.Kind.SCANNED -> R.string.detail_scanned
-        TimeLine.Kind.PHOTO_TAKEN -> R.string.detail_photo_taken
-        TimeLine.Kind.ADDED -> R.string.detail_added
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) {}
-            .testTag(ReceiptDetailTestTags.TIME_LINE)
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(text = stringResource(label), style = type.body, color = colors.fadedInk)
-        Text(
-            text = detailDateTime(line.millis),
-            style = type.body.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR_NUMBERS),
-            color = colors.ink,
-            textAlign = TextAlign.End,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
 
 /** "In the trash, 12 days left" (or "In the trash. Deleting soon.") in red, and "Moved …", on the red wash. */
 @Composable
@@ -503,7 +433,7 @@ private fun TrashBanner(trash: TrashedReceiptInfo) {
     val type = EchinosTheme.type
     Column(
         Modifier
-            .padding(top = 10.dp)
+            .padding(top = 4.dp, bottom = 6.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(colors.redWash)
