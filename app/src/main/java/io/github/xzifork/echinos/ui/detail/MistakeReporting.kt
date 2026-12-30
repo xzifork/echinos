@@ -76,16 +76,19 @@ class MistakeReporting(
     var message: ReportMessage? by mutableStateOf(null)
         private set
 
-    /** The mail app is opening, until this screen is back: a second tap must not open it twice. In memory only. */
+    /**
+     * The mail app is opening, until this screen is back: a second tap must not open it twice. In a split screen this screen
+     * never leaves, so nothing else waits for that. In memory only.
+     */
     private var isMailAppOpening = false
 
-    /** A report is asked about, prepared or on its way: nothing else starts meanwhile. */
+    /** A report is asked about, prepared or handed over: nothing else starts meanwhile. */
     val isActive: Boolean
-        get() = isQuestionOpen || isNoMailAppOpen || isNoSpaceOpen || isPreparing || pendingMail != null || isMailAppOpening
+        get() = isQuestionOpen || isNoMailAppOpen || isNoSpaceOpen || isPreparing || pendingMail != null
 
     /** "Report mistake": asks, or says that [hasMailApp] is false. */
     fun onReportClick(hasMailApp: Boolean) {
-        if (isActive || isScreenBusy() || receipt()?.canReport != true) return
+        if (isActive || isMailAppOpening || isScreenBusy() || receipt()?.canReport != true) return
         message = null
         if (hasMailApp) isQuestionOpen = true else isNoMailAppOpen = true
     }

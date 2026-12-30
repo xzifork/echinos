@@ -444,6 +444,29 @@ class ReceiptReportTest {
     }
 
     @Test
+    fun withTheMailAppInTheOtherHalfOfTheScreen_everythingElseWorks() {
+        installMailApp()
+        val viewModel = show(viewModel(save().id))
+        openMailApp()
+
+        // This screen never stops, so it is not resumed again.
+        composeRule.runOnUiThread { viewModel.sharing.onSaveToGalleryClick() }
+        waitFor(ReceiptDetailTestTags.SAVE_QUESTION_DIALOG)
+        composeRule.runOnUiThread {
+            viewModel.sharing.onSaveDismiss()
+            viewModel.onMoveToTrashClick()
+        }
+        assertTrue(viewModel.isMoveToTrashDialogOpen)
+        composeRule.runOnUiThread { viewModel.onMoveToTrashDismiss() }
+        edit(EditorTab.TOTAL, "182.65")
+        composeRule.runOnUiThread { viewModel.sharing.onShareClick() }
+        composeRule.waitUntil(10_000) {
+            composeRule.waitForIdle()
+            started.size == 2
+        }
+    }
+
+    @Test
     fun aDoubleTap_opensTheMailAppOnce_andNothingElseStartsMeanwhile() {
         installMailApp()
         val viewModel = show(viewModel(save().id))

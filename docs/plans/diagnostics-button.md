@@ -82,7 +82,7 @@ After `feat/no-hidden-receipt-details`:
 - **Mail limits**: only Gmail's 25 MB is from its own help page. A mail makes pictures about a third larger.
 - **The hand-over** (tried in emulators with Android 11, 14 and 17): a small mail app with the filters of a real one gets the address, the subject, the text and every file, byte for byte, and can still read them when the app no longer runs. Gmail opens too, but without an account it shows only its welcome page.
 - **On a phone** (Android 16, Gmail with an account): a report with three pictures arrived complete.
-- **Not checked**: the legal side by a lawyer.
+- **Not checked**: the legal side by a lawyer; that a report in spam or from an unverified sender is seen.
 
 ## Tests
 
