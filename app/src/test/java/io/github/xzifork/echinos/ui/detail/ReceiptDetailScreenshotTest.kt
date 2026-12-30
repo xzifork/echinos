@@ -22,7 +22,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.xzifork.echinos.data.ReadingState
-import io.github.xzifork.echinos.data.ReceiptSource
 import io.github.xzifork.echinos.data.ReceiptValues
 import io.github.xzifork.echinos.testutil.ScreenshotSamples
 import io.github.xzifork.echinos.testutil.ThemeWithFakeImages
@@ -54,7 +53,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi screenshots of the receipt screen: the viewer, the panel collapsed and expanded with its
+ * Roborazzi screenshots of the receipt screen: the viewer, the panel with its
  * statuses, the editor and its states, the confirmations, Share's and Save to gallery's dialogs and the trashed
  * mode, each in light and dark mode. Output goes to app/build/outputs/roborazzi/ and CI uploads it.
  *
@@ -117,7 +116,6 @@ class ReceiptDetailScreenshotTest {
 
     private fun detail(
         receipt: ReceiptDetail,
-        expanded: Boolean = false,
         showMoveToTrashDialog: Boolean = false,
         editor: EditorUi? = null,
         imageHeight: Int = 1600,
@@ -135,7 +133,6 @@ class ReceiptDetailScreenshotTest {
             isWriting = false,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
-            infoExpanded = expanded,
             trash = trash,
             showDeletePermanentlyDialog = showDeletePermanentlyDialog,
             initialPage = initialPage,
@@ -155,29 +152,29 @@ class ReceiptDetailScreenshotTest {
     // --- Active mode ---
 
     @Test
-    fun detail_scan_collapsed_light() {
+    fun detail_scan_light() {
         detail(DetailSamples.scanTwoPages)
-        capture("detail_scan_collapsed_light")
+        capture("detail_scan_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun detail_scan_collapsed_dark() {
+    fun detail_scan_dark() {
         detail(DetailSamples.scanTwoPages)
-        capture("detail_scan_collapsed_dark")
+        capture("detail_scan_dark")
     }
 
     @Test
-    fun detail_imported_expanded_light() {
-        detail(DetailSamples.importedWithLongNote, expanded = true)
-        capture("detail_imported_expanded_light")
+    fun detail_long_note_light() {
+        detail(DetailSamples.withLongNote)
+        capture("detail_long_note_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun detail_imported_expanded_dark() {
-        detail(DetailSamples.importedWithLongNote, expanded = true)
-        capture("detail_imported_expanded_dark")
+    fun detail_long_note_dark() {
+        detail(DetailSamples.withLongNote)
+        capture("detail_long_note_dark")
     }
 
     @Test
@@ -191,6 +188,20 @@ class ReceiptDetailScreenshotTest {
     fun detail_single_page_dark() {
         detail(DetailSamples.singlePage)
         capture("detail_single_page_dark")
+    }
+
+    /** Without a date, the day it was added. */
+    @Test
+    fun detail_no_date_light() {
+        detail(DetailSamples.noDate)
+        capture("detail_no_date_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_no_date_dark() {
+        detail(DetailSamples.noDate)
+        capture("detail_no_date_dark")
     }
 
     /** The scroll bar of a long page stands beside it, and nothing of the next page shows. */
@@ -407,7 +418,6 @@ class ReceiptDetailScreenshotTest {
                 isWriting = false,
                 showMoveToTrashDialog = false,
                 editor = editor,
-                infoExpanded = false,
                 actions = detailActions(),
             )
         }
@@ -931,29 +941,29 @@ class ReceiptDetailScreenshotTest {
     // --- Trashed mode ---
 
     @Test
-    fun detail_trashed_collapsed_light() {
+    fun detail_trashed_light() {
         detail(DetailSamples.trashed, trash = DetailSamples.inTrash)
-        capture("detail_trashed_collapsed_light")
+        capture("detail_trashed_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun detail_trashed_collapsed_dark() {
+    fun detail_trashed_dark() {
         detail(DetailSamples.trashed, trash = DetailSamples.inTrash)
-        capture("detail_trashed_collapsed_dark")
+        capture("detail_trashed_dark")
     }
 
     @Test
-    fun detail_trashed_expanded_light() {
-        detail(DetailSamples.trashed, trash = DetailSamples.inTrash, expanded = true)
-        capture("detail_trashed_expanded_light")
+    fun detail_trashed_long_note_light() {
+        detail(DetailSamples.withLongNote, trash = DetailSamples.inTrash)
+        capture("detail_trashed_long_note_light")
     }
 
     @Test
     @Config(qualifiers = "+night")
-    fun detail_trashed_expanded_dark() {
-        detail(DetailSamples.trashed, trash = DetailSamples.inTrash, expanded = true)
-        capture("detail_trashed_expanded_dark")
+    fun detail_trashed_long_note_dark() {
+        detail(DetailSamples.withLongNote, trash = DetailSamples.inTrash)
+        capture("detail_trashed_long_note_dark")
     }
 
     @Test
@@ -1006,9 +1016,7 @@ internal object DetailSamples {
 
     private fun receipt(
         id: Long,
-        source: String = ReceiptSource.SCAN,
         capturedAt: Long = millis("2026-11-29T02:42:00Z"),
-        addedAt: Long = capturedAt,
         values: ShownValues = ShownValues("CITY HARDWARE", "$42.85", LocalDate.of(2026, 11, 28)),
         status: DetailStatus? = null,
         note: String? = null,
@@ -1019,10 +1027,8 @@ internal object DetailSamples {
         return ReceiptDetail(
             id = id,
             uuid = "uuid-$id",
-            source = source,
             capturedAtMillis = capturedAt,
-            addedAtMillis = addedAt,
-            timeLines = receiptTimeLines(source, capturedAt, addedAt),
+            addedAtMillis = capturedAt,
             values = values,
             status = status,
             note = note,
@@ -1033,27 +1039,33 @@ internal object DetailSamples {
 
     private fun files(count: Int) = (0 until count).map { DetailPage("$it", File("page-$it.jpg")) }
 
+    /** A note long enough to fill the strip at 200 % font. */
+    val longNote = "Team lunch after the quarterly planning meeting. Paid with the shared card; the receipt is needed " +
+        "for the expense report at the end of the month, together with the parking ticket and the taxi receipt from " +
+        "the same day. Ask the office manager whether the tip counts as well."
+
     /** A scan with three pages. */
     val scanThreePages = receipt(id = 12, pages = files(3))
 
     /** A scan with two pages and a note longer than one line. */
     val scanTwoPages = receipt(id = 1, note = "Kettle. Return by 12 Dec if it leaks, with the box and the receipt", pages = files(2))
 
-    /** An imported photo with its own capture time (two time lines) and a long note. */
-    val importedWithLongNote = receipt(
+    /** One page and a note too long for the strip. */
+    val withLongNote = receipt(
         id = 2,
-        source = ReceiptSource.IMPORT,
         capturedAt = millis("2026-11-21T22:02:00Z"),
-        addedAt = millis("2026-11-22T18:15:00Z"),
         values = ShownValues("CITY HARDWARE", "$42.85", LocalDate.of(2026, 11, 21)),
         note = "Paint and brushes for the hallway. Two tins left over, return unopened within 28 days.\n" +
             "Colour code on the lid: 0502-Y. The shop also mixes the same colour again if the tins run out, as long " +
-            "as the receipt is kept. Ask for the trade discount next time.",
+            "as the receipt is kept. Ask for the trade discount next time.\n" + longNote,
         pages = files(1),
     )
 
     /** One page, no note: no pill, the link "Add note". */
     val singlePage = receipt(id = 3, pages = files(1))
+
+    /** A shop name and a total, but no date. */
+    val noDate = receipt(id = 13, values = ShownValues("CITY HARDWARE", "$42.85"), pages = files(1))
 
     /** Three pages, the second cannot be shown. */
     val pageUnavailable = receipt(
@@ -1145,9 +1157,4 @@ internal object DetailSamples {
     }
 
     val invalidAmount = editor(EditorTab.TOTAL).let { it.copy(editor = it.editor.typed("171.0.2").copy(isAmountInvalid = true)) }
-
-    /** A note long enough to fill the expanded strip at 200 % font. */
-    val longNote = "Team lunch after the quarterly planning meeting. Paid with the shared card; the receipt is needed " +
-        "for the expense report at the end of the month, together with the parking ticket and the taxi receipt from " +
-        "the same day. Ask the office manager whether the tip counts as well."
 }
