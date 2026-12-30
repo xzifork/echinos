@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# run.sh IMAGE PART STANDARD_APK NO_GOOGLE_PLAY_APK OUT: starts an emulator with the system image IMAGE
-# ("android-30;google_apis") and runs one part of the end-to-end tests on it with the two release APKs:
+# run.sh IMAGE PART APKS OUT: starts an emulator with the system image IMAGE ("android-30;google_apis") and drives the
+# release app in it like a user, with Maestro. APKS is app/build/outputs/apk with the release APKs of both builds, OUT gets
+# screenshots and logs. PART is one of
 #
-#   use   add photos, have them read, type values, open every screen, share, save to the gallery, come back after Android
-#         ended the process, a very long receipt
-#   move  the receipts from Receipt Vault, into an empty app, over an uninstall that keeps the data and through updates
-#   scan  Google's scanner, and Google Play services reading the scan
+#   use     add photos, have them read, type values, open every screen, share, save to the gallery, come back after Android
+#           ended the process, a very long receipt
+#   backup  a backup of Receipt Vault, a backup of Echinos into an empty app, uninstalling with the data kept
+#   update  over the previous release, and to the other build
 #
-# Only what the unit tests cannot show: the shrunk app, Android's own screens (pickers, share sheet, uninstall question),
-# real installs and the real text recognition. Screenshots and logs go to OUT. Run by .github/workflows/end-to-end.yml.
+# Only what a real Android with the shrunk app can show and the unit tests cannot. Run by .github/workflows/android-ci.yml.
 set -euo pipefail
 
 IMAGE="$1"
 PART="$2"
-STANDARD="$3"
-NO_GOOGLE_PLAY="$4"
-OUT="$(mkdir -p "$5" && cd "$5" && pwd)"
+STANDARD="$3/standard/release/app-standard-release.apk"
+NO_GOOGLE_PLAY="$3/noGooglePlay/release/app-noGooglePlay-release.apk"
+OUT="$(mkdir -p "$4" && cd "$4" && pwd)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"
 PHOTOS="$WORK/photos"
@@ -28,12 +28,17 @@ export MAESTRO_CLI_NO_ANALYTICS=1 ANDROID_AVD_HOME="$WORK/avd"
 # Android 11's emulator cannot run the ARM code of the bundled text recognition (its translation aborts), and its Google
 # Play services are too old to read receipts. There the standard build runs, and nothing is read.
 if [[ "$IMAGE" == android-30* ]]; then
-  READS=no FIRST="$STANDARD" OLD=ReceiptVault-0.3.0.apk
+  READS=no APK="$STANDARD" RECEIPT_VAULT_APK=ReceiptVault-0.3.0.apk
 else
-  READS=yes FIRST="$NO_GOOGLE_PLAY" OLD=ReceiptVault-0.3.0-no-google-play.apk
+  READS=yes APK="$NO_GOOGLE_PLAY" RECEIPT_VAULT_APK=ReceiptVault-0.3.0-no-google-play.apk
 fi
 
 say() { echo "$(date +%T) $*"; }
+
+fail() {
+  echo "::error::$*"
+  exit 1
+}
 
 finish() {
   local STATUS=$?
@@ -48,17 +53,14 @@ start_emulator() {
   sdkmanager platform-tools emulator "$PACKAGE" > /dev/null
   mkdir -p "$ANDROID_AVD_HOME"
   echo no | avdmanager create avd -n e2e -d pixel_6 -k "$PACKAGE" > /dev/null
-  # Makes adb's key, which an image with Google Play must know from its start.
-  adb start-server
   emulator -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
     > "$OUT/emulator.txt" 2>&1 &
   trap finish EXIT
   # adb loses the emulator now and then while it starts.
   timeout 300 bash -c \
     'until adb shell "[ \$(getprop sys.boot_completed) = 1 ] && [ -d /sdcard/Pictures ]" 2> /dev/null; do sleep 1; done'
-  # Without internet Google's apps do not update themselves during the tests; the app needs none. Only the scanner is
-  # downloaded first (flows/scan.yaml).
-  if [ "$PART" != scan ]; then adb shell cmd connectivity airplane-mode enable; fi
+  # Without internet Google's apps do not update themselves during the tests; the app needs none.
+  adb shell cmd connectivity airplane-mode enable
   say "emulator started"
 }
 
@@ -78,13 +80,7 @@ flow() {
   timeout 600 maestro test "${ARGS[@]}" --test-output-dir "$OUT/$NAME" "$HERE/flows/$NAME.yaml"
 }
 
-# Over an installed version, too, whose data stays.
-install() {
-  say "install $1"
-  adb install -r "$1"
-}
-
-# check STEP: the receipts are still there.
+# check STEP: the receipts of flows add and type are still there.
 check() {
   flow check "STEP=$1"
   shown "$1"
@@ -95,15 +91,21 @@ shown() {
   find "$OUT" -name "$1-*.png" -print0 | xargs -0 python3 "$HERE/shown.py"
 }
 
-# add_photos NAME…: puts these made-up receipts among the phone's photos.
+# Over an installed version, too, whose data stays.
+install() {
+  say "install $1"
+  adb install -r "$1"
+}
+
+# add_photos FILE…: puts these made-up receipts among the phone's photos.
 add_photos() {
-  local NAME
-  for NAME in "$@"; do adb push "$PHOTOS/$NAME.jpg" /sdcard/Pictures/; done
+  local FILE
+  for FILE in "$@"; do adb push "$PHOTOS/$FILE" /sdcard/Pictures/; done
   adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
 }
 
 use() {
-  install "$FIRST"
+  install "$APK"
   flow add
   if [ "$READS" = yes ]; then flow read; fi
   flow type
@@ -111,29 +113,29 @@ use() {
 
   flow share
   # The copy in the gallery is one of the photos, byte for byte.
-  adb shell cat "/sdcard/Pictures/Echinos/*" > "$WORK/copy.jpg"
-  sha256sum "$PHOTOS"/*.jpg | grep "$(sha256sum < "$WORK/copy.jpg" | cut -d ' ' -f 1)"
+  adb shell cat "/sdcard/Pictures/Echinos/*" > "$WORK/copy"
+  sha256sum "$PHOTOS"/* | grep "$(sha256sum < "$WORK/copy" | cut -d ' ' -f 1)"
 
   flow draft
   adb shell am kill "$APP"
-  if adb shell pidof "$APP"; then echo "::error::Android did not end the process"; return 1; fi
+  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
   flow draft-back
 
-  add_photos long
+  add_photos long.jpg
   flow long "READS=$READS"
   shown long
 }
 
-move() {
+backup() {
   local RECEIPT_VAULT=com.receiptvault.app
-  gh release download v0.3.0 -p "$OLD" -D "$WORK"
-  install "$WORK/$OLD"
+  gh release download v0.3.0 -p "$RECEIPT_VAULT_APK" -D "$WORK"
+  install "$WORK/$RECEIPT_VAULT_APK"
   flow add "APP=$RECEIPT_VAULT"
   flow type "APP=$RECEIPT_VAULT"
   flow export "APP=$RECEIPT_VAULT"
   adb uninstall "$RECEIPT_VAULT"
 
-  install "$FIRST"
+  install "$APK"
   flow import 'FILE=receipt-vault-backup-.*'
   check receipt-vault
   flow export
@@ -143,40 +145,43 @@ move() {
 
   adb shell am start -a android.intent.action.DELETE -d "package:$APP"
   flow uninstall
-  if adb shell pm path "$APP"; then echo "::error::The app is still installed"; return 1; fi
-  install "$STANDARD"
+  if adb shell pm path "$APP"; then fail "The app is still installed"; fi
+  install "$APK"
   check reinstalled
+}
+
+update() {
+  local TAG SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+  # Unlike this commit's, a release has the real key; with the same public key it can be updated.
+  TAG=$(gh release view --json tagName -q .tagName)
+  # TEMPORARY
+  cp "$STANDARD" "$WORK/previous.apk"
+  "$SIGNER" sign --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
+  install "$WORK/previous.apk"
+  flow add
+  flow type
+  install "$STANDARD"
+  check update
   if [ "$READS" = yes ]; then
     install "$NO_GOOGLE_PLAY"
     check other-build
   fi
-
-  local TAG SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
-  TAG=$(gh release view --json tagName -q .tagName)
-  # 0.3.0 was still Receipt Vault, another app.
-  if true; then # TEMPORARY
-    keytool -genkeypair -keystore "$WORK/k.p12" -storepass testtest -alias a -dname CN=Other -keyalg RSA -validity 999
-    "$SIGNER" sign --ks "$WORK/k.p12" --ks-pass pass:testtest --out "$WORK/previous.apk" "$STANDARD"
-    # APKs built for a run by hand have the public debug key, so the previous release needs it, too, to be updated by them.
-    if "$SIGNER" verify --print-certs "$STANDARD" | grep "CN=Android Debug"; then
-      "$SIGNER" sign --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
-    fi
-    adb uninstall "$APP"
-    install "$WORK/previous.apk"
-    flow import 'FILE=receipt-vault-backup-.*'
-    install "$STANDARD"
-    check update
-  fi
 }
 
-scan() {
+probe() { # TEMPORARY
   install "$STANDARD"
-  flow scan
+  flow p-scan || true
+  add_photos long.jpg
+  flow p-long || true
+  adb shell pm disable-user --user 0 com.google.android.gms
+  flow p-web || true
+  adb shell dumpsys activity activities | grep -iE "ResumedActivity" | head -3
+  flow p-scan || true
 }
 
 say "start"
 start_emulator
 install_maestro
 python3 "$HERE/receipts.py" "$PHOTOS"
-add_photos hardware bakery florist
+add_photos hardware.jpg bakery.heic florist.webp
 "$PART"

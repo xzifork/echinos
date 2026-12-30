@@ -1,4 +1,4 @@
-# Opens every screen the other flows do not.
+# Opens every screen the other flows do not, and takes a receipt out of the trash both ways.
 appId: ${APP}
 ---
 - launchApp
@@ -28,4 +28,21 @@ appId: ${APP}
 - waitForAnimationToEnd
 - takeScreenshot: edit-date
 - tapOn: Cancel
-- assertVisible: Edit
+- tapOn: Back
+- tapOn: End search
+- tapOn: More options
+- tapOn: Trash
+- tapOn: .* days left
+- tapOn: Restore
+- assertVisible: Receipt restored
+- tapOn: Back
+- tapOn: (?!Shop [AB]).*, 1 page.*
+- tapOn: Move to trash
+- tapOn: Move to trash
+- tapOn: More options
+- tapOn: Trash
+- tapOn: .* days left
+- tapOn: Delete permanently
+- takeScreenshot: delete
+- tapOn: Delete
+- assertVisible: The trash is empty
