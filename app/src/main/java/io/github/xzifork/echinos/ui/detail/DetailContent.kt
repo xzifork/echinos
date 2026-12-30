@@ -37,7 +37,7 @@ data class ReceiptDetail(
     val pages: List<DetailPage>,
     /** The number of stored pages (0 when the receipt has none), for the delete question. */
     val storedPageCount: Int,
-    /** Whether "Report mistake" is offered: the app got a value wrong and it was not reported yet. */
+    /** Whether "Report mistake" is offered: the user corrected a value the app got wrong. */
     val canReport: Boolean = false,
 ) {
     /** Whether any page can be shown, and so shared or saved. */

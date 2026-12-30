@@ -7,7 +7,7 @@ Numbers in brackets are the drawings in `diagnostics-button/`, light and dark; 0
 ## What changes for the owner
 
 - **On every receipt with a corrected value (01)** the panel asks "Did the app get it wrong?" with **Report mistake**: a shop name, total or date that the user corrected, or filled in because the app had missed it. Receipts corrected before this update show it too.
-- **It goes** once the mail app was opened, because the app cannot know whether the mail was sent, or once newer rules read the value right. Correcting a value again brings it back.
+- **It stays** as long as the value differs from what the app read, also after reporting: the app cannot know whether the mail was sent, and one that was not can be tried again at once. It goes when the user sets the value back, or once newer rules read it right.
 - **Not offered** when a shop name differs only in capitals, spaces or punctuation, when only the currency changed, in the trash, or until the app has finished reading the receipt.
 - **The question (03)** says what is sent, with the number of pages if there are several. **Who sees it** opens a web page; the question is still open when the user comes back.
 - **"Open mail app"** first shows "Preparing report…" with Cancel, the same small window as when an import file is read, because the app reads the pages once more to get the place of every word. On the lab's slow emulator that took less than 6 seconds for half of the photos and more than 16 for one in ten; not measured on a phone.
@@ -44,15 +44,13 @@ A new page in the root of the repository, linked from the README. The app opens 
 - **What**: the table above, and the sender's address. Please don't send receipts with health matters or other people's names.
 - **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; the mail service of the developer's own mailbox, which gets a copy; Anthropic, whose AI Claude reads it. Reports are never published. E-mail is not encrypted from end to end.
 - **Transfer to the USA**: AgentMail and Anthropic process the data there and may do so in other countries. The EU accepts the USA's protection only for companies certified for it. AgentMail names the EU's standard contracts as one safeguard it may use; Anthropic names the same contracts or an EU decision on the country. Links show where to read or ask for them.
-- **How long**: in the AgentMail mailbox until the mistake is dealt with, and on request deleted at once, together with the copy in the developer's own mailbox, which can otherwise stay longer. The page says that this may not cover everything: what the AI has read stays in the records of its sessions, and AgentMail does not say how long its backups last. The app itself says nothing about deletion.
+- **How long**: in the AgentMail mailbox until the mistake is dealt with, and deleted on request, together with the copy in the developer's own mailbox, which can otherwise stay longer. The page says that this may not cover everything: what the AI has read stays in the records of its sessions, and AgentMail does not say how long its backups last. The app itself says nothing about deletion.
 - **Rights**: see, correct, delete (as above), restrict or take along the data, object, withdraw the consent, and complain to a data protection authority. A mail to the address is enough.
 
 ## Data safety
 
 - **No receipt can change or get lost**: a report only reads. No database change; reading the pages again stores nothing.
-- **What was reported** is remembered in the app's settings as a list of the receipts' random numbers (`uuid`), without a database change; Save takes a receipt off the list when it corrects a value. It survives a restart, and an import on the same phone changes nothing.
-  - It is not in the backup: on a new phone, receipts already reported show the line again. The worst case is a second report.
-  - A permanent delete leaves the number, which says nothing about the receipt. If the receipt comes back from a backup, it still counts as reported.
+- **What was reported is not remembered**: the worst case is a second report.
 - **One file is written for the mail**: the text file, in the app's cache, because the mail app reads it later, when the app may no longer run. There is only ever one: the next report replaces it, any permanent delete removes it (rule 4), and so does the first opening of the app a day later. Android may clear it earlier.
 - **The pictures are not copied**: they go through `ReceiptShareProvider` as with Share, unchanged. The text file gets a second provider that reaches only its folder and is just as read-only, so the first keeps its promise that nothing but pictures can leave through it.
 - **No rule in `docs/CONSTRAINTS.md` changes.** The file's path is built in `ReceiptFiles` (rule 3), and neither provider opens the database (rule 6).
@@ -65,7 +63,7 @@ A new page in the root of the repository, linked from the README. The app opens 
 - AgentMail may stop without notice (section 3). An app update then changes the address; versions without it write to nowhere.
 - A reply to a forwarded mail goes to the sender from the owner's own address, so answers are sent from the AgentMail mailbox.
 - Spam, unverified mail and anything above 100 mails a day is not forwarded and is seen only when a session looks.
-- A mail app without an account counts as a mail app. Whoever opens the mail app and does not send no longer sees the line, until they correct a value again.
+- A mail app without an account counts as a mail app.
 
 ## Order of building
 
@@ -89,7 +87,7 @@ After `feat/no-hidden-receipt-details`:
 
 ## Tests
 
-- When the line shows and when not, for each case above. It is gone after the mail app was opened, also after a restart, and stays when the mail app could not be opened; it comes back after another correction, but not after a new note. After an import and after a permanent delete it is as described above.
+- When the line shows and when not, for each case above. It stays after the mail app was opened, so the mistake can be reported again, and goes when the value is set back.
 - The mail and the file have everything in the left column of the table and nothing of the right one. Every database column is either sent or on the list of those left out, so a new column can't slip in unseen.
 - One and several pages, a missed value, an unsure value, an assumed currency, a page that can't be read. The file gives the same rows in `lab/run.sh` as in the app.
 - Reading again: during an export, without the recognition model, too slow, cancelled; no row changes.

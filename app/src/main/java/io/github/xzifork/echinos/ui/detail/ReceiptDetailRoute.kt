@@ -62,7 +62,6 @@ fun ReceiptDetailRoute(
         sharing.onResumed()
         reporting.onResumed()
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { reporting.onStopped() }
     val currentOnClose by rememberUpdatedState(onClose)
     val currentOnMovedToTrash by rememberUpdatedState(onMovedToTrash)
     val currentOnRestored by rememberUpdatedState(onRestored)

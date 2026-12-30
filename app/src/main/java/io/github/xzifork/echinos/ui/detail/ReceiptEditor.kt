@@ -3,7 +3,6 @@ package io.github.xzifork.echinos.ui.detail
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import io.github.xzifork.echinos.data.EditedTotal
-import io.github.xzifork.echinos.data.Mistake
 import io.github.xzifork.echinos.data.ReceiptEdit
 import io.github.xzifork.echinos.data.ReceiptValues
 import io.github.xzifork.echinos.data.ReceiptWithPages
@@ -178,12 +177,6 @@ data class ReceiptEditor(
         }
         return isDifferent || (value.isUnsure && value.isChecked)
     }
-
-    /** Whether the shop name, amount or date is another one than when the editor opened, compared as for a report. */
-    val isValueCorrected: Boolean
-        get() = !Mistake.Value.MERCHANT.isSame(merchant.text, merchant.original) ||
-            !Mistake.Value.TOTAL.isSame(amount.orEmpty(), total.original) ||
-            !Mistake.Value.DATE.isSame(date.text, date.original)
 
     /** Whether [tab] still has its "?". */
     fun isMarked(tab: EditorTab): Boolean = value(tab).isUnsure && !isChanged(tab)

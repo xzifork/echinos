@@ -93,7 +93,7 @@ class ReceiptDetailViewModel(
     private val onLoadFailed: () -> Unit,
     /** Copies pages to the gallery, all or nothing ([io.github.xzifork.echinos.data.GallerySaver.save]). */
     saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
-    private val reports: MistakeReports,
+    reports: MistakeReports,
     /** What unread pages wait for ([io.github.xzifork.echinos.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
     /**
@@ -133,7 +133,7 @@ class ReceiptDetailViewModel(
         .flowOn(Dispatchers.Default)
         .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
-    val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, reports.reported, ::contentFor)
+    val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, ::contentFor)
         .flowOn(Dispatchers.IO)
         .catch { e ->
             // Emits nothing: the state stays Loading, so the screen is never closed because of a failure.
@@ -345,13 +345,9 @@ class ReceiptDetailViewModel(
         editSaveFailed = false
         val isDateChanged = now.date.text != now.date.original
         viewModelScope.launch {
-            val saved = runInWriteScope(
-                writeScope,
-                TAG,
-                "Could not save the receipt's values",
-                // A new correction can be reported again.
-                afterSuccess = { if (now.isValueCorrected) receiptUuid?.let { reports.setReported(it, false) } },
-            ) { repository.saveEdit(receiptId, values) }
+            val saved = runInWriteScope(writeScope, TAG, "Could not save the receipt's values") {
+                repository.saveEdit(receiptId, values)
+            }
             isEditSaving = false
             if (saved != null) {
                 if (saved > 0 && isDateChanged) correctedDate = CorrectedDate(now.pickedDate)
@@ -471,24 +467,19 @@ class ReceiptDetailViewModel(
     }
 
     /** The one place that decides what Room's answer means for this screen. */
-    private fun contentFor(
-        row: ReceiptWithPages?,
-        reading: ReadingState,
-        readAgain: Set<Long>,
-        reported: Set<String>,
-    ): DetailContent {
+    private fun contentFor(row: ReceiptWithPages?, reading: ReadingState, readAgain: Set<Long>): DetailContent {
         if (row == null) return DetailContent.Closed(CloseReason.GONE)
         receiptUuid = row.receipt.uuid
         val deletedAt = row.receipt.deletedAt
         if (mode == DetailMode.ACTIVE && deletedAt != null) return DetailContent.Closed(CloseReason.MOVED_TO_TRASH)
         if (mode == DetailMode.TRASHED && deletedAt == null) return DetailContent.Closed(CloseReason.RESTORED)
         return DetailContent.Loaded(
-            receipt = row.toDetail(reading, readAgain, isReported = row.receipt.uuid in reported),
+            receipt = row.toDetail(reading, readAgain),
             trash = deletedAt?.let { TrashedReceiptInfo(it, TrashRetention.daysLeft(it, clock.millis())) },
         )
     }
 
-    private fun ReceiptWithPages.toDetail(reading: ReadingState, readAgain: Set<Long>, isReported: Boolean): ReceiptDetail {
+    private fun ReceiptWithPages.toDetail(reading: ReadingState, readAgain: Set<Long>): ReceiptDetail {
         val stored = orderedPages()
         val shown = if (stored.isEmpty()) {
             listOf(DetailPage(key = "no-pages", file = null))
@@ -513,8 +504,8 @@ class ReceiptDetailViewModel(
             note = receipt.note,
             pages = shown,
             storedPageCount = stored.size,
-            canReport = mode == DetailMode.ACTIVE && !isReported && isReadingFinished &&
-                receipt.values.mistakes().isNotEmpty() && shown.any { it.file != null },
+            canReport = mode == DetailMode.ACTIVE && isReadingFinished && receipt.values.mistakes().isNotEmpty() &&
+                shown.any { it.file != null },
         )
     }
 

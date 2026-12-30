@@ -24,7 +24,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xzifork.echinos.R
-import io.github.xzifork.echinos.data.AppPreferences
 import io.github.xzifork.echinos.data.GallerySaveResult
 import io.github.xzifork.echinos.data.LineReconstruction
 import io.github.xzifork.echinos.data.PageRecognition
@@ -35,7 +34,6 @@ import io.github.xzifork.echinos.data.ReceiptRepository
 import io.github.xzifork.echinos.data.ReceiptSource
 import io.github.xzifork.echinos.data.ReceiptStager
 import io.github.xzifork.echinos.data.ReceiptWithPages
-import io.github.xzifork.echinos.data.TrashedRef
 import io.github.xzifork.echinos.data.extraction.ReceiptRules
 import io.github.xzifork.echinos.testutil.clearFileProviderRootCache
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
@@ -144,8 +142,7 @@ class ReceiptReportTest {
             writeScope = scope,
             onLoadFailed = {},
             saveToGallery = { GallerySaveResult.Failed },
-            // New preferences each time, as after a restart.
-            reports = mistakeReports(context, AppPreferences(context)) { wordsOf(it) },
+            reports = mistakeReports(context) { wordsOf(it) },
         )
 
     private var shown: ReceiptDetailViewModel? by mutableStateOf(null)
@@ -321,26 +318,23 @@ class ReceiptReportTest {
     // --- When the line shows ---
 
     @Test
-    fun onceTheMailAppCoveredTheApp_theLineIsGone_alsoAfterARestart_untilAValueIsCorrectedAgain() {
+    fun theLine_staysAfterTheMailAppWasOpened_andGoesOnceTheMistakeDoes() {
         installMailApp()
-        val saved = save(values = "extracted_merchant = 'CITY HARDWARE', extracted_total = '171.02', manual_total = '182.64'")
-        val viewModel = show(viewModel(saved.id))
+        val viewModel = show(viewModel(save().id))
 
-        openMailApp()
-        assertTrue("Android may still ask which mail app", isShown(ReceiptDetailTestTags.REPORT_LINE))
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        repeat(2) {
+            openMailApp()
+            composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            assertTrue(isShown(ReceiptDetailTestTags.REPORT_LINE))
+            assertFalse(viewModel.reporting.isActive)
+        }
+        assertEquals("Reported again", 2, started.size)
+
+        edit(EditorTab.TOTAL, "171.02")
         composeRule.waitUntil(10_000) { !isShown(ReceiptDetailTestTags.REPORT_LINE) }
-        show(viewModel(saved.id))
-        assertFalse(isShown(ReceiptDetailTestTags.REPORT_LINE))
-
-        edit(EditorTab.NOTE, "Another note")
-        assertFalse("A note corrects nothing", isShown(ReceiptDetailTestTags.REPORT_LINE))
-        edit(EditorTab.MERCHANT, "City-Hardware")
-        assertFalse("Nor does another spelling", isShown(ReceiptDetailTestTags.REPORT_LINE))
         edit(EditorTab.TOTAL, "182.65")
         waitFor(ReceiptDetailTestTags.REPORT_LINE)
-        assertFalse(viewModel.reporting.isActive)
     }
 
     private fun edit(tab: EditorTab, text: String) {
@@ -352,42 +346,6 @@ class ReceiptReportTest {
             viewModel.onEditSave()
         }
         waitFor(ReceiptDetailTestTags.INFO_STRIP)
-    }
-
-    @Test
-    fun backFromTheListOfMailApps_theLineStays() {
-        installMailApp()
-        val saved = save()
-        val viewModel = show(viewModel(saved.id))
-
-        openMailApp()
-        // The list covers only a part of the app, which is paused, not stopped.
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
-
-        assertTrue(isShown(ReceiptDetailTestTags.REPORT_LINE))
-        assertFalse(viewModel.reporting.isActive)
-    }
-
-    @Test
-    fun aReportedReceipt_thatWasDeletedAndComesBackFromABackup_isNotOfferedAgain() {
-        val saved = save()
-        AppPreferences(context).setReported(saved.uuid, true)
-        runBlocking {
-            repository.moveToTrash(saved.id)
-            val deletedAt = database.findReceiptByUuid(saved.uuid)!!.deletedAt!!
-            repository.deletePermanently(listOf(TrashedRef(saved.id, deletedAt)))
-        }
-        assertNull(database.findReceiptByUuid(saved.uuid))
-        val back = save()
-        assertTrue(files.receiptDir(back.uuid).renameTo(files.receiptDir(saved.uuid)))
-        database.openHelper.writableDatabase.execSQL("UPDATE receipts SET uuid = '${saved.uuid}' WHERE id = ${back.id}")
-
-        show(viewModel(back.id))
-
-        assertFalse(isShown(ReceiptDetailTestTags.REPORT_LINE))
     }
 
     @Test

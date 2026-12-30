@@ -189,10 +189,9 @@ class AppContainer(
         extract = ReceiptExtraction(dao, currency = { regionCurrency() })::extractAll,
     )
 
-    /** "Report mistake": which receipts were reported, and the text file for the mail app. */
+    /** "Report mistake": the text file for the mail app. */
     val mistakeReports: MistakeReports = MistakeReports(
         files = receiptFiles,
-        preferences = preferences,
         wordsOf = pageRecognition::wordsOf,
         versions = { systemVersions(appContext) },
     )

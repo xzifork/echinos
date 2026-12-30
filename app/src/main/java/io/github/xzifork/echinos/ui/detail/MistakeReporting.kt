@@ -32,11 +32,7 @@ enum class ReportMessage {
  * "Report mistake" ([ReceiptDetailViewModel.reporting]), offered while [ReceiptDetail.canReport]: it asks first
  * ([isQuestionOpen], saved state), prepares the report ([isPreparing]: the text file with the words of every page, read
  * once more) and hands it to the screen ([pendingMail]), which opens the mail app. Nothing is sent without the user, and
- * nothing of the receipt changes.
- *
- * The receipt counts as reported, so this is not offered again, once the screen is out of sight after the mail was handed
- * over ([onStopped]). Normally the mail app covers it, but leaving the app while Android's list of mail apps is open counts
- * as well: the app cannot tell the two apart, nor whether the mail was sent. The list alone, closed again, does not count.
+ * nothing of the receipt changes: the app cannot know whether the mail was sent, so a mistake can be reported again.
  *
  * All functions are called on the main thread.
  *
@@ -80,13 +76,12 @@ class MistakeReporting(
     var message: ReportMessage? by mutableStateOf(null)
         private set
 
-    /** The receipt whose mail is on its way to the mail app, until this screen is back. In memory only. */
-    private var openingMailOf: String? = null
+    /** The mail app is opening, until this screen is back: a second tap must not open it twice. In memory only. */
+    private var isMailAppOpening = false
 
     /** A report is asked about, prepared or on its way: nothing else starts meanwhile. */
     val isActive: Boolean
-        get() = isQuestionOpen || isNoMailAppOpen || isNoSpaceOpen || isPreparing || pendingMail != null ||
-            openingMailOf != null
+        get() = isQuestionOpen || isNoMailAppOpen || isNoSpaceOpen || isPreparing || pendingMail != null || isMailAppOpening
 
     /** "Report mistake": asks, or says that [hasMailApp] is false. */
     fun onReportClick(hasMailApp: Boolean) {
@@ -149,7 +144,7 @@ class MistakeReporting(
 
     fun onMailAppStarted() {
         pendingMail = null
-        openingMailOf = receipt()?.uuid
+        isMailAppOpening = true
     }
 
     fun onMailAppFailed() {
@@ -157,14 +152,9 @@ class MistakeReporting(
         message = ReportMessage.FAILED
     }
 
-    /** Another screen covers the app. */
-    fun onStopped() {
-        openingMailOf?.let { reports.setReported(it, true) }
-    }
-
     /** The app is back in front. */
     fun onResumed() {
-        openingMailOf = null
+        isMailAppOpening = false
     }
 
     fun onMessageShown() {
