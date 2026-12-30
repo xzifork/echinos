@@ -154,6 +154,11 @@ android {
         }
     }
 
+    // lint.yml runs lint; building an APK does not run it again.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true

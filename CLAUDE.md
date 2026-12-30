@@ -45,7 +45,7 @@ Nothing is kept only in conversation memory.
 
 - Business logic: JUnit + Robolectric tests.
 - UI: Roborazzi screenshot tests; the command above writes them to `app/build/outputs/roborazzi/`. Open with the Read tool every screenshot of each screen the change touches, light and dark; when shared components, the theme or text styles change, all of them. Confirm there is no broken layout, overlap, clipping, or unreadable dark-mode content. Every new screen needs at least a light and a dark screenshot.
-- Until the pull request, run only those tests that the change can affect. The pull request runs everything.
+- Until the pull request, run lint on everything, but only those tests that the change can affect. The pull request runs everything.
 - Docs-only changes rely on CI.
 
 ## Workflow

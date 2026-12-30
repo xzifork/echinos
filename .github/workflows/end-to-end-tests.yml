@@ -58,7 +58,6 @@ jobs:
         android: ${{ fromJSON((inputs.android || 'all') == 'all' && '["11", "17"]' || format('["{0}"]', inputs.android)) }}
         part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long", "backup", "update"]' || format('["{0}"]', inputs.part)) }}
     env:
-      API_LEVEL: ${{ matrix.android == '11' && '30' || '37.2' }}
       MAESTRO_VERSION: 2.14.0
       MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
       MAESTRO_CLI_NO_ANALYTICS: 1
@@ -81,11 +80,6 @@ jobs:
           key: release-apk-${{ github.run_id }}-noGooglePlay
           path: app/build/outputs/apk/*/release/*.apk
           fail-on-cache-miss: true
-      - name: Get the Android image from the cache
-        uses: actions/cache/restore@v6
-        with:
-          key: android-image-${{ env.API_LEVEL }}
-          path: /usr/local/lib/android/sdk/system-images
       - name: Install Maestro
         run: |
           curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
@@ -106,7 +100,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PART: ${{ matrix.part }}
         with:
-          api-level: ${{ env.API_LEVEL }}
+          api-level: ${{ matrix.android == '11' && '30' || '37.2' }}
           target: google_apis
           arch: x86_64
           profile: pixel_6

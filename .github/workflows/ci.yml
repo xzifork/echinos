@@ -15,6 +15,10 @@ permissions:
   contents: read
 
 jobs:
+  lint:
+    name: Lint
+    uses: ./.github/workflows/lint.yml
+
   unit-tests:
     name: Unit tests
     uses: ./.github/workflows/unit-tests.yml
@@ -36,7 +40,7 @@ jobs:
   # The only check the ruleset of main requires. It always runs, because GitHub counts a skipped check as passed.
   passed:
     name: CI passed
-    needs: [unit-tests, screenshot-tests, debug-app, end-to-end-tests]
+    needs: [lint, unit-tests, screenshot-tests, debug-app, end-to-end-tests]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5

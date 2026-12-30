@@ -80,3 +80,7 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ### Lasting rules and implementation notes in CONSTRAINTS (not decided)
 
 - `docs/CONSTRAINTS.md` mixes lasting rules with temporary implementation notes; tell them apart and sort them out later.
+
+## Social preview image
+
+- A picture for the GitHub repository, so that links to it look good on LinkedIn and elsewhere. After the repository is renamed.

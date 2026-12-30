@@ -2,7 +2,7 @@ name: Set up the build
 description: Java, Gradle and the Android SDK, as every job that builds the app needs them.
 inputs:
   gradle-cache:
-    description: read, write (only fill-cache.yml, so that pull requests start from what main compiled) or off
+    description: read, write (only gradle-cache.yml, so that pull requests start from what main compiled) or off
     default: read
 runs:
   using: composite
@@ -19,12 +19,17 @@ runs:
         cache-disabled: ${{ inputs.gradle-cache == 'off' }}
     # The Android that Robolectric runs the tests on, 240 MB. Robolectric downloads it itself, so Gradle's cache lacks it.
     - name: Get Robolectric's Android from the cache
-      if: inputs.gradle-cache != 'off'
+      if: inputs.gradle-cache == 'read'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+    - name: Get Robolectric's Android from the cache, and save it if it is new
+      if: inputs.gradle-cache == 'write'
       uses: actions/cache@v6
       with:
         path: ~/.m2/repository/org/robolectric
         key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
-        restore-keys: robolectric-
     - name: Install Android SDK packages
       shell: bash
       env:
