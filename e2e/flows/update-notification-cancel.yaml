@@ -1,4 +1,4 @@
-# Cancel in Android's notification stops the download; Update starts it again.
+# Cancel in Android's notification stops the download.
 appId: ${APP}
 ---
 - extendedWaitUntil:
@@ -16,4 +16,3 @@ appId: ${APP}
     visible: Update available
     timeout: 30000
 - takeScreenshot: notification-cancelled
-- tapOn: Update

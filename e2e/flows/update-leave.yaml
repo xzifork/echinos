@@ -1,4 +1,4 @@
-# The user leaves while the installer asks, and Android ends the app.
+# The user leaves the app, and Android ends it.
 appId: ${APP}
 ---
 - pressKey: Home

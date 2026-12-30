@@ -5,4 +5,4 @@ appId: ${APP}
 - extendedWaitUntil:
     visible: Not updated
     timeout: 30000
-- takeScreenshot: not-updated-${STEP}
+- takeScreenshot: not-updated

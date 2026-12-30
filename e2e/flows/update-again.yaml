@@ -5,5 +5,5 @@ appId: ${APP}
 - extendedWaitUntil:
     visible: Update available
     timeout: 30000
-- takeScreenshot: again-${STEP}
+- takeScreenshot: again
 - tapOn: Update

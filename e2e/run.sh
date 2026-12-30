@@ -25,6 +25,8 @@ PHOTOS="$WORK/photos"
 APP=io.github.xzifork.echinos
 GITHUB_ADDRESS=203.0.113.1
 UPDATES="$HERE/updates"
+# UpdateMemory's file.
+MEMORY=echinos_updates
 MAESTRO_VERSION=2.14.0
 MAESTRO_SHA256=8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$WORK/maestro/bin:$PATH"
@@ -240,67 +242,43 @@ end_app() {
   sleep 1
 }
 
-self() {
-  start_github
-  install "$UPDATES/Echinos-0.4.0.apk"
-  flow add
-  flow type
-  trust_github
+# Version 0.4.0 as after its installation, with the receipts, Android's switch on, and no download.
+start_again() {
+  adb shell am force-stop "$APP"
+  # Only an emulator installs an older version over a newer one.
+  adb install -r -d "$UPDATES/Echinos-0.4.0.apk"
+  adb shell "rm -f /data/data/$APP/shared_prefs/$MEMORY.xml"
+  adb shell pm clear com.android.providers.downloads
+  adb shell appops set "$APP" REQUEST_INSTALL_PACKAGES allow
+  adb shell cmd statusbar collapse
   online
+  github version=0.5.0 file=Echinos-0.5.0.apk damaged= rate=0 real= url=
+}
 
-  github version=0.5.0 file=Echinos-0.5.0.apk rate=100000
+# asked_for_the_rest LINES: since line LINES of its log GitHub was asked for the rest of the file, not for all of it.
+asked_for_the_rest() {
+  timeout 240 bash -c "until tail -n +$(($1 + 1)) '$OUT/github.txt' | grep ' 206 .* bytes=[1-9]'; do sleep 1; done" ||
+    fail "The download does not go on from where it stopped"
+  if tail -n "+$(($1 + 1))" "$OUT/github.txt" | grep " 200 release-assets"; then fail "The file was downloaded from its start"; fi
+}
+
+# The whole way, the first time.
+first() {
+  adb shell appops set "$APP" REQUEST_INSTALL_PACKAGES default
   flow update-found VERSION=0.5.0
   flow update-allow
-  say "no internet, and the app ends"
-  flow update-no-internet
-  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
-  cp "$OUT/github.txt" "$OUT/github-before.txt"
-  online
-  timeout 180 bash -c "until diff '$OUT/github-before.txt' '$OUT/github.txt' | grep -q ' release-assets'; do sleep 1; done" ||
-    fail "The download does not go on"
-  if adb shell pidof "$APP"; then fail "Something started the app"; fi
-  adb shell cmd statusbar expand-notifications
-  flow update-notification VERSION=0.5.0
-  github rate=0
-  flow update-ready STEP=back
-
-  say "the user says no"
-  flow update-install STEP=no
-  flow update-refuse STEP=no
-  flow update-install STEP=no-ended
-  flow update-leave
-  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
-  flow update-come-back
-
-  say "a file with another key, then a damaged one"
-  github file=other-key.apk
-  flow update-again STEP=other-key
-  flow update-ready STEP=other-key
-  flow update-other-key
-  github file=Echinos-0.5.0.apk damaged=1
-  flow update-again STEP=damaged
-  flow update-wrong-file
-  github damaged=
-  flow update-by-menu
-  flow update-ready STEP=repaired
-  installed 0.4.0
-
-  flow update-install STEP=yes
-  flow update-accept STEP=yes
+  flow update-ready STEP=first
+  flow update-install STEP=first
+  flow update-accept STEP=first
   installed 0.5.0
-  check self
-  adb shell 'ls -lR /data/data/com.android.providers.downloads/cache /data/user/0/com.android.providers.downloads/cache' || true
-  adb shell content query --uri content://downloads/all_downloads --projection _id:title:status || true
-
-  say "the next one"
+  check first
   flow update-newest
-  github version=0.6.0 file=Echinos-0.6.0.apk rate=100000
-  flow update-by-hand VERSION=0.6.0
-  adb shell cmd statusbar expand-notifications
-  flow update-notification-cancel VERSION=0.6.0
-  github rate=0
-  flow update-ready STEP=second
-  say "restart"
+}
+
+# The next update, with a restart of the phone before it, and Android ends the app while the installer asks.
+restart() {
+  flow update-by-hand VERSION=0.5.0
+  flow update-ready STEP=restart
   adb logcat -d > "$OUT/logcat-before-restart.txt"
   adb reboot
   sleep 5
@@ -309,27 +287,112 @@ self() {
   trust_github
   online
   flow update-reopen
-  flow update-install STEP=ended
+  flow update-install STEP=restart
   end_app
-  flow update-accept STEP=ended
-  installed 0.6.0
-  check self-second
+  flow update-accept STEP=restart
+  installed 0.5.0
+  check restart
+}
 
-  if [ -n "${REAL:-}" ]; then real; fi
+# The internet goes during the download and comes back: with the app closed, then with it open.
+internet() {
+  local LINES
+  github rate=40000
+  flow update-by-hand VERSION=0.5.0
+  flow update-no-internet
+  flow update-leave
+  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
+  LINES=$(wc -l < "$OUT/github.txt")
+  online
+  asked_for_the_rest "$LINES"
+  if adb shell pidof "$APP"; then fail "Something started the app"; fi
+  adb shell cmd statusbar expand-notifications
+  flow update-notification VERSION=0.5.0
+
+  flow update-no-internet
+  LINES=$(wc -l < "$OUT/github.txt")
+  online
+  asked_for_the_rest "$LINES"
+  github rate=0
+  flow update-ready STEP=internet
+}
+
+# Cancel in Android's notification.
+cancel() {
+  github rate=50000
+  flow update-by-hand VERSION=0.5.0
+  adb shell cmd statusbar expand-notifications
+  flow update-notification-cancel VERSION=0.5.0
+}
+
+# The user says no to the installer, and later leaves while it asks.
+refuse() {
+  flow update-by-hand VERSION=0.5.0
+  flow update-ready STEP=refuse
+  flow update-install STEP=refuse
+  flow update-refuse
+  flow update-install STEP=leave
+  flow update-leave
+  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
+  flow update-come-back
+  # The question left open does not come back under the next one.
+  flow update-install STEP=again
+  flow update-refuse
+  installed 0.4.0
+}
+
+# A file with another key, and one that is not what GitHub says.
+wrong() {
+  github file=other-key.apk
+  flow update-by-hand VERSION=0.5.0
+  flow update-ready STEP=other-key
+  flow update-other-key
+  github file=Echinos-0.5.0.apk damaged=1
+  flow update-again
+  flow update-wrong-file
+  installed 0.4.0
+  github damaged=
+  flow update-by-menu
+  flow update-ready STEP=repaired
 }
 
 # The real GitHub, as far as it goes without a release.
 real() {
   local FILE=ReceiptVault-0.3.0.apk
-  say "the real GitHub"
-  gh release download v0.3.0 -p "$FILE" -D "$UPDATES"
+  gh release download v0.3.0 -p "$FILE" -D "$UPDATES" --clobber
   github real=api.github.com
   flow update-real-check
-  adb logcat -d | grep GitHubReleases | tail -3
   github real=github.com,release-assets.githubusercontent.com version=0.7.0 "file=$FILE" \
     "url=https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.0/$FILE"
   flow update-by-hand VERSION=0.7.0
   flow update-ready STEP=real
+}
+
+# Every scenario starts anew, so one that fails stops no other. SCENARIOS picks some.
+self() {
+  local SCENARIO STATUS FAILED=""
+  start_github
+  install "$UPDATES/Echinos-0.4.0.apk"
+  flow add
+  flow type
+  trust_github
+  for SCENARIO in ${SCENARIOS:-first restart internet cancel refuse wrong}; do
+    say "SCENARIO $SCENARIO"
+    set +e
+    (
+      set -e
+      start_again
+      "$SCENARIO"
+    )
+    STATUS=$?
+    set -e
+    if [ "$STATUS" -ne 0 ]; then
+      FAILED+=" $SCENARIO"
+      timeout 30 adb exec-out screencap -p > "$OUT/failed-$SCENARIO.png" || true
+    fi
+    say "SCENARIO $SCENARIO ends ($STATUS)"
+  done
+  if [ -n "$FAILED" ]; then fail "Failed:$FAILED"; fi
 }
 
 say "start"

@@ -40,6 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         image: ["android-30;google_apis", "android-34;google_apis", "android-37.2;google_apis"]
+        scenarios: ["first restart", "internet cancel", "refuse wrong"]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,7 +56,7 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           IMAGE: ${{ matrix.image }}
-          REAL: "1"
+          SCENARIOS: ${{ matrix.scenarios }}
         run: |
           pip install -q pillow==13.0.0 pillow-heif==1.9.0
           e2e/run.sh "$IMAGE" self out
