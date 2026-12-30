@@ -1,4 +1,4 @@
-# CLAUDE.md — Receipt Vault standing rules
+# CLAUDE.md — Echinos standing rules
 
 > The owner does not write or read code and only verifies results on a phone.
 > **You own quality**: write the tests, run them, look at the screenshots, and only deliver when everything is verified.
