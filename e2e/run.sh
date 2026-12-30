@@ -169,21 +169,17 @@ update() {
 }
 
 probe() { # TEMPORARY
-  local D N
+  local D P
   install "$APK"
   add_photos long.jpg
   flow p-add
-  for D in 50 100 150 200; do
-    flow p-tap "D=$D" "N=top$D" || say "STATUS $?"
-    adb shell dumpsys input > "$OUT/input-top$D.txt"
-  done
-  flow p-scroll || say "STATUS $?"
-  for D in 50 100 150 200; do
-    flow p-tap "D=$D" "N=end$D" || say "STATUS $?"
-    adb shell dumpsys input > "$OUT/input-end$D.txt"
-  done
-  for N in 1 2 3 4 5 6 7 8; do
-    flow p-start || { say "STATUS $?"; ls -laR "$OUT/p-start" | tail -20; find "$OUT/p-start" -name maestro.log -exec tail -30 {} +; adb shell getprop sys.boot_completed; }
+  for P in top end; do
+    for D in 50 100 150 200; do
+      sed "s/DELAY/$D/; s/NAME/$P$D/" "$HERE/flows/p-tap.yaml" > "$HERE/flows/p-tap-$P$D.yaml"
+      flow "p-tap-$P$D" || say "STATUS $?"
+      adb shell dumpsys input > "$OUT/input-$P$D.txt"
+    done
+    flow p-scroll || say "STATUS $?"
   done
 }
 
