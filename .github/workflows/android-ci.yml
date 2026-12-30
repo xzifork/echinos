@@ -40,21 +40,22 @@ env:
   EXPECTED_CERT_SHA256: "49:F0:7E:71:6E:D2:01:96:ED:91:A9:66:40:19:3E:64:ED:1A:66:F3:56:19:7E:52:B3:70:80:93:12:5B:69:07"
 
 jobs:
-  # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. GitHub
-  # counts a skipped check as passed, so a run of only some end-to-end tests skips it under another name.
+  # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. In a run of
+  # only end-to-end tests it has another name, and is not skipped, because GitHub counts a skipped check as passed.
   passed:
-    name: ${{ inputs.end-to-end && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
+    name: ${{ inputs.end-to-end && 'Only end-to-end tests, not a passed CI' || 'Build + unit tests + screenshot tests' }}
     needs: [build, release-apks, end-to-end]
-    if: always() && !inputs.end-to-end
+    if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check that every job passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          EXPECTED: ${{ inputs.end-to-end && 'skipped success success' || 'success success success' }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "success success success" ]
+          [ "$RESULTS" = "$EXPECTED" ]
 
   build:
     name: Build debug app, unit and screenshot tests
