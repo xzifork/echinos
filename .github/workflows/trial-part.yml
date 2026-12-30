@@ -1,0 +1,13 @@
+name: Part
+on:
+  workflow_call:
+    inputs: {how: {type: string}}
+jobs:
+  run:
+    name: Run
+    if: inputs.how != 'skip'
+    runs-on: ubuntu-latest
+    steps:
+      - run: '[ "${{ inputs.how }}" != fail ]'
+      - if: inputs.how == 'cancel'
+        run: sleep 600
