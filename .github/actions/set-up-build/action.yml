@@ -17,6 +17,14 @@ runs:
       with:
         cache-read-only: ${{ inputs.gradle-cache != 'write' }}
         cache-disabled: ${{ inputs.gradle-cache == 'off' }}
+    # The Android that Robolectric runs the tests on, 240 MB. Robolectric downloads it itself, so Gradle's cache lacks it.
+    - name: Get Robolectric's Android from the cache
+      if: inputs.gradle-cache != 'off'
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+        restore-keys: robolectric-
     - name: Install Android SDK packages
       shell: bash
       env:
