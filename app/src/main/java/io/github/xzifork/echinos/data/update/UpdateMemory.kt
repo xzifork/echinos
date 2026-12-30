@@ -40,7 +40,7 @@ class UpdateMemory(context: Context) {
         get() = prefs.getBoolean("is_file_checked", false)
         set(value) = prefs.edit { putBoolean("is_file_checked", value) }
 
-    /** The version whose card was closed with ×. */
+    /** The version whose "Update available" was closed with ×. */
     var closedVersion: String?
         get() = prefs.getString("closed_version", null)
         set(value) = prefs.edit { putString("closed_version", value) }

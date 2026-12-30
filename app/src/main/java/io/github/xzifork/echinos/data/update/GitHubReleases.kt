@@ -56,6 +56,9 @@ sealed interface ReleaseAnswer {
 
     /** GitHub was reached but gave no usable answer, for example after too many requests. */
     data object Refused : ReleaseAnswer
+
+    /** GitHub has no release, or none with an APK for this build: whatever was published is withdrawn. */
+    data object NothingPublished : ReleaseAnswer
 }
 
 /**
@@ -74,12 +77,10 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
             connection.useCaches = false
             connection.setRequestProperty("Accept", "application/vnd.github+json")
             connection.setRequestProperty("User-Agent", "Echinos")
-            val code = connection.responseCode
-            if (code == HttpURLConnection.HTTP_OK) {
-                parse(connection.inputStream.use { it.readBytes() }.decodeToString())
-            } else {
-                Log.w(TAG, "GitHub answered $code")
-                ReleaseAnswer.Refused
+            when (val code = connection.responseCode) {
+                HttpURLConnection.HTTP_OK -> parse(connection.inputStream.use { it.readBytes() }.decodeToString())
+                HttpURLConnection.HTTP_NOT_FOUND -> ReleaseAnswer.NothingPublished.also { Log.w(TAG, "There is no release") }
+                else -> ReleaseAnswer.Refused.also { Log.w(TAG, "GitHub answered $code") }
             }
         } catch (e: Exception) {
             // Whatever goes wrong, also where a phone lets the user take the internet away from an app (SecurityException):
@@ -96,7 +97,7 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
         (0 until assets.length()).mapNotNull { releaseOf(assets.getJSONObject(it)) }
             .maxWithOrNull { a, b -> compareNumbers(versionNumbers(a.version)!!, versionNumbers(b.version)!!) }
             ?.let { ReleaseAnswer.Published(it) }
-            ?: ReleaseAnswer.Refused.also { Log.w(TAG, "The release has no APK for this build") }
+            ?: ReleaseAnswer.NothingPublished.also { Log.w(TAG, "The release has no APK for this build") }
     } catch (e: JSONException) {
         Log.w(TAG, "GitHub's answer cannot be read", e)
         ReleaseAnswer.Refused

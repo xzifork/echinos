@@ -43,6 +43,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -205,9 +206,9 @@ fun HomeScreen(
         LeaveKeyboardAndPanel(openSearch, listOf(listState, resultsState), actions.search.onChange)
     }
     val readingNotice = state.readingNotice.takeUnless { items.isNullOrEmpty() }
-    // During a search the results need the room; one card above the list is enough, unless the user asked for both.
+    // During a search the results need the room. An update the user has not asked for waits behind the other card.
     val showsUpdateCard = update.showsCard && items != null && !isSearching &&
-        (readingNotice == null || update.isCardAskedFor)
+        (readingNotice == null || update.isCardAskedFor || update.status !is UpdateStatus.Available)
     BoxWithConstraints(
         modifier
             .fillMaxSize()
@@ -438,6 +439,8 @@ private fun MoreMenu(
                 enabled = status !is UpdateStatus.Downloading && update.isButtonEnabled(canInstall),
                 detail = detail,
                 accented = status != UpdateStatus.None,
+                // Off, but there to be read.
+                disabledTextColor = if (status is UpdateStatus.Downloading) colors.fadedInk else colors.disabled,
             ) {
                 onOpenChange(false)
                 when (status) {
@@ -459,6 +462,7 @@ private fun MoreMenuItem(
     enabled: Boolean = true,
     detail: String? = null,
     accented: Boolean = false,
+    disabledTextColor: Color = EchinosTheme.colors.disabled,
     onClick: () -> Unit,
 ) {
     val colors = EchinosTheme.colors
@@ -469,7 +473,7 @@ private fun MoreMenuItem(
                 val style = EchinosTheme.type.body
                 Text(text, style = if (accented && enabled) style.copy(fontWeight = FontWeight.Bold) else style)
                 if (detail != null) {
-                    Text(detail, style = EchinosTheme.type.meta, color = if (enabled) colors.fadedInk else colors.disabled)
+                    Text(detail, style = EchinosTheme.type.meta, color = if (enabled) colors.fadedInk else disabledTextColor)
                 }
             }
         },
@@ -479,7 +483,7 @@ private fun MoreMenuItem(
         colors = MenuDefaults.itemColors(
             textColor = color,
             leadingIconColor = color,
-            disabledTextColor = colors.disabled,
+            disabledTextColor = disabledTextColor,
             disabledLeadingIconColor = colors.disabled,
         ),
         modifier = Modifier.testTag(tag),

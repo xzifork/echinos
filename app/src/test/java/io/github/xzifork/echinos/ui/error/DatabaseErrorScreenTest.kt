@@ -23,6 +23,7 @@ import io.github.xzifork.echinos.data.update.UpdateState
 import io.github.xzifork.echinos.data.update.UpdateStatus
 import io.github.xzifork.echinos.testutil.appRelease
 import io.github.xzifork.echinos.testutil.updateActions
+import io.github.xzifork.echinos.ui.components.AppButtonTestTags
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
 import io.github.xzifork.echinos.ui.update.UpdateTestTags
 import org.junit.Assert.assertEquals
@@ -120,7 +121,10 @@ class DatabaseErrorScreenTest {
             "Waiting for internet: 12\u00A0MB of 33\u00A0MB", "Cancel", "cancel",
         )
         assertStep(UpdateState(UpdateStatus.Ready(release)), "Version 0.5.0 is ready to install.", "Install", "install")
+        assertStep(UpdateState(UpdateStatus.Ready(release), isChecking = true), "Version 0.5.0 is ready to install.", "Install")
+        composeRule.onNodeWithTag(AppButtonTestTags.BUSY, useUnmergedTree = true).assertExists()
         assertStep(UpdateState(UpdateStatus.NotUpdated(release)), "Not updated.", "Install", "install")
+        composeRule.onNodeWithTag(AppButtonTestTags.BUSY, useUnmergedTree = true).assertDoesNotExist()
         assertStep(
             failed(UpdateFailure.NoInternet),
             "Couldn't download the update. Check the internet connection, then try again.", "Try again", "update",

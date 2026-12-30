@@ -62,16 +62,17 @@ class GitHubReleasesTest {
     }
 
     @Test
-    fun aReleaseWithoutThisBuildsApk_isNoAnswer() = assertEquals(ReleaseAnswer.Refused, ask(answer(asset("Echinos-0.5.0.zip"))))
+    fun aReleaseWithoutThisBuildsApk_isNone() =
+        assertEquals(ReleaseAnswer.NothingPublished, ask(answer(asset("Echinos-0.5.0.zip"))))
 
     /** Without GitHub's SHA-256 the file could not be checked. */
     @Test
-    fun anApkWithoutASha256_isNoAnswer() =
-        assertEquals(ReleaseAnswer.Refused, ask(answer(asset("Echinos-0.5.0.apk", digest = null))))
+    fun anApkWithoutASha256_isNone() =
+        assertEquals(ReleaseAnswer.NothingPublished, ask(answer(asset("Echinos-0.5.0.apk", digest = null))))
 
     @Test
-    fun anApkWithAnotherDigest_isNoAnswer() =
-        assertEquals(ReleaseAnswer.Refused, ask(answer(asset("Echinos-0.5.0.apk", digest = "md5:abc"))))
+    fun anApkWithAnotherDigest_isNone() =
+        assertEquals(ReleaseAnswer.NothingPublished, ask(answer(asset("Echinos-0.5.0.apk", digest = "md5:abc"))))
 
     @Test
     fun brokenJson_isNoAnswer() = assertEquals(ReleaseAnswer.Refused, ask("<html>"))
@@ -80,7 +81,7 @@ class GitHubReleasesTest {
     fun tooManyRequests_isNoAnswer() = assertEquals(ReleaseAnswer.Refused, ask("{}", code = 403))
 
     @Test
-    fun noRelease_isNoAnswer() = assertEquals(ReleaseAnswer.Refused, ask("{}", code = 404))
+    fun noRelease_isNone() = assertEquals(ReleaseAnswer.NothingPublished, ask("{}", code = 404))
 
     @Test
     fun aServerThatIsNotThere_isUnreachable() {

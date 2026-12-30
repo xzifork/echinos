@@ -186,7 +186,7 @@ class AppUpdaterTest {
 
     @Test
     fun withoutAnAnswer_nothingShows_andTheNextOpeningAsksAgain() {
-        listOf(ReleaseAnswer.Unreachable, ReleaseAnswer.Refused).forEachIndexed { index, answer ->
+        listOf(ReleaseAnswer.Unreachable, ReleaseAnswer.Refused, ReleaseAnswer.NothingPublished).forEachIndexed { index, answer ->
             published = answer
             open()
             assertEquals(UpdateState(installedVersion = "0.4.0"), state)
@@ -304,6 +304,38 @@ class AppUpdaterTest {
         updater.onStop()
         open()
         assertTrue(state.showsCard)
+    }
+
+    /** × on a result is for now only: the user asked for this update. */
+    @Test
+    fun aClosedResult_comesBackAtTheNextOpening() {
+        fun closeAndReopen() {
+            updater.closeCard()
+            assertFalse(state.showsCard)
+            updater.onStop()
+            open(isOpening = false)
+            assertFalse(state.showsCard)
+            updater.onStop()
+            open()
+            assertTrue(state.showsCard)
+        }
+        openWithADownload()
+        downloads.state = DownloadState.Failed(isOutOfSpace = false)
+        pass(Duration.ofSeconds(1))
+        assertTrue(state.status is UpdateStatus.Failed)
+        closeAndReopen()
+
+        updater.update()
+        settle()
+        finishDownload()
+        closeAndReopen()
+
+        updater.install()
+        settle()
+        updater.onFileTaken()
+        updater.onNotUpdated()
+        closeAndReopen()
+        assertEquals(UpdateStatus.Ready(appRelease("0.5.0")), state.status)
     }
 
     @Test
@@ -646,12 +678,18 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun install_goesAhead_whenGitHubCannotBeReached() {
+    fun install_goesAhead_whenGitHubCannotBeReached_orRefusesToAnswer() {
         openReady()
-        published = ReleaseAnswer.Unreachable
-        updater.install()
-        settle()
-        assertEquals(downloads.uri, state.fileToInstall)
+        listOf(ReleaseAnswer.Unreachable, ReleaseAnswer.Refused).forEach { answer ->
+            published = answer
+            val hashes = downloads.hashes
+            updater.install()
+            settle()
+            assertEquals("$answer", downloads.uri, state.fileToInstall)
+            assertNull(state.dialog)
+            assertEquals("The file is checked all the same", hashes + 1, downloads.hashes)
+            updater.onFileTaken()
+        }
     }
 
     @Test
@@ -689,9 +727,9 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun install_doesNotGoAhead_whenGitHubRefusesToAnswer() {
+    fun install_doesNotGoAhead_whenNothingIsPublished() {
         openReady()
-        published = ReleaseAnswer.Refused
+        published = ReleaseAnswer.NothingPublished
         updater.install()
         settle()
         assertNull(state.fileToInstall)

@@ -54,7 +54,7 @@ data class UpdateState(
     val status: UpdateStatus = UpdateStatus.None,
     /** The card belongs above the list: since the app was opened, or since the user asked. */
     val showsCard: Boolean = false,
-    /** The user asked, so the card shows beside the Google Play services card, too. */
+    /** The user asked, so "Update available" shows beside the Google Play services card, too. */
     val isCardAskedFor: Boolean = false,
     /** The menu was not opened since this version is known. */
     val isUnseen: Boolean = false,

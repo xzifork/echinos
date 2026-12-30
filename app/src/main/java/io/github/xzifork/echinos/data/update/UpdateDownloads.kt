@@ -64,7 +64,7 @@ open class UpdateDownloads(private val context: Context) {
         val file = ParcelFileDescriptor.AutoCloseInputStream(service.openDownloadedFile(id))
         DigestInputStream(file, digest).use { input ->
             val buffer = ByteArray(64 * 1024)
-            while (input.read(buffer) >= 0) Unit
+            while (input.read(buffer) >= 0) { /* The digest takes it. */ }
         }
         FileTrees.sha256Hex(digest)
     } catch (e: Exception) {

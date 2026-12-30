@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertCountEquals
@@ -101,7 +102,7 @@ class UpdateCardTest {
         composeRule.waitForIdle()
         assertEquals(listOfNotNull(call, "close".takeIf { hasDismiss }), calls)
         val live = composeRule.onNodeWithTag(ListCardTestTags.TITLE).fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion)
-        assertEquals("TalkBack says it by itself", status is UpdateStatus.Ready, live != null)
+        assertEquals("TalkBack says it by itself", hasDismiss && status !is UpdateStatus.Available, live != null)
     }
 
     @Test
@@ -144,6 +145,11 @@ class UpdateCardTest {
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(HomeTestTags.MENU_UPDATE).assertIsNotEnabled()
         composeRule.onNodeWithTag(UpdateTestTags.BUTTON).assertIsNotEnabled()
+        val line = composeRule.onNodeWithTag(ListCardTestTags.PROGRESS).fetchSemanticsNode()
+        assertEquals(ProgressBarRangeInfo.Indeterminate, line.config[SemanticsProperties.ProgressBarRangeInfo])
+        update = update.copy(isChecking = false)
+        composeRule.waitForIdle()
+        composeRule.onAllNodesWithTag(ListCardTestTags.PROGRESS).assertCountEquals(0)
     }
 
     private fun assertShown(card: Boolean, dot: Boolean) {
@@ -181,13 +187,19 @@ class UpdateCardTest {
     }
 
     @Test
-    fun besideTheGooglePlayServicesCard_onlyWhenAskedFor() {
+    fun besideTheGooglePlayServicesCard_anUpdateOnlyWhenAskedFor_andWhatFollowsAlways() {
         home = home.copy(readingNotice = ReadingState.NEEDS_INTERNET)
         show()
         assertShown(card = false, dot = true)
         update = available.copy(isCardAskedFor = true)
         assertShown(card = true, dot = false)
         composeRule.onNodeWithTag(HomeTestTags.READING_NOTICE).assertExists()
+        listOf(
+            UpdateStatus.Downloading(release), failed(UpdateFailure.NoInternet), UpdateStatus.Ready(release), UpdateStatus.NotUpdated(release),
+        ).forEach {
+            update = available.copy(status = it)
+            assertShown(card = true, dot = false)
+        }
     }
 
     private fun assertEntry(status: UpdateStatus, vararg texts: String, call: String?) {

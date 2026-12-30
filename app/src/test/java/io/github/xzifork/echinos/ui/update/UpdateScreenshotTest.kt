@@ -130,6 +130,7 @@ class UpdateScreenshotTest {
         "card_downloading" to { Home(downloading) },
         "card_waiting" to { Home(waiting) },
         "card_ready" to { Home(ready) },
+        "card_ready_checking" to { Home(ready.copy(isChecking = true)) },
         "card_ready_while_saving" to { Home(ready, canInstall = false) },
         "card_not_updated" to { Home(available.copy(status = UpdateStatus.NotUpdated(release))) },
         "card_failed_no_internet" to { Home(failed(UpdateFailure.NoInternet)) },
@@ -162,13 +163,14 @@ class UpdateScreenshotTest {
             "downloading" to downloading,
             "waiting" to waiting,
             "ready" to ready,
+            "ready_checking" to ready.copy(isChecking = true),
             "not_updated" to available.copy(status = UpdateStatus.NotUpdated(release)),
             "failed" to failed(UpdateFailure.NoInternet),
         )
         val copyFailed = DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_IO)
         return states.map { (name, update) ->
             "receipts_$name" to @Composable { DatabaseErrorScreen(updateActions(), update = update) }
-        } + states.filter { it.first in setOf("found", "downloading", "ready", "failed") }.map { (name, update) ->
+        } + states.filter { it.first in setOf("found", "downloading", "ready", "ready_checking", "failed") }.map { (name, update) ->
             "close_and_reopen_$name" to @Composable { DatabaseErrorScreen(updateActions(), failure = copyFailed, update = update) }
         } + states.take(4).map { (name, update) ->
             "import_$name" to @Composable {

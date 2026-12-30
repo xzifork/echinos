@@ -25,7 +25,9 @@ import io.github.xzifork.echinos.ui.theme.EchinosTheme
 import io.github.xzifork.echinos.ui.update.CheckForUpdatesButton
 import io.github.xzifork.echinos.ui.update.CheckForUpdatesWhenShown
 import io.github.xzifork.echinos.ui.update.UpdateActions
+import io.github.xzifork.echinos.ui.update.UpdateButton
 import io.github.xzifork.echinos.ui.update.button
+import io.github.xzifork.echinos.ui.update.isAskedBeforeInstall
 import io.github.xzifork.echinos.ui.update.rememberUpdateActions
 import io.github.xzifork.echinos.ui.update.updateAdvice
 import io.github.xzifork.echinos.ui.update.updateButton
@@ -84,13 +86,19 @@ fun DatabaseErrorScreen(
 ) {
     val noSpace = failure?.reason == DatabaseBackupFailure.Reason.NO_SPACE
     val step = nextStep(failure, update)
+    val isInstallNext = update.status.button == UpdateButton.INSTALL
     val updateButton: (@Composable () -> Unit)? = when {
         noSpace -> null
         update.status != UpdateStatus.None -> updateButton(
             update,
             canInstall,
             updateActions,
-            style = if (failure != null || update.status is UpdateStatus.Downloading) AppButtonStyle.Tonal else AppButtonStyle.Accent,
+            style = if (isInstallNext || (failure == null && update.status !is UpdateStatus.Downloading)) {
+                AppButtonStyle.Accent
+            } else {
+                AppButtonStyle.Tonal
+            },
+            busy = update.isAskedBeforeInstall,
         )
         failure != null || update.isNewest -> null
         else -> {
@@ -104,6 +112,7 @@ fun DatabaseErrorScreen(
             AppButton(
                 text = stringResource(R.string.database_error_close),
                 onClick = onClose,
+                style = if (isInstallNext) AppButtonStyle.Tonal else AppButtonStyle.Accent,
                 modifier = Modifier.testTag(DatabaseErrorTestTags.CLOSE),
             )
         }

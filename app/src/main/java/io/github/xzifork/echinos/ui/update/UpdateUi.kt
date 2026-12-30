@@ -90,6 +90,10 @@ val UpdateStatus.button: UpdateButton?
 fun UpdateState.isButtonEnabled(canInstall: Boolean): Boolean =
     !isChecking && (canInstall || status.button != UpdateButton.INSTALL)
 
+/** GitHub is asked after a tap on "Install", for a few seconds. */
+val UpdateState.isAskedBeforeInstall: Boolean
+    get() = isChecking && status.button == UpdateButton.INSTALL
+
 fun UpdateButton.action(actions: UpdateActions): () -> Unit = when (this) {
     UpdateButton.UPDATE, UpdateButton.TRY_AGAIN -> actions.onUpdate
     UpdateButton.CANCEL -> actions.onCancelDownload
@@ -143,13 +147,17 @@ fun versionAndSize(release: AppRelease): String =
 @Composable
 fun releaseSize(release: AppRelease): String = fileSize(LocalContext.current, release.bytes)
 
-/** The button of [state]'s status, with [style] and [size] of the place it stands in; null when the status has none. */
+/**
+ * The button of [state]'s status, with [style] and [size] of the place it stands in; null when the status has none. [busy]
+ * shows a wait that nothing else there shows.
+ */
 fun updateButton(
     state: UpdateState,
     canInstall: Boolean,
     actions: UpdateActions,
     style: AppButtonStyle = AppButtonStyle.Tonal,
     size: AppButtonSize = AppButtonSize.Regular,
+    busy: Boolean = false,
 ): (@Composable () -> Unit)? = state.status.button?.let { button ->
     {
         AppButton(
@@ -158,16 +166,27 @@ fun updateButton(
             style = style,
             size = size,
             enabled = state.isButtonEnabled(canInstall),
+            busy = busy,
+            stateDescription = if (busy) stringResource(R.string.update_checking) else null,
             modifier = Modifier.testTag(UpdateTestTags.BUTTON),
         )
     }
 }
 
-/** "Check for updates" on a screen that only an update helps, off while GitHub is asked. */
+/**
+ * "Check for updates" on a screen that only an update helps, off while GitHub is asked. [isBesideAnother]: shorter then,
+ * so the two buttons stay side by side.
+ */
 @Composable
-fun CheckForUpdatesButton(isChecking: Boolean, onCheck: () -> Unit) {
+fun CheckForUpdatesButton(isChecking: Boolean, onCheck: () -> Unit, isBesideAnother: Boolean = false) {
     AppButton(
-        text = stringResource(if (isChecking) R.string.update_checking else R.string.update_check),
+        text = stringResource(
+            when {
+                !isChecking -> R.string.update_check
+                isBesideAnother -> R.string.update_checking_short
+                else -> R.string.update_checking
+            },
+        ),
         onClick = onCheck,
         enabled = !isChecking,
         modifier = Modifier.testTag(UpdateTestTags.BUTTON),
@@ -191,8 +210,9 @@ fun UpdateCard(state: UpdateState, canInstall: Boolean, actions: UpdateActions, 
         title = updateTitle(status) ?: return,
         message = updateMessage(status),
         modifier = modifier.testTag(UpdateTestTags.CARD),
-        announced = status is UpdateStatus.Ready,
-        progress = downloading?.let { CardProgress(it.bytes?.toFloat()?.div(it.release.bytes)) },
+        announced = status is UpdateStatus.Ready || status is UpdateStatus.NotUpdated || status is UpdateStatus.Failed,
+        progress = downloading?.let { CardProgress(it.bytes?.toFloat()?.div(it.release.bytes)) }
+            ?: CardProgress(null).takeIf { state.isAskedBeforeInstall },
         onDismiss = actions.onCloseCard.takeIf { downloading == null },
         button = updateButton(state, canInstall, actions, size = AppButtonSize.Small),
     )

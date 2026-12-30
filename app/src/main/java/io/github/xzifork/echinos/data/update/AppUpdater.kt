@@ -174,7 +174,7 @@ class AppUpdater(
         val published = when (answer) {
             is ReleaseAnswer.Published -> answer.release
             ReleaseAnswer.Unreachable -> return UpdateDialog.CHECK_NO_INTERNET
-            ReleaseAnswer.Refused -> return UpdateDialog.CHECK_FAILED
+            ReleaseAnswer.Refused, ReleaseAnswer.NothingPublished -> return UpdateDialog.CHECK_FAILED
         }
         memory.checkedAt = clock.millis()
         val newer = published.takeIf { isNewerVersion(it.version, installed) }
@@ -201,10 +201,13 @@ class AppUpdater(
         _state.update { it.copy(showsCard = true, isCardAskedFor = true) }
     }
 
-    /** ×: this version's card stays away until the user asks, and an "Install" just tapped goes no further. */
+    /**
+     * ×: the card goes until the user asks or, once the update went any further, until the next opening. An "Install" just
+     * tapped goes no further.
+     */
     fun closeCard() {
         cancelInstallation()
-        memory.closedVersion = status.release?.version
+        if (status is UpdateStatus.Available) memory.closedVersion = status.release?.version
         _state.update { it.copy(showsCard = false, isCardAskedFor = false) }
     }
 
@@ -351,11 +354,12 @@ class AppUpdater(
         }
         _state.update { it.copy(isChecking = true) }
         startTask(TaskKind.INSTALLATION) {
-            // Without internet a downloaded update can still be installed.
-            val failure = learn(ask(INSTALL_ANSWER_LIMIT))?.takeIf { it != UpdateDialog.CHECK_NO_INTERNET }
+            // Without an answer a downloaded update can still be installed, but not when GitHub says that none is published.
+            val answer = ask(INSTALL_ANSWER_LIMIT)
+            val failure = learn(answer)
             val id = memory.downloadId
             when {
-                failure != null -> _state.update { it.copy(dialog = failure) }
+                answer == ReleaseAnswer.NothingPublished -> _state.update { it.copy(dialog = failure) }
                 status.release == null -> sayNewest()
                 id != null && hasRightFile(id, release) -> {
                     status = UpdateStatus.Ready(release)

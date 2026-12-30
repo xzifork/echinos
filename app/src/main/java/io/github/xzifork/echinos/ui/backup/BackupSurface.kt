@@ -432,7 +432,7 @@ private fun ImportErrorContent(
     val updateButton: (@Composable () -> Unit)? = when {
         !isNewer || update.isNewest -> null
         release == null -> {
-            { CheckForUpdatesButton(update.isChecking, onCheckForUpdates) }
+            { CheckForUpdatesButton(update.isChecking, onCheckForUpdates, isBesideAnother = true) }
         }
         else -> {
             {

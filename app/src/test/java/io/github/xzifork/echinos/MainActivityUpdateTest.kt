@@ -156,13 +156,14 @@ class MainActivityUpdateTest {
     }
 
     private fun awaitTheInstaller() {
-        var started: Intent? = null
-        composeRule.waitUntil(10_000) { nextStarted()?.also { started = it } != null }
+        var next: Intent? = null
+        composeRule.waitUntil(10_000) { nextStarted()?.also { next = it } != null }
+        val started = checkNotNull(next)
         @Suppress("DEPRECATION")
-        assertEquals(Intent.ACTION_INSTALL_PACKAGE, started!!.action)
-        assertEquals("application/vnd.android.package-archive", started!!.type)
-        assertEquals(app.downloads.uri, started!!.data)
-        assertTrue(started!!.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        assertEquals(Intent.ACTION_INSTALL_PACKAGE, started.action)
+        assertEquals("application/vnd.android.package-archive", started.type)
+        assertEquals(app.downloads.uri, started.data)
+        assertTrue(started.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
     }
 
     @Test
@@ -335,7 +336,7 @@ class MainActivityUpdateTest {
         app.docs.file(file).writeBytes(zipBytes(items))
         val picker = tapImport()
         scenario.onActivity { shadowOf(it).receiveResult(picker, Activity.RESULT_OK, Intent().setData(file)) }
-        awaitText("It was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
+        awaitText("The file was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
         assertEquals(1, app.questions.get())
         tapButton("Update")
         composeRule.onAllNodesWithTag(BackupTestTags.SURFACE).assertCountEquals(0)
