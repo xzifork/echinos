@@ -243,6 +243,8 @@ end_app() {
 
 # Version 0.4.0 as after its installation, with the receipts, Android's switch on, and no download.
 start_again() {
+  # Android's log of the whole scenario.
+  adb logcat -G 16M
   adb shell am force-stop "$APP"
   # Only an emulator installs an older version over a newer one.
   adb install -r -d "$UPDATES/Echinos-0.4.0.apk"

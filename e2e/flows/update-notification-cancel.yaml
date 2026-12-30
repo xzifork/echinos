@@ -12,8 +12,14 @@ appId: ${APP}
       - tapOn: .*Echinos ${VERSION}.*
 - waitForAnimationToEnd
 - takeScreenshot: notification-unfolded
-- tapOn: (?i)Cancel
-- waitForAnimationToEnd
+# Android 17 misses a tap while the notification draws its progress anew.
+- repeat:
+    times: 5
+    while:
+      visible: (?i)Cancel
+    commands:
+      - tapOn: (?i)Cancel
+      - waitForAnimationToEnd
 - takeScreenshot: notification-gone
 - pressKey: Back
 - extendedWaitUntil:
