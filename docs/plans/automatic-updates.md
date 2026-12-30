@@ -23,7 +23,7 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
   - The card says "Downloading update" with the progress, or "Waiting for internet" while there is none, and has **Cancel** instead of ×. Until the first bytes arrive it shows no numbers; at the end it stays full until the file is checked, a moment.
   - While data arrives, Android shows its own notification, also with **Cancel**; a tap on it opens the app. After either **Cancel** the card says "Update available".
   - When it is done, the card says "Ready to install", with **Install** and **×**; if the app was closed, at the next opening.
-- **Install (08, 09)**: only after a tap on **Install**, today or another day. The app first asks GitHub for a few seconds whether this is still the newest version; meanwhile the button is off and the card's line moves. If a newer one exists, the card offers that one; if the version was withdrawn, the card goes and the app says "You have the newest version". Then Android asks "Do you want to update this app?" and ends with "App installed." and **Open**. **Install**, also in ⋮, is off while a receipt is being saved or an export or import runs, because installing closes the app.
+- **Install (08, 09)**: only after a tap on **Install**, today or another day. The app first asks GitHub for a few seconds whether this is still the newest version; meanwhile the button is off and the card's line moves. If a newer one exists, the card offers that one; if the version was withdrawn, the card goes and the app says "You have the newest version". Then Android asks "Do you want to update this app?" and ends with "App installed." and **Open** (other words on some versions). **Install**, also in ⋮, is off while a receipt is being saved or an export or import runs, because installing closes the app.
 - **Failures** show in the card and change nothing. At the next opening a failed download is "Update available" again, and "Not updated" is "Ready to install" again.
 
 | What happened | Card |
@@ -80,6 +80,7 @@ The first needs the least code and the fewest permissions, and Android shows ope
 - **GitHub**, tried with release 0.3.0: the latest release is readable by everyone and names each APK with its size and SHA-256; a cut-off download can continue; pre-releases never count as the latest. 60 requests an hour are allowed per IP address, which phones on mobile data may share.
 - **Signal's** website APK is downloaded the same way, but hidden and only over Wi-Fi.
 - **Google's libraries**: two contain code that connects to the internet: the telemetry sender, which the app already unregisters, and the ML Kit model downloader, which it does not use. Until now the missing permission stopped both.
+- **Tried in emulators**, Android 11, 14 and 17, with the release app and a stand-in for GitHub: the whole way with receipts kept, also after a restart; lost internet, a changed file, another key, a refused installer, the app ended by Android. After lost internet the download goes on by itself with the rest of the file, within about a minute.
 - **Not tried on a phone**: any of this. Phone makers may change the download service, its notification and the installer.
 
 ## Data safety

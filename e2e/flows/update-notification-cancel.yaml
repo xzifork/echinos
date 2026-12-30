@@ -12,7 +12,7 @@ appId: ${APP}
       - tapOn: .*Echinos ${VERSION}.*
 - waitForAnimationToEnd
 - takeScreenshot: notification-unfolded
-# Android 17 misses a tap while the notification draws its progress anew.
+# Android 17 sometimes misses the tap.
 - repeat:
     times: 5
     while:
