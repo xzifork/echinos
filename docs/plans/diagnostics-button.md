@@ -1,5 +1,3 @@
-Draft — not approved
-
 # Diagnostics button
 
 A user who corrected a wrong value can report it by e-mail. The app fills in the mail; the user sends it from their own mail app. No server, no new permission, and the app itself still sends nothing, so the network rule stays as it is.
