@@ -1,4 +1,4 @@
-# Receipt Vault
+# Echinos
 
 A fully offline Android receipt vault: scan or import receipt photos and keep the images on the phone, in app-private storage; a copy goes to the gallery only when you ask for one. The text is read on the phone: shop name, date and total are filled in by rules and can be corrected. Receipts can be searched by shop name, note, total and any word in the text, and filtered by date and total. Receipts and your corrections can be exported to a ZIP file and imported back.
 
@@ -8,11 +8,11 @@ A fully offline Android receipt vault: scan or import receipt photos and keep th
 
 ## Download and install
 
-Releases are published on this repository's **Releases** page as `ReceiptVault-<version>.apk`, and as `ReceiptVault-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every release is signed with the same key, so a newer release installs over the older one and keeps your receipts. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
+Releases are published on this repository's **Releases** page as `Echinos-<version>.apk`, and as `Echinos-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every Echinos release is signed with the same key, so a newer release installs over the older one and keeps your receipts. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
 
 ## Test builds
 
-Every pull request and every merge to `main` is built by GitHub Actions into the test app "Receipt Vault Debug": a separate app next to Receipt Vault, with its own receipts and its own gallery album ("Receipt Vault Debug"). To install one, open the latest green **Android CI** run in the **Actions** tab and tap the artifact `ReceiptVault-debug-runN-xxxxxxx.apk` (the APK itself, not a zip). The `screenshots-…` artifact on the same page holds the screenshot tests' images (zip). The APK is kept for 5 days, the screenshots for 30.
+Every pull request and every merge to `main` is built by GitHub Actions into the test app "Echinos Debug": a separate app next to Echinos, with its own receipts and its own gallery album ("Echinos Debug"). To install one, open the latest green **Android CI** run in the **Actions** tab and tap the artifact `Echinos-debug-runN-xxxxxxx.apk` (the APK itself, not a zip). The `screenshots-…` artifact on the same page holds the screenshot tests' images (zip). The APK is kept for 5 days, the screenshots for 30.
 
 ## Development
 
@@ -26,10 +26,10 @@ Development rules are in [CLAUDE.md](CLAUDE.md), and the procedures for plans, r
 
 ## License
 
-Receipt Vault is licensed under the GNU General Public License, version 3 or (at your option) any later version (`GPL-3.0-or-later`), with an additional permission under GPLv3 section 7 for the Google ML Kit and Google Play services libraries it uses. The full license text is in [LICENSE](LICENSE).
+Echinos is licensed under the GNU General Public License, version 3 or (at your option) any later version (`GPL-3.0-or-later`), with an additional permission under GPLv3 section 7 for the Google ML Kit and Google Play services libraries it uses. The full license text is in [LICENSE](LICENSE).
 
 ```text
-Copyright (C) 2026 The Receipt Vault authors
+Copyright (C) 2026 The Echinos authors
 
 This program is free software; you can redistribute it and/or modify it
 under the terms of the GNU General Public License as published by the Free

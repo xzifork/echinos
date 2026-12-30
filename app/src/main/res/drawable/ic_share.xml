@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "share" stroke icon (three linked nodes, Android's share symbol), drawn in the style of Receipt Vault's other
+<!-- "share" stroke icon (three linked nodes, Android's share symbol), drawn in the style of Echinos's other
      icons. Tinted by the composable that shows it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

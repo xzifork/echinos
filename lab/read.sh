@@ -1,7 +1,7 @@
 #!/bin/bash
 # read.sh PHOTOS OUT: starts an emulator, reads every photo in the app, saves the words.
 export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-A="$ANDROID_HOME/platform-tools/adb"; PK=com.receiptvault.app.debug; D=/sdcard/Android/data/$PK/files/ocr
+A="$ANDROID_HOME/platform-tools/adb"; PK=io.github.xzifork.echinos.debug; D=/sdcard/Android/data/$PK/files/ocr
 echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n t -k "system-images;android-30;aosp_atd;x86_64" > /dev/null
 printf 'disk.dataPartition.size=6G\n' >> "$ANDROID_AVD_HOME"/t.avd/config.ini || true
 "$ANDROID_HOME/emulator/emulator" -avd t -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > emulator.log 2>&1 &
@@ -11,7 +11,7 @@ for i in 1 2 3 4 5; do "$A" install -r -g app/build/outputs/apk/noGooglePlay/deb
 "$A" shell pm path $PK > /dev/null || exit 1
 "$A" push "$1" /data/local/tmp/ocr > /dev/null
 "$A" shell "mkdir -p $D; cp /data/local/tmp/ocr/* $D/; rm -rf /data/local/tmp/ocr; chmod 666 $D/*; chmod 777 $D"
-go() { "$A" shell am start -n $PK/com.receiptvault.app.OcrActivity; }
+go() { "$A" shell am start -n $PK/io.github.xzifork.echinos.OcrActivity; }
 go
 last=-1
 for i in $(seq 400); do

@@ -2,7 +2,7 @@
 # run.sh CHECKOUT OUT WORDS... : reads the words with the rules of CHECKOUT (a folder with this repository) and writes OUT.
 # Needs the libraries of an earlier Gradle build (~/.gradle).
 set -e
-here=$(cd "$(dirname "$0")" && pwd); src="$1/app/src/main/java/com/receiptvault/app/data"; out=$(realpath -m "$2"); shift 2
+here=$(cd "$(dirname "$0")" && pwd); src="$1/app/src/main/java/io/github/xzifork/echinos/data"; out=$(realpath -m "$2"); shift 2
 unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
 jars=~/.gradle/caches/modules-2/files-2.1
 newest() { ls "$jars/$1/$2"/*/*/"$2"-[0-9.]*.jar | grep -v sources | sort -V | tail -1; }

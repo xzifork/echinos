@@ -1,10 +1,10 @@
 # Notes for training the real model
 
-What was agreed or found while testing whether a small model is worth it. The owner trains the real model; the study itself is in `receipt-photos` and need not be kept as a base. The figures are in `RESULTS.md`.
+What was agreed or found while testing whether a small model is worth it. The owner trains the real model; the study itself is in `echinos-photos` and need not be kept as a base. The figures are in `RESULTS.md`.
 
 ## What the study found (names only, 27 December 2026)
 
-Scored on shops that were not trained on. "?" is set so that about 10 % of the photos show a wrong name without it. Details: `results/2026-12-27-small-model/report.md` in `receipt-photos`.
+Scored on shops that were not trained on. "?" is set so that about 10 % of the photos show a wrong name without it. Details: `results/2026-12-27-small-model/report.md` in `echinos-photos`.
 
 | % of 2,486 photos | Right without "?" | Right in all | Size (int8) |
 |---|---|---|---|

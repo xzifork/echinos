@@ -1,0 +1,367 @@
+package io.github.xzifork.echinos.ui
+
+import androidx.activity.ComponentActivity
+import androidx.activity.ComponentDialog
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.xzifork.echinos.testutil.homeActions
+import io.github.xzifork.echinos.testutil.tapOutsideTheLatestDialog
+import io.github.xzifork.echinos.ui.ShownValues
+import io.github.xzifork.echinos.ui.components.AppSnackbarTestTags
+import io.github.xzifork.echinos.ui.home.HomeScreen
+import io.github.xzifork.echinos.ui.home.HomeTestTags
+import io.github.xzifork.echinos.ui.home.HomeUiState
+import io.github.xzifork.echinos.ui.theme.EchinosTheme
+import io.github.xzifork.echinos.ui.trash.TrashRow
+import io.github.xzifork.echinos.ui.trash.TrashScreen
+import io.github.xzifork.echinos.ui.trash.TrashTestTags
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
+
+/**
+ * What you see is what you tap, for what is drawn over a screen: a tap on a message never presses what is beneath it,
+ * a sheet that is sliding away no longer reacts, the second tap of the double tap that opened a sheet or a dialog
+ * neither closes it again nor presses one of its buttons (while Back closes either at once), and a drag on a list goes
+ * on when the list's rows change under it.
+ */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w411dp-h891dp")
+class OverlayTapTest {
+
+    @get:Rule
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    private val calls = mutableListOf<String>()
+
+    private fun frames(n: Int) = repeat(n) { composeRule.mainClock.advanceTimeByFrame() }
+
+    /** The window (the app's own, a sheet's) whose content holds [tag]. */
+    private fun windowOf(tag: String): SemanticsNodeInteraction =
+        composeRule.onNode(isRoot() and hasAnyDescendant(hasTestTag(tag)))
+
+    // --- Messages ---
+
+    private fun trashRow(id: Long) = TrashRow(
+        receipt = ReceiptRow(
+            id = id,
+            addedAtMillis = 1_795_000_000_000,
+            values = ShownValues("Shop $id", "$1.00"),
+            status = null,
+            isRead = true,
+            pageCount = 1,
+            thumbnail = null,
+            note = null,
+            uuid = "uuid-$id",
+        ),
+        deletedAtMillis = 1_795_800_000_000 - id,
+        daysLeft = 20,
+    )
+
+    private val trashRows = (1L..12L).map { id ->
+        trashRow(id)
+    }
+
+    private fun showTrashWithMessage(message: String, withDismissAction: Boolean) {
+        composeRule.setContent {
+            val host = remember { SnackbarHostState() }
+            LaunchedEffect(Unit) {
+                host.showSnackbar(message, withDismissAction = withDismissAction, duration = SnackbarDuration.Indefinite)
+            }
+            EchinosTheme {
+                TrashScreen(
+                    rows = trashRows,
+                    restoringIds = emptySet(),
+                    isEmptying = false,
+                    showEmptyTrashDialog = false,
+                    onBack = { calls += "back" },
+                    onRowClick = { calls += "open:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
+                    onEmptyTrashClick = { calls += "empty" },
+                    onEmptyTrashConfirm = {},
+                    onEmptyTrashDismiss = {},
+                    snackbarHostState = host,
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    @Test
+    fun aTapOnAMessage_neverReachesTheRowBeneathIt() {
+        showTrashWithMessage("Receipt restored", withDismissAction = false)
+        val text = composeRule.onNode(hasText("Receipt restored")).fetchSemanticsNode().boundsInRoot
+        val rowsBeneath = composeRule.onAllNodesWithTag(TrashTestTags.ROW).fetchSemanticsNodes()
+            .map { it.boundsInRoot }.filter { !it.intersect(text).isEmpty }
+        assertTrue("A row lies beneath the message", rowsBeneath.isNotEmpty())
+
+        // On its text, and on its body's free space at the end.
+        composeRule.onRoot().performTouchInput {
+            click(text.center)
+            click(Offset(text.right + 8f, text.center.y))
+        }
+        composeRule.waitForIdle()
+
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun aMessagesCloseButton_stillDismissesIt() {
+        showTrashWithMessage("Couldn't restore the receipt. Try again.", withDismissAction = true)
+        composeRule.onNodeWithTag(AppSnackbarTestTags.DISMISS).performClick()
+        composeRule.waitForIdle()
+
+        composeRule.onAllNodesWithTag(AppSnackbarTestTags.DISMISS).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    // --- Dialogs ---
+
+    private var emptyTrashDialog by mutableStateOf(false)
+
+    /** The trash, whose "Empty trash" asks first; the question's buttons and its dismissal are recorded. */
+    private fun showTrashThatAsksToEmpty() {
+        composeRule.setContent {
+            EchinosTheme {
+                TrashScreen(
+                    rows = trashRows,
+                    restoringIds = emptySet(),
+                    isEmptying = false,
+                    showEmptyTrashDialog = emptyTrashDialog,
+                    onBack = { calls += "back" },
+                    onRowClick = { calls += "open:$it" },
+                    onRestore = { calls += "restore:${it.id}" },
+                    onEmptyTrashClick = {
+                        calls += "empty"
+                        emptyTrashDialog = true
+                    },
+                    onEmptyTrashConfirm = { calls += "confirm" },
+                    onEmptyTrashDismiss = {
+                        calls += "dismiss"
+                        emptyTrashDialog = false
+                    },
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    private fun emptyTrashButton() = composeRule.onNodeWithTag(TrashTestTags.EMPTY_TRASH).fetchSemanticsNode().boundsInRoot.center
+
+    private fun dialogShown() = composeRule.onAllNodesWithTag(TrashTestTags.EMPTY_DIALOG).fetchSemanticsNodes().size == 1
+
+    @Test
+    fun aDoubleTapOnEmptyTrash_leavesTheQuestionOpen() {
+        showTrashThatAsksToEmpty()
+        val point = emptyTrashButton()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onRoot().performTouchInput { click(point) }
+        frames(6)
+        assertTrue(dialogShown())
+        // The second tap lands outside the question (above it, where Empty trash is).
+        composeRule.tapOutsideTheLatestDialog()
+        frames(2)
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals(listOf("empty"), calls)
+        assertTrue(dialogShown())
+    }
+
+    @Test
+    fun aTapOutsideTheQuestionAMomentAfterItOpened_closesIt() {
+        showTrashThatAsksToEmpty()
+        val point = emptyTrashButton()
+        composeRule.onRoot().performTouchInput { click(point) }
+        composeRule.waitForIdle()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.mainClock.advanceTimeBy(400)
+
+        composeRule.tapOutsideTheLatestDialog()
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals(listOf("empty", "dismiss"), calls)
+        assertFalse(dialogShown())
+    }
+
+    @Test
+    fun aTapOnTheQuestionsButtonsRightAfterItOpened_doesNothing_andOneAMomentLaterWorks() {
+        showTrashThatAsksToEmpty()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().performTouchInput { click(emptyTrashButton()) }
+        frames(8)
+
+        composeRule.onNodeWithTag(TrashTestTags.EMPTY_DIALOG_CONFIRM).performTouchInput { click() }
+        frames(2)
+        composeRule.onNodeWithTag(TrashTestTags.EMPTY_DIALOG_CANCEL).performTouchInput { click() }
+        frames(2)
+        assertEquals(listOf("empty"), calls)
+
+        composeRule.mainClock.advanceTimeBy(400)
+        composeRule.onNodeWithTag(TrashTestTags.EMPTY_DIALOG_CONFIRM).performTouchInput { click() }
+        frames(2)
+        assertEquals(listOf("empty", "confirm"), calls)
+    }
+
+    @Test
+    fun backRightAfterTheQuestionOpened_closesIt() {
+        showTrashThatAsksToEmpty()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onRoot().performTouchInput { click(emptyTrashButton()) }
+        frames(3)
+
+        latestDialogBack()
+        frames(2)
+
+        assertEquals(listOf("empty", "dismiss"), calls)
+    }
+
+    /** Back, as the system sends it to the newest dialog or sheet window (which has its own Back dispatcher). */
+    private fun latestDialogBack() {
+        val dialog = checkNotNull(ShadowDialog.getLatestDialog() as? ComponentDialog) { "No dialog is showing" }
+        composeRule.runOnUiThread { dialog.onBackPressedDispatcher.onBackPressed() }
+    }
+
+    // --- Lists ---
+
+    @Test
+    fun aDragOnTheTrashList_goesOnWhenARowDisappearsUnderIt() {
+        var rows by mutableStateOf((1L..20L).map { id ->
+            trashRow(id)
+        })
+        composeRule.setContent {
+            EchinosTheme {
+                TrashScreen(
+                    rows = rows,
+                    restoringIds = emptySet(),
+                    isEmptying = false,
+                    showEmptyTrashDialog = false,
+                    onBack = {}, onRowClick = { calls += "open:$it" }, onRestore = { calls += "restore:${it.id}" },
+                    onEmptyTrashClick = {}, onEmptyTrashConfirm = {}, onEmptyTrashDismiss = {},
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        // Where the fifth row is (found by its Restore, which names the shop), whether on screen or not.
+        fun fifthRowTop() =
+            composeRule.onNode(hasContentDescription("Restore Shop 5")).fetchSemanticsNode().positionInRoot.y
+        val before = fifthRowTop()
+        val step = Offset(0f, -60f)
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithTag(TrashTestTags.LIST).performTouchInput { down(center); moveBy(step); moveBy(step) }
+        frames(2)
+        // Another receipt leaves the trash (restored elsewhere, or deleted for good) while the finger is still down.
+        composeRule.runOnUiThread {
+            rows = rows.dropLast(1)
+            Snapshot.sendApplyNotifications()
+        }
+        frames(2)
+        composeRule.onNodeWithTag(TrashTestTags.LIST).performTouchInput { repeat(5) { moveBy(step) }; up() }
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        // The list followed the whole drag (7 × 60 px, less the touch slop, then its fling), not only its part before
+        // the change: the fifth row has moved far up, or out of the list's view.
+        val after = composeRule.onAllNodes(hasContentDescription("Restore Shop 5")).fetchSemanticsNodes()
+            .singleOrNull()?.positionInRoot?.y
+        assertTrue("Scrolled by ${after?.let { before - it }} px", after == null || before - after > 300f)
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    // --- Sheets ---
+
+    private var scanHint by mutableStateOf(false)
+
+    private fun showHome() {
+        composeRule.setContent {
+            EchinosTheme {
+                HomeScreen(
+                    state = HomeUiState(listItems = emptyList(), showScanHint = scanHint),
+                    actions = homeActions(
+                        onScanClick = {
+                            calls += "scan"
+                            scanHint = true
+                        },
+                        onImportClick = { calls += "import" },
+                        onScanHintConfirm = { calls += "hintConfirm" },
+                        onScanHintDismiss = {
+                            calls += "hintDismiss"
+                            scanHint = false
+                        },
+                        onExportClick = { calls += "export" },
+                        onImportBackupClick = { calls += "import backup" },
+                    ),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+    }
+
+    /** The second tap of a double tap on ⋮ lands where ⋮ is: the menu stays open and none of its entries is pressed. */
+    @Test
+    fun aDoubleTapOnMore_opensTheMenu_andPressesNoEntry() {
+        showHome()
+        val more = composeRule.onNodeWithTag(HomeTestTags.MORE).fetchSemanticsNode().boundsInRoot.center
+        composeRule.mainClock.autoAdvance = false
+
+        windowOf(HomeTestTags.MORE).performTouchInput { click(more) }
+        frames(4)
+        windowOf(HomeTestTags.MORE).performTouchInput { click(more) }
+        frames(2)
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(HomeTestTags.MENU_EXPORT).fetchSemanticsNode()
+        assertEquals(emptyList<String>(), calls)
+    }
+
+    @Test
+    fun aDoubleTapOnScanTheFirstTime_neverPressesTheHintsButtons() {
+        showHome()
+        val scan = composeRule.onNodeWithTag(HomeTestTags.SCAN_FAB).fetchSemanticsNode().boundsInRoot.center
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onRoot().performTouchInput { click(scan) }
+        frames(4)
+        // Wherever the hint has come to by now, the second tap lands on one of its buttons.
+        val buttons = listOf(HomeTestTags.SCAN_HINT_OK, HomeTestTags.SCAN_HINT_NOT_NOW)
+        for (tag in buttons) {
+            composeRule.onNodeWithTag(tag).performTouchInput { click() }
+        }
+        frames(2)
+
+        composeRule.mainClock.autoAdvance = true
+        composeRule.waitForIdle()
+        assertEquals(listOf("scan"), calls)
+        composeRule.onNodeWithTag(HomeTestTags.SCAN_HINT_OK).fetchSemanticsNode()
+    }
+}

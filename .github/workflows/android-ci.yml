@@ -1,6 +1,6 @@
 name: Android CI
 
-# Builds and tests the debug app (the test app "Receipt Vault Debug") in both builds: standard (text recognition through
+# Builds and tests the debug app (the test app "Echinos Debug") in both builds: standard (text recognition through
 # Google Play services) and noGooglePlay (the model bundled). The full unit and screenshot suite runs for the standard
 # build; for both, the manifest, permissions and APK contents are checked. Only the standard debug APK is uploaded.
 # Releases are built only by release.yml; here assembleRelease is only a build check.
@@ -97,7 +97,7 @@ jobs:
           fi
           echo "file=$KEYSTORE" >> "$GITHUB_OUTPUT"
 
-      # The debug build is a separate test app (com.receiptvault.app.debug, "Receipt Vault Debug"). assembleRelease
+      # The debug build is a separate test app (io.github.xzifork.echinos.debug, "Echinos Debug"). assembleRelease
       # only checks that the release builds still build; their APKs are neither checked nor uploaded here. The full
       # unit and screenshot suite runs for the standard build; for noGooglePlay only its manifest test.
       - name: Build debug APKs + release build check + unit tests + screenshot tests
@@ -167,12 +167,12 @@ jobs:
           for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
             "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt2" dump badging "$APK" > badging.txt
             grep -E "^(package:|application-label:)" badging.txt || true
-            if ! grep -qE "^package: name='com\.receiptvault\.app\.debug' versionCode='${RUN}' versionName='run${RUN}-${SHA}'" badging.txt; then
-              echo "::error::$APK is not com.receiptvault.app.debug with versionCode ${RUN} / versionName run${RUN}-${SHA}"
+            if ! grep -qE "^package: name='io\.github\.xzifork\.echinos\.debug' versionCode='${RUN}' versionName='run${RUN}-${SHA}'" badging.txt; then
+              echo "::error::$APK is not io.github.xzifork.echinos.debug with versionCode ${RUN} / versionName run${RUN}-${SHA}"
               exit 1
             fi
-            if ! grep -qE "^application-label:'Receipt Vault Debug'$" badging.txt; then
-              echo "::error::$APK's launcher label is not 'Receipt Vault Debug'"
+            if ! grep -qE "^application-label:'Echinos Debug'$" badging.txt; then
+              echo "::error::$APK's launcher label is not 'Echinos Debug'"
               exit 1
             fi
           done
@@ -208,7 +208,7 @@ jobs:
       - name: Name the APK
         id: apk
         run: |
-          NAME="ReceiptVault-debug-run${{ github.run_number }}-${{ steps.sha.outputs.short }}.apk"
+          NAME="Echinos-debug-run${{ github.run_number }}-${{ steps.sha.outputs.short }}.apk"
           cp "$STANDARD_APK" "$NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 

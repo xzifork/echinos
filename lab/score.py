@@ -1,7 +1,7 @@
 # score.py RESULT... : counts the right values against the answers, every letter; usage: score.py <file> [<file>...]  (one version may be split over files)
 import json,re,sys,unicodedata
 from collections import Counter,defaultdict
-import os; D=os.environ.get('RECEIPT_PHOTOS','/home/user/receipt-photos')+'/'  # the checkout with the answers
+import os; D=os.environ.get('ECHINOS_PHOTOS','/home/user/echinos-photos')+'/'  # the checkout with the answers
 T=json.load(open(D+'truth.json'))
 def load(fs):
     R={}

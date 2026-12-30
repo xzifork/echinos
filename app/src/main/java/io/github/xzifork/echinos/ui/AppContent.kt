@@ -1,0 +1,286 @@
+package io.github.xzifork.echinos.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
+import androidx.navigation3.runtime.NavBackStack
+import androidx.navigation3.runtime.NavEntry
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
+import io.github.xzifork.echinos.data.DatabaseStatus
+import io.github.xzifork.echinos.ui.backup.BackupRoute
+import io.github.xzifork.echinos.ui.backup.BackupUi
+import io.github.xzifork.echinos.ui.components.LocalScreenInert
+import io.github.xzifork.echinos.ui.components.tapGuard
+import io.github.xzifork.echinos.ui.detail.DetailMode
+import io.github.xzifork.echinos.ui.detail.ReceiptDetailRoute
+import io.github.xzifork.echinos.ui.detail.ReceiptDetailViewModel
+import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
+import io.github.xzifork.echinos.ui.home.HomeRoute
+import io.github.xzifork.echinos.ui.home.HomeViewModel
+import io.github.xzifork.echinos.ui.home.ScanLauncher
+import io.github.xzifork.echinos.ui.trash.TrashRoute
+import io.github.xzifork.echinos.ui.trash.TrashViewModel
+import kotlinx.serialization.Serializable
+
+/** The receipt list. Always the bottom of the back stack. */
+@Serializable
+data object HomeKey : NavKey
+
+/**
+ * The receipt screen, opened from the list. The local row id is fine here: it only lives in the app's saved state, and
+ * is never exported or used in file names.
+ */
+@Serializable
+data class ReceiptDetailKey(val receiptId: Long) : NavKey
+
+/** The trash, opened from the list's ⋮ menu. */
+@Serializable
+data object TrashKey : NavKey
+
+/** A receipt in the trash, opened from the trash: the receipt screen in its trashed mode. */
+@Serializable
+data class TrashedReceiptKey(val receiptId: Long) : NavKey
+
+/**
+ * Opens receipt [receiptId], but only from the list: a second tap (or a tap during the transition) is ignored. Returns
+ * whether the receipt screen was added, so only a receipt that really opened loses its "New" mark.
+ */
+fun MutableList<NavKey>.openReceipt(receiptId: Long): Boolean {
+    if (lastOrNull() != HomeKey) return false
+    add(ReceiptDetailKey(receiptId))
+    return true
+}
+
+/** Opens the trash, but only from the list, so a double tap never stacks two trash screens. */
+fun MutableList<NavKey>.openTrash() {
+    if (lastOrNull() == HomeKey) add(TrashKey)
+}
+
+/** Opens receipt [receiptId] in the trash, but only from the trash: a second tap is ignored. */
+fun MutableList<NavKey>.openTrashedReceipt(receiptId: Long) {
+    if (lastOrNull() == TrashKey) add(TrashedReceiptKey(receiptId))
+}
+
+/**
+ * Closes [key] only if it is still on top, so a write finishing while Back is pressed never pops twice. Returns whether
+ * it closed.
+ */
+fun MutableList<NavKey>.close(key: NavKey): Boolean {
+    if (size <= 1 || lastOrNull() != key) return false
+    removeAt(lastIndex)
+    return true
+}
+
+/**
+ * The activity's whole content: the database status decides between nothing (opening), the screens, and the
+ * database-error screen (after a failed safety copy, its button and Back then call [onCloseApp]).
+ *
+ * - The back stack is created first, outside the status check, so after process death it is restored on the very
+ *   first frame whatever the status is. The screens (and so every database query) exist only while Ready.
+ * - [homeViewModel] is the activity-scoped instance, passed into the list entry explicitly: viewModel() inside an
+ *   entry would create a second, entry-scoped instance that never sees a scan or picker result delivered to the
+ *   activity. It also shows "Moved to trash" when a receipt screen closes because Room reports its receipt in the
+ *   trash.
+ * - The receipt screen's and the trash's view models are entry-scoped (cleared when the screen leaves the back
+ *   stack) and get a SavedStateHandle through the entry decorators.
+ * - When a receipt opened from the trash closes because it was restored, a one-shot "restored" notice is kept in
+ *   saveable state here until the trash shows "Receipt restored".
+ * - [backup]: while a backup job is not idle, its full-screen job surface is drawn above NavDisplay (no navigation key:
+ *   its state is the job's, held in the application scope). It consumes every touch, and the screens beneath are
+ *   cleared from the accessibility tree meanwhile; its BackHandler is composed after NavDisplay's, so Back never
+ *   reaches them (nor leaves the app from the list). The list's ⋮ menu starts the flows; the dialogs (no app to save or
+ *   open files) are shown by the same route.
+ * - What you see is what you tap, also while one screen replaces another: see [ScreenSlide] and
+ *   [onlyTheTopScreenTakesInput]. Only dialogs and sheets ignore taps for a moment after they appear; a screen does
+ *   not.
+ * - The "New" marks live in [homeViewModel]'s saved state. A receipt restored from the trash is handed to it as soon as
+ *   the restore's result is known: a trash row's Restore reports it from the application-scope write (so also after the
+ *   trash was left), a trashed receipt's screen when Room reports the receipt out of the trash. A receipt loses its
+ *   mark only when its screen was really opened.
+ */
+@Composable
+fun AppContent(
+    databaseStatus: DatabaseStatus,
+    homeViewModel: HomeViewModel,
+    scanLauncher: ScanLauncher,
+    showPhotoPicker: () -> Unit,
+    detailViewModelFactory: (receiptId: Long, mode: DetailMode) -> ViewModelProvider.Factory,
+    trashViewModelFactory: () -> ViewModelProvider.Factory,
+    onCloseApp: () -> Unit,
+    backStack: NavBackStack<NavKey> = rememberNavBackStack(HomeKey),
+    backup: BackupUi? = null,
+) {
+    var restoredNotice by rememberSaveable { mutableStateOf(false) }
+    // Whether the receipt screen's info strip is expanded: one flag for every receipt opened from the list, so it holds
+    // across receipts, rotation and a restored process. UI state only.
+    var infoStripExpanded by rememberSaveable { mutableStateOf(false) }
+    when (databaseStatus) {
+        // Opening takes a moment on first start; show the plain background meanwhile.
+        DatabaseStatus.Opening -> Box(
+            Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background),
+        )
+        DatabaseStatus.Ready -> {
+            // Null exactly while the backup jobs are Idle; otherwise the job surface covers the screens below.
+            val backupSurface = backup?.viewModel?.dialog?.collectAsStateWithLifecycle()?.value
+            Box(Modifier.fillMaxSize()) {
+                NavDisplay(
+                    backStack = backStack,
+                    // Hidden from TalkBack while the job surface covers them (they cannot be touched either).
+                    modifier = if (backupSurface != null) Modifier.clearAndSetSemantics {} else Modifier,
+                    onBack = { backStack.lastOrNull()?.let { backStack.close(it) } },
+                    transitionSpec = { ScreenSlide.push() },
+                    popTransitionSpec = { ScreenSlide.pop() },
+                    predictivePopTransitionSpec = { ScreenSlide.pop() },
+                    entryDecorators = listOf(
+                        rememberSaveableStateHolderNavEntryDecorator(),
+                        rememberViewModelStoreNavEntryDecorator(),
+                    ),
+                    entryProvider = onlyTheTopScreenTakesInput(backStack, entryProvider {
+                        entry<HomeKey> {
+                            HomeRoute(
+                                viewModel = homeViewModel,
+                                scanLauncher = scanLauncher,
+                                showPhotoPicker = showPhotoPicker,
+                                onReceiptClick = { id -> backStack.openReceipt(id) },
+                                onTrashClick = { backStack.openTrash() },
+                                backup = backup,
+                            )
+                        }
+                        entry<ReceiptDetailKey> { key ->
+                            ReceiptDetailRoute(
+                                viewModel = viewModel<ReceiptDetailViewModel>(
+                                    factory = detailViewModelFactory(key.receiptId, DetailMode.ACTIVE),
+                                ),
+                                onBack = { backStack.close(key) },
+                                onClose = { backStack.close(key) },
+                                onMovedToTrash = homeViewModel::onMovedToTrash,
+                                onDateCorrected = homeViewModel::onDateCorrected,
+                                infoStripExpanded = infoStripExpanded,
+                                onInfoStripExpandedChange = { infoStripExpanded = it },
+                            )
+                        }
+                        entry<TrashKey> { key ->
+                            TrashRoute(
+                                viewModel = viewModel<TrashViewModel>(factory = trashViewModelFactory()),
+                                onBack = { backStack.close(key) },
+                                onReceiptClick = { id -> backStack.openTrashedReceipt(id) },
+                                showRestoredNotice = restoredNotice,
+                                onRestoredNoticeShown = { restoredNotice = false },
+                                onRestored = homeViewModel::onRestoredFromTrash,
+                            )
+                        }
+                        entry<TrashedReceiptKey> { key ->
+                            // A receipt in the trash always opens with its strip collapsed (banner and Restore in
+                            // view) and never changes the list's remembered flag; this entry's own flag survives
+                            // rotation.
+                            var trashedStripExpanded by rememberSaveable { mutableStateOf(false) }
+                            ReceiptDetailRoute(
+                                viewModel = viewModel<ReceiptDetailViewModel>(
+                                    factory = detailViewModelFactory(key.receiptId, DetailMode.TRASHED),
+                                ),
+                                onBack = { backStack.close(key) },
+                                onClose = { backStack.close(key) },
+                                onRestored = { uuid ->
+                                    restoredNotice = true
+                                    uuid?.let(homeViewModel::onRestoredFromTrash)
+                                },
+                                infoStripExpanded = trashedStripExpanded,
+                                onInfoStripExpandedChange = { trashedStripExpanded = it },
+                            )
+                        }
+                    }),
+                )
+                // Over every screen while a backup job is not idle; only while Ready, so a database that fails during an
+                // import shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
+                backup?.let { BackupRoute(it.viewModel) }
+            }
+        }
+        DatabaseStatus.Failed -> DatabaseErrorScreen()
+        is DatabaseStatus.BackupFailed -> {
+            // Back closes the app too: leaving the process alive would keep its failure pinned, and reopening from
+            // the launcher would show this screen again without trying again.
+            BackHandler(onBack = onCloseApp)
+            DatabaseErrorScreen(failure = databaseStatus.failure, onClose = onCloseApp)
+        }
+    }
+}
+
+/**
+ * The screen transitions: Android's horizontal slide, with opaque screens and no fade, so what is drawn where is what a
+ * tap there reaches.
+ * - Opening: the new screen slides in from the right, drawn above the one it covers, which stays still beneath it.
+ * - Back (a button, the system Back or a completed back gesture): the screen being left slides out to the right, drawn
+ *   above the screen returned to, which is there at once beneath it.
+ * - The back gesture's preview: the current screen follows the gesture with the same slide; a cancelled gesture brings
+ *   it back, a completed one continues as Back.
+ *
+ * Only the top screen takes input ([onlyTheTopScreenTakesInput]): the covered one and the one sliding away ignore taps.
+ */
+private object ScreenSlide {
+    private const val MILLIS = 250
+
+    fun push() = ContentTransform(slideInHorizontally(tween(MILLIS)) { it }, ExitTransition.None)
+
+    fun pop() = ContentTransform(EnterTransition.None, slideOutHorizontally(tween(MILLIS)) { it })
+}
+
+/**
+ * Wraps every screen of [provider] so that only the screen on top of [backStack] takes input, also while screens slide:
+ * - The top screen takes every tap that lands on it (an empty pointer handler, as an opaque sheet would), so no tap
+ *   falls through to a screen beneath it.
+ * - Any other screen still drawn (the one being covered by a screen sliding in, the one sliding away after Back, the
+ *   one revealed by a back gesture's preview) is inert: it consumes every pointer event, so none of its buttons,
+ *   dialogs or actions can start; it is hidden from TalkBack; and its dialogs and sheets are not shown
+ *   ([LocalScreenInert]).
+ *   Navigation 3 kept a closed screen drawn above the list and tappable during its transition (leaving the trash and
+ *   tapping the list's app-bar button hit the hidden "Empty trash"); here it is drawn but inert.
+ *
+ * A screen has no pause after it appears: a tap on it works at once.
+ */
+private fun onlyTheTopScreenTakesInput(
+    backStack: List<NavKey>,
+    provider: (NavKey) -> NavEntry<NavKey>,
+): (NavKey) -> NavEntry<NavKey> = { key ->
+    val entry = provider(key)
+    NavEntry(
+        navEntry = entry,
+        content = {
+            val onTop = backStack.lastOrNull() == key
+            Box(
+                Modifier
+                    .pointerInput(Unit) {}
+                    .then(if (onTop) Modifier else Modifier.clearAndSetSemantics {})
+                    .tapGuard(blocked = !onTop, guardOnAppear = false),
+            ) {
+                CompositionLocalProvider(LocalScreenInert provides !onTop) { entry.Content() }
+            }
+        },
+    )
+}

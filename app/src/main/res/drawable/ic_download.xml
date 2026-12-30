@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "download" stroke icon (an arrow into a tray) for Save to gallery, drawn in the style of Receipt Vault's other
+<!-- "download" stroke icon (an arrow into a tray) for Save to gallery, drawn in the style of Echinos's other
      icons. Tinted by the composable that shows it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"

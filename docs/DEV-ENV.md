@@ -45,4 +45,4 @@ If the SDK cannot be installed, rely on GitHub Actions results and confirm CI is
 
 ## Testing how receipts are read
 
-`lab/README.md` says how to measure a change to how receipts are read on 3,115 public photos; `lab/RESULTS.md` holds what was measured and tried. The data is in the private repository `xzifork/receipt-photos` (`add_repo`).
+`lab/README.md` says how to measure a change to how receipts are read on 3,115 public photos; `lab/RESULTS.md` holds what was measured and tried. The data is in the private repository `xzifork/echinos-photos` (`add_repo`).
