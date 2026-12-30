@@ -8,10 +8,13 @@ appId: ${APP}
 - assertNotVisible: (?!Shop [AB]).*, 1 page.*
 - tapOn: Shop A, .*
 - assertVisible: Page 1 of 1
+- assertVisible: Shop A
 - takeScreenshot: ${STEP}-a
 - tapOn: Back
 - tapOn: Shop B, .*
 - assertVisible: Page 1 of 1
+- assertVisible: Shop B
+- assertVisible: Typed note
 - takeScreenshot: ${STEP}-b
 - tapOn: Back
 - tapOn: More options

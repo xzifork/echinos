@@ -105,11 +105,17 @@ add_photos() {
   adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
 }
 
+# add_receipts [APP=…]: three receipts, two with typed values, one in the trash. Reading them sorts the list anew, so that
+# comes before anything there is tapped.
+add_receipts() {
+  flow add "$@"
+  if [ "$READS" = yes ]; then flow read "$@"; fi
+  flow type "$@"
+}
+
 use() {
   install "$APK"
-  flow add
-  if [ "$READS" = yes ]; then flow read; fi
-  flow type
+  add_receipts
   flow screens
 
   flow share
@@ -134,8 +140,7 @@ backup() {
   local RECEIPT_VAULT=com.receiptvault.app
   gh release download v0.3.0 -p "$RECEIPT_VAULT_APK" -D "$WORK"
   install "$WORK/$RECEIPT_VAULT_APK"
-  flow add "APP=$RECEIPT_VAULT"
-  flow type "APP=$RECEIPT_VAULT"
+  add_receipts "APP=$RECEIPT_VAULT"
   flow export "APP=$RECEIPT_VAULT"
   adb uninstall "$RECEIPT_VAULT"
 
@@ -161,6 +166,7 @@ update() {
   "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
     --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
   install "$WORK/previous.apk"
+  # The standard build reads nothing here: Google Play services would need internet for it.
   flow add
   flow type
   install "$STANDARD"
@@ -174,10 +180,11 @@ update() {
 
   adb shell pm disable-user --user 0 com.google.android.gms
   flow without-play-services
-  adb shell dumpsys activity activities | grep ResumedActivity | grep chrome
+  adb shell dumpsys activity activities | grep "ResumedActivity.*chrome"
   adb shell pm enable com.google.android.gms
   if [ "$READS" = yes ]; then
     install "$NO_GOOGLE_PLAY"
+    flow read-typed
     check other-build
   fi
 }
