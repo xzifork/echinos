@@ -32,7 +32,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The shared components' large-font rules: the app-bar title is left out rather than cut while its actions stay, the
- * capture bar stacks Import above Scan, dialog buttons stack with confirm above dismiss, and a stat value that does not
+ * capture bar stacks Photos above Scan, dialog buttons stack with confirm above dismiss, and a stat value that does not
  * fit moves below its label. The rules depend on what fits, not on the font scale itself: Android scales large text
  * non-linearly, so on a 411 dp phone at font scale 2 the home bar's title, the capture bar's two buttons and "Cancel" /
  * "Delete" still fit side by side. The stacking cases therefore run on a narrow 320 dp phone at font scale 2.

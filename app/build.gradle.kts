@@ -109,7 +109,7 @@ android {
             signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
         }
         // Debug builds are a separate app ("Echinos Debug", io.github.xzifork.echinos.debug), so test builds never
-        // replace the real app or touch its receipts (owner decision, 2026-12-05). Its launcher label comes from
+        // replace the real app or touch its receipts (owner decision, 2026-12-30). Its launcher label comes from
         // src/debug/res/values/strings.xml.
         debug {
             applicationIdSuffix = ".debug"
@@ -223,7 +223,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.play.services)
     "noGooglePlayImplementation"(libs.mlkit.text.recognition.bundled)
     implementation(libs.androidx.work.runtime)
-    // Only coil-compose: never add coil-network-*; the network is for updates only.
+    // Only coil-compose, without coil-network-*: the app shows no images from the network.
     implementation(libs.coil.compose)
     // Reads an imported photo's capture time (EXIF); already a runtime dependency of Coil.
     implementation(libs.androidx.exifinterface)

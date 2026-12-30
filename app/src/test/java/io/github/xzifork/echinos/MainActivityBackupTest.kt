@@ -332,7 +332,7 @@ class MainActivityBackupTest {
         awaitText(string(R.string.backup_import_error_not_backup))
         recreate()
         awaitText(string(R.string.backup_import_error_not_backup))
-        composeRule.onNodeWithTag(BackupTestTags.PROBLEM_CODE).assertTextEquals("Problem code restore-not-backup")
+        composeRule.onNodeWithTag(BackupTestTags.PROBLEM_CODE).assertTextEquals("Problem code import-not-backup")
         composeRule.onNodeWithTag(BackupTestTags.OK).performClick()
         awaitSurfaceGone()
         composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).assertCountEquals(1)

@@ -15,10 +15,10 @@ object EchinosShapes {
     /** Regular buttons. */
     val button = RoundedCornerShape(12.dp)
 
-    /** Small buttons (app-bar actions, Restore in a trash row, Edit note). */
+    /** Small buttons (app-bar actions, Restore in a trash row, Edit). */
     val buttonSmall = RoundedCornerShape(10.dp)
 
-    /** The capture bar's Scan and Import. */
+    /** The capture bar's Scan and Photos. */
     val captureButton = RoundedCornerShape(14.dp)
 
     /** Cards on full-screen surfaces (stat rows, the "keep the app open" card) and choice tiles. */

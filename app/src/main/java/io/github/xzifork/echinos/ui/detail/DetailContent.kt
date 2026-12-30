@@ -73,7 +73,7 @@ enum class DetailMode {
 data class TrashedReceiptInfo(
     /** `deleted_at`: also the value a permanent delete from this screen must still find. */
     val movedAtMillis: Long,
-    /** From [TrashRetention.daysLeft]; 0 means "deleted permanently soon". */
+    /** From [TrashRetention.daysLeft]; 0 means "Deleting soon". */
     val daysLeft: Int,
 )
 

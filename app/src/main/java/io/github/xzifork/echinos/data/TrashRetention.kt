@@ -22,7 +22,7 @@ object TrashRetention {
 
     /**
      * The days left until a receipt moved to the trash at [deletedAtMillis] is deleted: the remaining time rounded up
-     * to whole days, clamped to 0…30. Just moved: 30. Half a day left: 1. Expired: 0 ("deleted permanently soon").
+     * to whole days, clamped to 0…30. Just moved: 30. Half a day left: 1. Expired: 0 ("Deleting soon").
      * A `deleted_at` in the future (a clock that was ahead) still shows at most 30.
      */
     fun daysLeft(deletedAtMillis: Long, nowMillis: Long): Int {

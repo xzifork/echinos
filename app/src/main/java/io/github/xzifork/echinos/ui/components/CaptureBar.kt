@@ -121,8 +121,8 @@ fun CaptureBar(
 }
 
 /**
- * Import and Scan side by side (Import at its own width, Scan taking the rest, at least as wide as Import), or
- * stacked full-width with Import above Scan when either label would not fit on one line beside the other.
+ * Photos and Scan side by side (Photos at its own width, Scan taking the rest, at least as wide as Photos), or
+ * stacked full-width with Photos above Scan when either label would not fit on one line beside the other.
  */
 @Composable
 private fun CaptureButtonsLayout(importButton: @Composable () -> Unit, scanButton: @Composable () -> Unit) {

@@ -417,7 +417,7 @@ class HomeViewModelTest {
         // Taps while the hint is open do nothing.
         assertFalse(vm.onScanClick())
 
-        // OK starts the scanner and remembers the hint.
+        // "Scan now" starts the scanner and remembers the hint.
         assertTrue(vm.onScanHintConfirmed())
         assertTrue(preferences.scanHintShown)
         assertFalse(vm.awaitState { !it.showScanHint }.showScanHint)
@@ -541,7 +541,7 @@ class HomeViewModelTest {
         assertFalse(vm.currentState().isSaving)
         assertEquals(listOf(0, 0, 0), opens.values.map { it.get() })
         assertTrue(receiptsInCreationOrder().isEmpty())
-        // The picker launch is over: Import works again.
+        // The picker launch is over: Photos works again.
         assertTrue(vm.onImportClick())
     }
 
@@ -746,13 +746,13 @@ class HomeViewModelTest {
         assertFalse(vm.onImportClick())
         assertFalse(vm.onImportClick())
 
-        // Cancelling the picker: nothing happens and no message is shown, but Import works again.
+        // Cancelling the picker: nothing happens and no message is shown, but Photos works again.
         vm.onImagesPicked(emptyList())
         vm.assertNoMessage()
         assertNull(vm.currentState().importChoiceCount)
         assertFalse(vm.currentState().isSaving)
         assertTrue(vm.onImportClick())
-        // Scan and Import have separate guards.
+        // Scan and Photos have separate guards.
         preferences.scanHintShown = true
         assertTrue(vm.onScanClick())
     }
@@ -920,7 +920,7 @@ class HomeViewModelTest {
         // A cancelled scan.
         assertTrue(vm.onScanClick())
         vm.onScanFinished(emptyList())
-        // "Import as N" where every photo fails.
+        // "2 receipts" where every photo fails.
         vm.onImagesPicked(listOf(photo("none-gif", gifBytes()), unreadablePhoto("none-unreadable")))
         vm.awaitState { it.importChoiceCount == 2 }
         vm.onImportSeparatelyChosen()

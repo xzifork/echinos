@@ -116,7 +116,7 @@ class MainActivityTest {
         val first = registerContentUri(app, "main/first", firstBytes)
         val second = registerContentUri(app, "main/second", secondBytes)
 
-        // Import tap: the photo picker is started (images only, numbered in tap order).
+        // Photos tap: the photo picker is started (images only, numbered in tap order).
         composeRule.onNodeWithTag(HomeTestTags.IMPORT).performClick()
         composeRule.waitForIdle()
         val started = shadowOf(composeRule.activity).nextStartedActivityForResult

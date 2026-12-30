@@ -21,7 +21,7 @@
     <string name="home_saving_description">Saving a receipt</string>
     <!-- The tile drawn instead of a thumbnail when a receipt's first page is missing. -->
     <string name="home_no_image">No image</string>
-    <!-- The app bar's ⋮ button (what TalkBack reads) and its menu: export a ZIP file, import one, open the trash. -->
+    <!-- The app bar's ⋮ button (what TalkBack reads) and its menu: export a ZIP file, import one, open the trash, update the app. -->
     <string name="home_more_options">More options</string>
     <string name="home_menu_export">Export</string>
     <string name="home_menu_import">Import</string>

@@ -1,4 +1,4 @@
-# Maestro runs these; common/ holds the steps they share, update/ the ones scripts/run.sh runs between installs.
+# Maestro runs these; common/ holds the steps they share, update/ and self-update/ the ones scripts/run.sh runs between installs.
 flows:
   - tests/*
 executionOrder:

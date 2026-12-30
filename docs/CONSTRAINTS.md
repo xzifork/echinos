@@ -2,9 +2,9 @@
 
 Rules every change to the code must keep. Breaking one is a bug. Approved by the owner (2026-12-06); changing one needs the owner.
 
-## Offline and storage
+## Network and storage
 
-1. **The network is used only for updates.** The app asks GitHub for its newest release and has Android's download service fetch it; nothing about receipts is sent. `INTERNET` is the only network permission. For any other use the owner decides first. Google Play services, which runs the document scanner, is a separate app. After adding any library, confirm that it brings no network permission (`ManifestPermissionsTest` and CI's `aapt2` check guard this) and does not use the network by itself; remove a permission it adds with `tools:node="remove"` and verify the feature still works.
+1. **Nothing about receipts is sent anywhere unless the owner decided it.** `INTERNET` is the only network permission. Google Play services, which runs the document scanner, is a separate app. After adding any library, confirm that it brings no network permission (`ManifestPermissionsTest` and CI's `aapt2` check guard this) and does not use the network by itself; remove a permission it adds with `tools:node="remove"` and verify the feature still works.
 2. **Nothing unneeded is added.** The app's images live only in `filesDir`; nothing is written to MediaStore, the gallery or external storage, and no permission is requested, unless a feature needs it and the owner decided it. Decided so far: the ZIP export (through SAF, where the user picks), Save to gallery (a copy of one receipt's images), and `REQUEST_INSTALL_PACKAGES`, to install an update, each only when the user starts it.
 3. **Every receipt file path is built and checked in `ReceiptFiles`** (it must stay inside `filesDir/receipts/`). App-internal state (`pending-deletes/`, `db-backups/`, `staging/`, preferences) is never exported, because an exported delete marker could delete a receipt on import.
 

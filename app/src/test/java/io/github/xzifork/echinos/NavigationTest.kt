@@ -81,7 +81,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 
 /**
- * Navigation in the real app: list → receipt → back, the list's trash icon → trash → a receipt in the trash, the
+ * Navigation in the real app: list → receipt → back, the list's ⋮ menu → trash → a receipt in the trash, the
  * double-tap guards, what survives activity recreation (rotation), the messages after moving to the trash and
  * restoring, that the list keeps the activity-scoped HomeViewModel, and the "New" marks across all of it.
  */

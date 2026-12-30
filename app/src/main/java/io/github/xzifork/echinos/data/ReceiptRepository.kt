@@ -60,8 +60,8 @@ class ReceiptRepository(
 ) {
     /**
      * Serializes the operations that touch both files and rows (saves, permanent deletes, finishing interrupted
-     * deletes, committing an imported receipt), so they never interleave their file steps. Note writes, moves to the
-     * trash and restores from the trash touch one column and no files, and do not take it.
+     * deletes, committing an imported receipt), so they never interleave their file steps. The editor's saves, moves to
+     * the trash and restores from the trash touch one row and no files, and do not take it.
      */
     private val storageMutex = Mutex()
 
@@ -69,8 +69,8 @@ class ReceiptRepository(
      * Pauses permanent deletes while a backup export reads and writes the files of its snapshot: only a permanent
      * delete can remove files of a receipt that still has a row, so pausing permanent deletes and nothing else keeps
      * every file of the snapshot in place. Lock order: this gate, then [storageMutex]; nothing takes them the other way
-     * round. Saves, note writes, moves to the trash and restores from the trash never take it, so they never wait for
-     * an export. An import never takes it either (export and import never run at the same time).
+     * round. Saves, the editor's included, moves to the trash and restores from the trash never take it, so they never wait
+     * for an export. An import never takes it either (export and import never run at the same time).
      */
     private val permanentDeleteGate = Mutex()
 
@@ -395,7 +395,7 @@ class ReceiptRepository(
 
     /**
      * Moves receipt [id] to the trash: one conditional update of `deleted_at` to the clock's current time. Its rows and
-     * files stay exactly where they are. Without the storage mutex, like a note write. Throws [DatabaseFailedException]
+     * files stay exactly where they are. Without the storage mutex, like the editor's save. Throws [DatabaseFailedException]
      * without writing once the database is failed.
      *
      * @return true when the receipt moved; false when it was already in the trash or is gone (not an error).

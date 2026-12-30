@@ -138,7 +138,7 @@ class FontScaleScreenshotTest {
         capture("font200_home_list_dark")
     }
 
-    /** On a narrow phone the capture bar stacks (Import above, Scan at the bottom) and the title is left out. */
+    /** On a narrow phone the capture bar stacks (Photos above, Scan at the bottom) and the title is left out. */
     @Test
     @Config(qualifiers = NARROW_PHONE)
     fun font200_narrow_home_list() {

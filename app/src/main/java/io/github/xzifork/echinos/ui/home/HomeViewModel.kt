@@ -59,7 +59,7 @@ data class HomeUiState(
     val showScanHint: Boolean = false,
     /** The list could not be read from the database. */
     val loadFailed: Boolean = false,
-    /** Several photos were picked: the "Combine / Import as N" question is shown for this many; null: no question. */
+    /** Several photos were picked: the question how many receipts they are is shown for this many; null: no question. */
     val importChoiceCount: Int? = null,
     /** A receipt the list scrolls to once its row is there: newly saved, or its date was corrected; null: none. */
     val scrollToReceiptUuid: String? = null,
@@ -68,7 +68,7 @@ data class HomeUiState(
 )
 
 /**
- * Scan or Import cannot work because something outside the app is missing. Shown as a dialog with OK until
+ * Scan or Photos cannot work because something outside the app is missing. Shown as a dialog with OK until
  * [HomeViewModel.onBlockingProblemAcknowledged]; kept in saved state.
  */
 enum class HomeBlockingProblem {
@@ -104,10 +104,10 @@ sealed interface HomeMessage {
     /** A scan could not be saved. */
     data object SaveFailed : Fixed(R.string.save_failed)
 
-    /** One photo or "Combine": a photo is not JPEG, PNG, WebP or HEIC (detected from its bytes); nothing imported. */
+    /** One photo, or several as one receipt: one is not JPEG, PNG, WebP or HEIC (detected from its bytes); nothing imported. */
     data object ImportUnsupported : Fixed(R.string.import_unsupported)
 
-    /** One photo or "Combine": any other failure (unreadable, revoked read grant, unreadable header, storage full). */
+    /** The same, any other failure (unreadable, revoked read grant, unreadable header, storage full). */
     data object ImportFailed : Fixed(R.string.import_failed)
 
     /**
@@ -116,7 +116,7 @@ sealed interface HomeMessage {
      */
     data object MovedToTrash : Fixed(R.string.moved_to_trash)
 
-    /** "Import as N receipts": only [imported] of [total] photos became receipts. */
+    /** "5 receipts": only [imported] of [total] photos became receipts. */
     data class ImportedSome(val imported: Int, val total: Int) : HomeMessage
 }
 
@@ -161,7 +161,7 @@ class HomeViewModel(
     private val pendingMessages = MutableStateFlow<List<HomeMessage>>(emptyList())
 
     /**
-     * Several picked photos (in tap order) waiting for the "Combine / Import as N" answer. Kept in memory only: the
+     * Several picked photos (in tap order) waiting for the answer how many receipts they are. Kept in memory only: the
      * picker's read grant cannot be relied on after process death, so a selection is never kept across it. Survives
      * rotation (this view model is activity-scoped).
      */
@@ -185,7 +185,7 @@ class HomeViewModel(
     /** True from a Scan tap that starts the scanner until its result (or failure) arrives. */
     private var scannerLaunchInProgress = false
 
-    /** True from an Import tap that opens the picker until its result (or a launch failure) arrives. */
+    /** True from a Photos tap that opens the picker until its result (or a launch failure) arrives. */
     private var pickerLaunchInProgress = false
 
     /**
@@ -295,7 +295,7 @@ class HomeViewModel(
         return true
     }
 
-    /** "OK" on the one-time hint. Returns true when the caller should start the scanner now. */
+    /** "Scan now" on the one-time hint. Returns true when the caller should start the scanner now. */
     fun onScanHintConfirmed(): Boolean {
         if (!scanHintVisible.value) return false
         preferences.scanHintShown = true
@@ -305,7 +305,7 @@ class HomeViewModel(
         return true
     }
 
-    /** The hint was dismissed without "OK": no scan, and the hint is shown again next time. */
+    /** The hint was dismissed without "Scan now": no scan, and the hint is shown again next time. */
     fun onScanHintDismissed() {
         scanHintVisible.value = false
     }
@@ -339,7 +339,7 @@ class HomeViewModel(
     }
 
     /**
-     * Import tapped. Returns true when the caller should open the photo picker now. Taps are ignored while the
+     * Photos tapped. Returns true when the caller should open the photo picker now. Taps are ignored while the
      * picker launch is in progress or the picker is open.
      */
     fun onImportClick(): Boolean {
@@ -348,7 +348,7 @@ class HomeViewModel(
         return true
     }
 
-    /** The picker could not be opened (no app can show one): the "No photo picker" dialog, and Import works again. */
+    /** The picker could not be opened (no app can show one): the "No photo picker" dialog, and Photos works again. */
     fun onPickerUnavailable() {
         pickerLaunchInProgress = false
         setBlockingProblem(HomeBlockingProblem.PICKER_UNAVAILABLE)
@@ -356,7 +356,7 @@ class HomeViewModel(
 
     /**
      * The picker returned [uris] in tap order. None (cancel): nothing happens. One: imported right away. Several:
-     * the "Combine / Import as N" question is shown. While the database status is Failed nothing is imported.
+     * the question how many receipts they are is shown. While the database status is Failed nothing is imported.
      */
     fun onImagesPicked(uris: List<Uri>) {
         pickerLaunchInProgress = false
@@ -368,14 +368,14 @@ class HomeViewModel(
         if (uris.size == 1) saveOneReceipt(uris, ReceiptSource.IMPORT) else pendingImport.value = uris.toList()
     }
 
-    /** "Combine into one receipt": one receipt whose pages are the photos in tap order (all or nothing). */
+    /** "1 receipt, 5 pages": one receipt whose pages are the photos in tap order (all or nothing). */
     fun onCombineChosen() {
         val uris = takePendingImport() ?: return
         saveOneReceipt(uris, ReceiptSource.IMPORT)
     }
 
     /**
-     * "Import as N receipts": one receipt per photo, one after another in tap order. Each photo succeeds or fails
+     * "5 receipts": one receipt per photo, one after another in tap order. Each photo succeeds or fails
      * on its own; when some fail, one message says how many were imported.
      */
     fun onImportSeparatelyChosen() {
@@ -434,7 +434,7 @@ class HomeViewModel(
         return uris
     }
 
-    /** One receipt from [uris] (a scan, one photo, or "Combine"). */
+    /** One receipt from [uris] (a scan, one photo, or several combined). */
     private fun saveOneReceipt(uris: List<Uri>, source: String) = launchSave { isDuringSearch ->
         try {
             arrived(listOf(repository.createReceipt(uris, source)), isDuringSearch)
@@ -447,7 +447,7 @@ class HomeViewModel(
     }
 
     /**
-     * "Import as N receipts": N saves of one photo each, one after another in tap order. The list scrolls to the first
+     * "5 receipts": saves of one photo each, one after another in tap order. The list scrolls to the first
      * created receipt once, after the last photo. Once the database is Failed the remaining photos are not attempted
      * (the error screen replaces everything).
      */

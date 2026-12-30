@@ -72,7 +72,7 @@ sealed interface ExportResult {
  * never writes to the database or to filesDir.
  *
  * 1. Snapshot: permanent deletes are paused ([ReceiptRepository.withPermanentDeletesPaused]) and all rows are read in
- *    one transaction. Saves, note writes and trash moves go on; their changes after this moment are not in the backup.
+ *    one transaction. Saves, edits and trash moves go on; their changes after this moment are not in the backup.
  * 2. First read of every page file: size, CRC-32 and SHA-256. A missing, empty, unreadable or invalidly named page is
  *    left out and counted; so is a receipt the format cannot hold. The archive is always self-consistent.
  * 3. Write: first it waits until text recognition reads no page ([awaitRecognitionIdle]; a crash there would leave

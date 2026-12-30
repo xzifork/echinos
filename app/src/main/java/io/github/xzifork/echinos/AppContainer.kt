@@ -94,7 +94,7 @@ class AppContainer(
 ) {
     private val appContext: Context = context.applicationContext
 
-    /** Application-scoped work that must outlive screens, such as saving or deleting a receipt or writing a note. */
+    /** Application-scoped work that must outlive screens, such as saving, editing or deleting a receipt. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** How many saves of receipts run in [appScope]; they outlive the screen that started them. */

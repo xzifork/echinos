@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Moving to the trash and restoring are one-column updates that never touch a file and never wait for the storage
- * mutex; the trash time is never set before the latest time already recorded; a note save records `updated_at`.
+ * mutex; the trash time is the phone's current time, also when its clock was set back; a note save records `updated_at`.
  */
 @RunWith(AndroidJUnit4::class)
 @Config(application = Application::class)
