@@ -70,6 +70,7 @@ fun HomeRoute(
                         state.receipts?.firstOrNull { it.id == id }?.let { viewModel.onReceiptOpened(it.uuid) }
                     }
                 },
+                onReceiptsShown = viewModel.onReceiptsShown,
                 onScrolledToReceipt = viewModel::onScrolledToReceipt,
                 onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
                 onBlockingProblemOk = viewModel::onBlockingProblemAcknowledged,

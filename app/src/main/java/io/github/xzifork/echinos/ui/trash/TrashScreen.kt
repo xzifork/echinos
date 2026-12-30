@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -63,6 +64,7 @@ import io.github.xzifork.echinos.ui.components.ConfirmDialog
 import io.github.xzifork.echinos.ui.components.ConfirmStyle
 import io.github.xzifork.echinos.ui.components.ListMessage
 import io.github.xzifork.echinos.ui.components.ReceiptImage
+import io.github.xzifork.echinos.ui.components.ReportShownReceipts
 import io.github.xzifork.echinos.ui.components.RowHeadline
 import io.github.xzifork.echinos.ui.components.RowLineSpacing
 import io.github.xzifork.echinos.ui.components.RowThumbnailSize
@@ -104,6 +106,7 @@ object TrashTestTags {
  * @param rows the rows, or null while loading (nothing is shown then).
  * @param restoringIds rows whose restore is running (their Restore button is disabled and shows a spinner).
  * @param isEmptying "Empty trash" is running (its action and every Restore button are disabled).
+ * @param onReceiptsShown gets the receipts now in view, from top to bottom.
  */
 @Composable
 fun TrashScreen(
@@ -119,6 +122,7 @@ fun TrashScreen(
     onEmptyTrashDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onReceiptsShown: (receiptIds: List<Long>) -> Unit = {},
 ) {
     val colors = EchinosTheme.colors
     Column(
@@ -167,7 +171,7 @@ fun TrashScreen(
                         .align(Alignment.Center)
                         .testTag(TrashTestTags.EMPTY_STATE),
                 )
-                else -> TrashList(rows, restoringIds, isEmptying, onRowClick, onRestore)
+                else -> TrashList(rows, restoringIds, isEmptying, onRowClick, onRestore, onReceiptsShown)
             }
             AppSnackbarHost(
                 snackbarHostState,
@@ -200,9 +204,14 @@ private fun TrashList(
     isEmptying: Boolean,
     onRowClick: (Long) -> Unit,
     onRestore: (TrashRow) -> Unit,
+    onReceiptsShown: (List<Long>) -> Unit,
 ) {
     val colors = EchinosTheme.colors
+    val listState = rememberLazyListState()
+    // The header stands before the rows.
+    ReportShownReceipts(listState, onReceiptsShown) { index -> rows.getOrNull(index - 1)?.id }
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .testTag(TrashTestTags.LIST),

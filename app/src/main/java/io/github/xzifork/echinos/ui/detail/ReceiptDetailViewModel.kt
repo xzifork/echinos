@@ -567,7 +567,11 @@ class ReceiptDetailViewModel(
                     saveToGallery = container.gallerySaver::save,
                     reports = container.mistakeReports,
                     reading = container.pageRecognition.state,
-                )
+                ).also { viewModel ->
+                    // Text recognition reads the open receipt first.
+                    container.pageRecognition.onReceiptOpened(receiptId)
+                    viewModel.addCloseable { container.pageRecognition.onReceiptClosed(receiptId) }
+                }
             }
         }
     }

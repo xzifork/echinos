@@ -43,6 +43,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.ui.ShownValues
@@ -57,6 +59,7 @@ import io.github.xzifork.echinos.ui.components.ConfirmDialog
 import io.github.xzifork.echinos.ui.components.ConfirmStyle
 import io.github.xzifork.echinos.ui.components.ProgressDialog
 import io.github.xzifork.echinos.ui.components.ReceiptImage
+import io.github.xzifork.echinos.ui.components.isLargeFont
 import io.github.xzifork.echinos.ui.spaceToFree
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
 import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
@@ -240,7 +243,9 @@ fun ReceiptDetailScreen(
             .background(colors.bg)
             .testTag(ReceiptDetailTestTags.SCREEN),
     ) {
-        val stripMaxHeight = maxHeight * 0.6f
+        // A third of the screen, so the image stays visible; more where that leaves no room for the values beside the
+        // buttons: on a small screen, and with a large font.
+        val stripMaxHeight = maxOf(maxHeight / 3, if (isLargeFont()) Dp.Infinity else 260.dp).coerceAtMost(maxHeight * 0.6f)
         val screenHeight = maxHeight
         val showCurrencyList = editorUi?.showCurrencyList == true
         if (editorUi != null) {

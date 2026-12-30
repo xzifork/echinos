@@ -23,6 +23,7 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 - [x] **Keeping the receipts when uninstalling** (PR #29)
 - [x] **Smaller APK** (PR #30)
 - [x] **New name Echinos and new application id** (PR #31)
+- [x] **Text recognition reads what the user is looking at first** (PR #32)
 
 ## Next
 

@@ -192,6 +192,20 @@ class ReceiptDetailScreenshotTest {
         capture("detail_single_page_dark")
     }
 
+    /** Without a date, the day it was added. */
+    @Test
+    fun detail_no_date_light() {
+        detail(DetailSamples.noDate)
+        capture("detail_no_date_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_no_date_dark() {
+        detail(DetailSamples.noDate)
+        capture("detail_no_date_dark")
+    }
+
     /** The scroll bar of a long page stands beside it, and nothing of the next page shows. */
     @Test
     fun detail_long_page_of_two_light() {
@@ -954,6 +968,14 @@ class ReceiptDetailScreenshotTest {
         capture("detail_corrected_with_note_dark")
     }
 
+    /** On a small screen "Report mistake" leaves room for the values and the beginning of the note. */
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun detail_corrected_with_note_small_phone_light() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_small_phone_light")
+    }
+
     @Test
     fun detail_report_question_dialog_light() {
         detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
@@ -1109,25 +1131,33 @@ internal object DetailSamples {
 
     private fun files(count: Int) = (0 until count).map { DetailPage("$it", File("page-$it.jpg")) }
 
+    /** A note long enough to fill the strip at 200 % font. */
+    val longNote = "Team lunch after the quarterly planning meeting. Paid with the shared card; the receipt is needed " +
+        "for the expense report at the end of the month, together with the parking ticket and the taxi receipt from " +
+        "the same day. Ask the office manager whether the tip counts as well."
+
     /** A scan with three pages. */
     val scanThreePages = receipt(id = 12, pages = files(3))
 
     /** A scan with two pages and a note longer than one line. */
     val scanTwoPages = receipt(id = 1, note = "Kettle. Return by 12 Dec if it leaks, with the box and the receipt", pages = files(2))
 
-    /** One page and a note of several lines. */
+    /** One page and a note too long for the strip. */
     val withLongNote = receipt(
         id = 2,
         capturedAt = millis("2026-11-21T22:02:00Z"),
         values = ShownValues("CITY HARDWARE", "$42.85", LocalDate.of(2026, 11, 21)),
         note = "Paint and brushes for the hallway. Two tins left over, return unopened within 28 days.\n" +
             "Colour code on the lid: 0502-Y. The shop also mixes the same colour again if the tins run out, as long " +
-            "as the receipt is kept. Ask for the trade discount next time.",
+            "as the receipt is kept. Ask for the trade discount next time.\n" + longNote,
         pages = files(1),
     )
 
     /** One page, no note: no pill, the link "Add note". */
     val singlePage = receipt(id = 3, pages = files(1))
+
+    /** A shop name and a total, but no date. */
+    val noDate = receipt(id = 13, values = ShownValues("CITY HARDWARE", "$42.85"), pages = files(1))
 
     /** Three pages, the second cannot be shown. */
     val pageUnavailable = receipt(
@@ -1227,9 +1257,4 @@ internal object DetailSamples {
     }
 
     val invalidAmount = editor(EditorTab.TOTAL).let { it.copy(editor = it.editor.typed("171.0.2").copy(isAmountInvalid = true)) }
-
-    /** A note long enough to fill the strip at 200 % font. */
-    val longNote = "Team lunch after the quarterly planning meeting. Paid with the shared card; the receipt is needed " +
-        "for the expense report at the end of the month, together with the parking ticket and the taxi receipt from " +
-        "the same day. Ask the office manager whether the tip counts as well."
 }

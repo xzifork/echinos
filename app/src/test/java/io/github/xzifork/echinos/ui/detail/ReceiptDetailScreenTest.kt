@@ -565,7 +565,6 @@ class ReceiptDetailScreenTest {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SHARE).performClick()
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).performClick()
         composeRule.waitForIdle()
-        // One tap each; neither toggles the strip.
         assertEquals(listOf("share", "saveToGallery"), calls)
     }
 
@@ -761,6 +760,36 @@ class ReceiptDetailScreenTest {
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.LINK).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.EDIT).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).assertCountEquals(0)
+    }
+
+    /** The banner, which says that the receipt will be deleted, stands above the values and a note of any length. */
+    @Test
+    fun trashedMode_opensWithTheBannerFirstAndRestoreInView_withAVeryLongNote() {
+        setScreen(receipt(note = "A line of the note\n".repeat(60).trim()), trash = TrashedReceiptInfo(movedAt, daysLeft = 12))
+        composeRule.onNodeWithText("In the trash, 12 days left").assertIsDisplayed()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVED_TO_TRASH_LINE).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.RESTORE).assertIsDisplayed()
+        assertTrue(bounds(ReceiptDetailTestTags.TRASH_BANNER).bottom <= bounds(ReceiptValueTestTags.MERCHANT).top)
+    }
+
+    /** With the navigation bar's three buttons, as on a small phone. */
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h640dp")
+    fun onASmallPhone_theStripKeepsTheValuesAndButtonsReadable_andTheImageVisible() {
+        val note = "A line of the note\n".repeat(60).trim()
+        var trash by mutableStateOf<TrashedReceiptInfo?>(TrashedReceiptInfo(movedAt, daysLeft = 12))
+        var receipt by mutableStateOf(receipt(note = note))
+        composeRule.setContent {
+            EchinosTheme { ReceiptDetailScreen(receipt = receipt, isWriting = false, trash = trash, actions = detailActions()) }
+        }
+        composeRule.applyInsets()
+        assertTrue(bounds(ReceiptDetailTestTags.DATE).bottom <= bounds(ReceiptDetailTestTags.RESTORE).top)
+
+        trash = null
+        receipt = receipt(note = note, values = ShownValues(), status = DetailStatus(ReadStatus.NEEDS_PLAY_SERVICES, ReadingState.PLAY_SERVICES_MISSING))
+        composeRule.waitForIdle()
+        assertTrue(bounds(ReceiptDetailTestTags.STATUS_BUTTON).bottom <= bounds(ReceiptDetailTestTags.EDIT).top)
+        assertTrue(bounds(ReceiptDetailTestTags.INFO_STRIP).top >= 380.dp)
     }
 
     @Test

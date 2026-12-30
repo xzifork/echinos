@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xzifork.echinos.testutil.awaitTheList
+import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.saveScan
 import io.github.xzifork.echinos.testutil.saveTrashedScan
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailTestTags
@@ -252,6 +253,29 @@ class TransitionTapTest {
         composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.EMPTY_DIALOG), timeoutMillis = 10_000)
         assertEquals(0, count(HomeTestTags.MENU))
         assertEquals(1, trashCount())
+    }
+
+    @Test
+    fun textRecognition_knowsTheReceiptsOfTheListOnTop_alsoAfterACancelledBackGesture() {
+        composeRule.awaitTheList()
+        val shown = runBlocking { container.database.findReceiptByUuid(container.saveScan())!!.id }
+        val trashed = runBlocking { container.database.findReceiptByUuid(container.saveTrashedScan())!!.id }
+        fun awaitListed(id: Long) = composeRule.waitUntil(10_000) { container.pageRecognition.listedReceipts == listOf(id) }
+        awaitListed(shown)
+        openTheTrashOverTheMoreButton()
+        awaitListed(trashed)
+
+        // The preview draws the list beneath the trash, which stays on top.
+        backStarted()
+        backProgressed(0.5f)
+        composeRule.waitForIdle()
+        awaitListed(trashed)
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.dispatchOnBackCancelled() }
+        composeRule.waitForIdle()
+        awaitListed(trashed)
+
+        back()
+        awaitListed(shown)
     }
 
     @Test
