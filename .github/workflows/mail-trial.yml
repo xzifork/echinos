@@ -1,0 +1,40 @@
+name: Mail trial (temporary)
+on:
+  push:
+    branches: [feat/diagnostics-button]
+permissions:
+  contents: read
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["android-30;google_apis", "android-34;google_apis_playstore", "android-37.2;google_apis_playstore"]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-read-only: true
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+          sed -i 's/abiFilters += "arm64-v8a"/abiFilters += "x86_64"/' app/build.gradle.kts
+          ./gradlew assembleNoGooglePlayDebug -q
+          pip install -q pillow
+      - run: trial/run.sh "${{ matrix.image }}" app/build/outputs/apk/noGooglePlay/debug/app-noGooglePlay-debug.apk out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: trial-${{ strategy.job-index }}
+          path: out
+          retention-days: 7

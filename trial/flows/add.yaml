@@ -1,0 +1,26 @@
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: Photos
+- extendedWaitUntil:
+    visible: Recent images|Collections
+    timeout: 60000
+- runFlow:
+    when:
+      visible: Recent images
+    commands:
+      - tapOn: More options
+      - tapOn: Select all
+      - tapOn: Open|Select
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* 2:00.PM
+      - tapOn: Photo taken on .* 9:00.AM
+      - tapOn: Add.*|Done
+- tapOn: 1 receipt, 2 pages
+- tapOn: .*, 2 pages.*
+- waitForAnimationToEnd
+- takeScreenshot: opened

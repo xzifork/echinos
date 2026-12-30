@@ -1,0 +1,14 @@
+appId: ${APP}
+---
+- extendedWaitUntil:
+    visible: ".*(HARDWARE|BAKERY|Shop).*"
+    timeout: 90000
+- tapOn: Edit
+- tapOn: Merchant
+- eraseText
+- inputText: ${NAME}
+- tapOn: Save
+- extendedWaitUntil:
+    visible: Report mistake
+    timeout: 60000
+- takeScreenshot: corrected

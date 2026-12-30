@@ -1,0 +1,7 @@
+appId: ${APP}
+---
+- tapOn: Report mistake
+- assertVisible: No app can send e-mail
+- takeScreenshot: no-mail-app
+- tapOn: OK
+- assertVisible: Report mistake
