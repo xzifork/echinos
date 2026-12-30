@@ -855,7 +855,7 @@ class AppUpdaterTest {
             DownloadState.Running(5, isWaitingForInternet = true),
             state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_FOR_NETWORK),
         )
-        // A server error: the service tries again by itself.
+        // The connection broke, or a server error: the service tries again by itself.
         assertEquals(
             DownloadState.Running(5, isWaitingForInternet = true),
             state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_TO_RETRY),
