@@ -1,0 +1,29 @@
+# The receipts of receipts.yaml are all there, with their values, one of them in the trash.
+# scripts/shown.py compares each screenshot with the photo it is named after.
+appId: io.github.xzifork.echinos
+---
+- launchApp
+- assertVisible: Shop A, .*, 1 page.*
+- assertVisible: 'Shop B, .*, 1 page, note: Typed note.*'
+- assertNotVisible: (?!Shop [AB]).*, 1 page.*
+- waitForAnimationToEnd
+- tapOn: Shop A, .*
+- assertVisible: Page 1 of 1
+- assertVisible: Shop A
+- waitForAnimationToEnd
+- takeScreenshot: bakery
+- tapOn: Back
+- tapOn: Shop B, .*
+- assertVisible: Page 1 of 1
+- assertVisible: Shop B
+- assertVisible: Typed note
+- waitForAnimationToEnd
+- takeScreenshot: florist
+- tapOn: Back
+- tapOn: More options
+- tapOn: Trash
+- assertVisible: 1 receipt\. .*
+- tapOn: .* days left
+- assertVisible: Page 1 of 1
+- waitForAnimationToEnd
+- takeScreenshot: hardware

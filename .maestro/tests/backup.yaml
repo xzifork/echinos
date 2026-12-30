@@ -1,0 +1,25 @@
+# A backup of three receipts, saved into the folder the system's save screen starts in, brings them back into the empty app.
+appId: io.github.xzifork.echinos
+tags:
+  - backup
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/receipts.yaml
+- tapOn: More options
+- tapOn: Export
+- extendedWaitUntil:
+    visible: SAVE
+    timeout: 20000
+- takeScreenshot: export-picker
+- tapOn: SAVE
+- extendedWaitUntil:
+    visible: Export finished
+    timeout: 60000
+- takeScreenshot: export-finished
+- runFlow:
+    file: ../common/import_backup.yaml
+    env:
+      FILE: echinos-backup-.*
+      RECEIPTS: "3"
+- runFlow: ../common/check_receipts.yaml
