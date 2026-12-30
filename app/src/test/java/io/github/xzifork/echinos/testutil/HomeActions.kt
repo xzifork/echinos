@@ -9,6 +9,7 @@ import io.github.xzifork.echinos.ui.home.SearchActions
 /** The list screen's events, of which a test names only those it needs. */
 fun homeActions(
     onReceiptClick: (receiptId: Long) -> Unit = {},
+    onReceiptsShown: (receiptIds: List<Long>) -> Unit = {},
     onScrolledToReceipt: (uuid: String) -> Unit = {},
     onUpdatePlayServicesClick: () -> Unit = {},
     onBlockingProblemOk: () -> Unit = {},
@@ -27,6 +28,7 @@ fun homeActions(
     onSearchClose: () -> Unit = {},
 ) = HomeActions(
     onReceiptClick = onReceiptClick,
+    onReceiptsShown = onReceiptsShown,
     onScrolledToReceipt = onScrolledToReceipt,
     onUpdatePlayServicesClick = onUpdatePlayServicesClick,
     onBlockingProblemOk = onBlockingProblemOk,

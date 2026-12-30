@@ -58,5 +58,6 @@ fun TrashRoute(
         onEmptyTrashConfirm = viewModel::onEmptyTrashConfirm,
         onEmptyTrashDismiss = viewModel::onEmptyTrashDismiss,
         snackbarHostState = snackbarHostState,
+        onReceiptsShown = viewModel.onReceiptsShown,
     )
 }

@@ -211,6 +211,49 @@ class PageRecognitionTest {
     }
 
     @Test
+    fun theOpenReceipt_thenThoseInTheListFromTopToBottom_areReadFirst_alsoWhenTheyChangeDuringARun() {
+        // From the oldest to the newest; 43 has two pages.
+        val ids = listOf(listOf(44), listOf(43, 43), listOf(42), listOf(41), listOf(45)).mapIndexed { index, widths ->
+            later(index.toLong())
+            widths.first() to vault.row(vault.scan(*widths.map { jpegBytes(width = it) }.toTypedArray())).id
+        }.toMap()
+        val recognition = recognition()
+        // Not by capture time: the older 43 stands above the newer 42.
+        recognition.listedReceipts = listOf(ids.getValue(43), ids.getValue(42))
+        // While the open one is read, the user goes to another.
+        recognition.onReceiptOpened(ids.getValue(41))
+        behaviour[41] = {
+            recognition.onReceiptOpened(ids.getValue(44))
+            recognition.onReceiptClosed(ids.getValue(41))
+            listOf(word("W41"))
+        }
+
+        run(recognition)
+
+        assertEquals("Open, opened next, the list, the rest", listOf(41, 44, 43, 43, 42, 45), recognized)
+        recognition.onReceiptClosed(ids.getValue(44))
+        assertNull(recognition.openReceipt)
+    }
+
+    @Test
+    fun theOpenReceipt_isReadAgain_beforeOthersThatWereNeverRead() {
+        val read = vault.scan(jpegBytes(width = 41))
+        run()
+        vault.database.openHelper.writableDatabase.execSQL("UPDATE receipt_pages SET ocr_version = 0")
+        later(1)
+        vault.scan(jpegBytes(width = 42))
+        later(2)
+        vault.scan(jpegBytes(width = 43))
+        recognized.clear()
+        val recognition = recognition()
+        recognition.onReceiptOpened(vault.row(read).id)
+
+        run(recognition)
+
+        assertEquals(listOf(41, 43, 42), recognized)
+    }
+
+    @Test
     fun pageWithoutText_isDoneWithEmptyText() {
         vault.scan(jpegBytes(width = 41))
         behaviour[41] = { emptyList() }
@@ -389,9 +432,9 @@ class PageRecognitionTest {
         vault.scan(jpegBytes(width = 41))
         val calls = AtomicInteger()
         val counting = object : DelegatingReceiptDao(vault.database.receiptDao()) {
-            override suspend fun nextPageToRead(skipped: List<Long>): PageToRead? {
+            override suspend fun nextPageToRead(skipped: List<Long>, receiptId: Long?): PageToRead? {
                 calls.incrementAndGet()
-                return real.nextPageToRead(skipped)
+                return real.nextPageToRead(skipped, receiptId)
             }
 
             override suspend fun addOcrAttempts(pageId: Long, delta: Int): Int {
