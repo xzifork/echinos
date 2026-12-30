@@ -5,8 +5,7 @@ tags:
 ---
 - launchApp:
     clearState: true
-- runFlow: ../common/add_photos.yaml
-- runFlow: ../common/type_values.yaml
+- runFlow: ../common/receipts.yaml
 - tapOn: More options
 - tapOn: Export
 - extendedWaitUntil:

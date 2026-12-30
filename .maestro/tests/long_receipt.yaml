@@ -5,21 +5,12 @@ tags:
 ---
 - launchApp:
     clearState: true
-- tapOn: Photos
-- extendedWaitUntil:
-    visible: Recent images|Collections
-    timeout: 30000
 - runFlow:
-    when:
-      visible: Recent images
-    commands:
-      - tapOn: long.jpg, .*
-- runFlow:
-    when:
-      visible: Collections
-    commands:
-      - tapOn: Photo taken on .* 6:00.PM
-      - tapOn: Add.*|Done
+    file: ../common/add_photo.yaml
+    env:
+      PHOTO: long.jpg
+      TAKEN: 6:00.PM
+      RECEIPT: 1
 - tapOn: .*, 1 page.*
 - assertVisible: Page 1 of 1
 - waitForAnimationToEnd

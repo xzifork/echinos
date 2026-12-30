@@ -3,6 +3,8 @@
 appId: io.github.xzifork.echinos
 ---
 - launchApp
+- assertVisible: Scan
+- waitForAnimationToEnd
 - tapOn: Scan
 - assertVisible: Scanner not available
 - takeScreenshot: no-scanner

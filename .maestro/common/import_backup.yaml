@@ -4,6 +4,7 @@ appId: io.github.xzifork.echinos
 - launchApp:
     clearState: true
 - assertVisible: No receipts yet
+- waitForAnimationToEnd
 - tapOn: More options
 - tapOn: Import
 - extendedWaitUntil:

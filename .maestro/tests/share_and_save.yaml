@@ -5,10 +5,13 @@ tags:
 ---
 - launchApp:
     clearState: true
-- runFlow: ../common/add_photos.yaml
-- tapOn:
-    text: .*, 1 page.*
-    index: 0
+- runFlow:
+    file: ../common/add_photo.yaml
+    env:
+      PHOTO: bakery.heic
+      TAKEN: 9:00.AM
+      RECEIPT: 1
+- tapOn: .*, 1 page.*
 - tapOn: Share
 - extendedWaitUntil:
     visible: Messages

@@ -1,0 +1,24 @@
+# Adds PHOTO (a file of scripts/receipts.py, taken at TAKEN) as receipt number RECEIPT through the system's photo picker, where
+# its time names it (Android 11 has the document picker instead).
+appId: io.github.xzifork.echinos
+---
+- assertVisible: Photos
+- waitForAnimationToEnd
+- tapOn: Photos
+- extendedWaitUntil:
+    visible: Recent images|Collections
+    timeout: 30000
+- runFlow:
+    when:
+      visible: Recent images
+    commands:
+      - tapOn: ${PHOTO}, .*
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* ${TAKEN}
+      - tapOn: Add.*|Done
+- assertVisible:
+    text: .*, 1 page.*
+    index: ${RECEIPT - 1}

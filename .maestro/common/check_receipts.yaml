@@ -1,4 +1,4 @@
-# The receipts of add_photos.yaml and type_values.yaml are all there, with their values, one of them in the trash.
+# The receipts of receipts.yaml are all there, with their values, one of them in the trash.
 # scripts/shown.py compares each screenshot with the photo it is named after.
 appId: io.github.xzifork.echinos
 ---
@@ -6,6 +6,7 @@ appId: io.github.xzifork.echinos
 - assertVisible: Shop A, .*, 1 page.*
 - assertVisible: 'Shop B, .*, 1 page, note: Typed note.*'
 - assertNotVisible: (?!Shop [AB]).*, 1 page.*
+- waitForAnimationToEnd
 - tapOn: Shop A, .*
 - assertVisible: Page 1 of 1
 - assertVisible: Shop A

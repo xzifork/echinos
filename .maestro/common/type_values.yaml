@@ -1,5 +1,4 @@
-# Types a shop name for the bakery's receipt, a shop name and a note for the florist's, and moves the hardware shop's to
-# the trash. Read or not, the list shows them in this order.
+# Types a shop name for the first receipt of the list, a shop name and a note for the second, and moves the third to the trash.
 appId: io.github.xzifork.echinos
 ---
 - tapOn:

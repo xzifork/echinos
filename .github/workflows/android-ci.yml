@@ -16,14 +16,14 @@ on:
       part:
         description: "Only this part of the end-to-end tests: use, long, backup or update"
         type: string
-      api-level:
-        description: "End-to-end tests only on this Android: 30 or 37.2"
+      android:
+        description: "Only the end-to-end tests on this Android: 11 or 17"
         type: string
 
-run-name: ${{ (inputs.part || inputs.api-level) && format('Only end-to-end tests {0} {1}', inputs.part, inputs.api-level) || '' }}
+run-name: ${{ (inputs.part || inputs.android) && format('Only end-to-end tests ({0} {1})', inputs.part, inputs.android) || '' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.part }}-${{ inputs.api-level }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.part }}-${{ inputs.android }}
   cancel-in-progress: true
 
 permissions:
@@ -42,9 +42,9 @@ jobs:
   # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. GitHub
   # counts a skipped check as passed, so a run of only some end-to-end tests skips it under another name.
   passed:
-    name: ${{ (inputs.part || inputs.api-level) && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
+    name: ${{ (inputs.part || inputs.android) && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
     needs: [build, release-apks, end-to-end]
-    if: always() && !(inputs.part || inputs.api-level)
+    if: always() && !(inputs.part || inputs.android)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -56,8 +56,8 @@ jobs:
           [ "$RESULTS" = "success success success" ]
 
   build:
-    name: Debug app, unit and screenshot tests
-    if: ${{ !(inputs.part || inputs.api-level) }}
+    name: Build debug app, unit and screenshot tests
+    if: ${{ !(inputs.part || inputs.android) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -270,7 +270,7 @@ jobs:
   # The release APKs for the end-to-end tests. No step has a secret, so they get the public debug key and never the one of
   # the released app, and the tests run for a pull request from a fork, too.
   release-apks:
-    name: Release app
+    name: Build release app
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -300,15 +300,15 @@ jobs:
           path: app/build/outputs/apk/*/release/*.apk
 
   end-to-end:
-    name: End-to-end tests (${{ matrix.part }}, Android API ${{ matrix.api-level }})
+    name: End-to-end tests (${{ matrix.part }}, Android ${{ matrix.android }})
     needs: release-apks
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        # minSdk and targetSdk in app/build.gradle.kts.
-        api-level: ${{ fromJSON(inputs.api-level && format('["{0}"]', inputs.api-level) || '["30", "37.2"]') }}
+        # The oldest and the newest supported: minSdk and targetSdk in app/build.gradle.kts.
+        android: ${{ fromJSON(inputs.android && format('["{0}"]', inputs.android) || '["11", "17"]') }}
         part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["use", "long", "backup", "update"]') }}
     env:
       MAESTRO_VERSION: 2.14.0
@@ -347,7 +347,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PART: ${{ matrix.part }}
         with:
-          api-level: ${{ matrix.api-level }}
+          api-level: ${{ matrix.android == '11' && '30' || '37.2' }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
@@ -358,6 +358,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: end-to-end-${{ matrix.part }}-${{ matrix.api-level }}
+          name: end-to-end-${{ matrix.part }}-android-${{ matrix.android }}
           path: out
           retention-days: 7
