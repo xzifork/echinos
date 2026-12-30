@@ -276,13 +276,6 @@ class ReceiptDetailViewModel(
 
     fun onSuggestionClick(value: String) = edit { it.suggestionTapped(value) }
 
-    /** The keyboard's key: the current value is right; goes to the next missing or marked value, else saves. */
-    fun onEditorKey() {
-        edit { it.checked() }
-        val next = editor?.nextTab
-        if (next != null) edit { it.copy(tab = next) } else onEditSave()
-    }
-
     fun onCurrencyListOpen() {
         if (editor != null && !isEditSaving) isCurrencyListOpen = true
     }

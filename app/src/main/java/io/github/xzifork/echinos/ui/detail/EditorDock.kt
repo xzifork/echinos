@@ -27,7 +27,6 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
@@ -117,8 +116,6 @@ class EditorActions(
     val onTabClick: (EditorTab) -> Unit,
     val onTextChange: (String) -> Unit,
     val onSuggestionClick: (value: String) -> Unit,
-    /** The keyboard's key: the next missing or marked value, else Save. */
-    val onKey: () -> Unit,
     val onSave: () -> Unit,
     val onCancel: () -> Unit,
     val onDiscardConfirm: () -> Unit,
@@ -469,11 +466,10 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
         maxLines = if (isNote) NOTE_LINES else 1,
         keyboardOptions = when (tab) {
             // Signed: a refund is negative. The text is checked only on Save, because some keyboards send "." before "−".
-            EditorTab.TOTAL -> KeyboardOptions(keyboardType = KeyboardType.DecimalSigned, imeAction = editor.keyAction)
+            EditorTab.TOTAL -> KeyboardOptions(keyboardType = KeyboardType.DecimalSigned, imeAction = ImeAction.Done)
             EditorTab.NOTE -> KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
-            else -> KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = editor.keyAction)
+            else -> KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)
         },
-        keyboardActions = KeyboardActions(onNext = { actions.onKey() }, onDone = { actions.onKey() }),
         cursorBrush = SolidColor(if (editor.isAmountInvalid && tab == EditorTab.TOTAL) colors.red else colors.accent),
         modifier = Modifier
             .weight(1f)
@@ -484,8 +480,6 @@ private fun RowScope.TextPart(ui: EditorUi, actions: EditorActions) {
             .testTag(ReceiptDetailTestTags.EDIT_FIELD),
     )
 }
-
-private val ReceiptEditor.keyAction: ImeAction get() = if (nextTab != null) ImeAction.Next else ImeAction.Done
 
 /** How many lines of the note the field shows before it scrolls. */
 private const val NOTE_LINES = 5

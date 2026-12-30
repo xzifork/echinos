@@ -3,6 +3,7 @@ package io.github.xzifork.echinos.ui.detail
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -99,6 +100,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
@@ -143,7 +145,6 @@ class ReceiptDetailScreenTest {
         onTabClick = { calls += "tab:$it" },
         onTextChange = { calls += "text:$it" },
         onSuggestionClick = { calls += "suggestion:$it" },
-        onKey = { calls += "key" },
         onSave = { calls += "save" },
         onCancel = { calls += "cancel" },
         onDiscardConfirm = { calls += "discard" },
@@ -898,7 +899,6 @@ class ReceiptDetailScreenTest {
                             onTabClick = { tab -> change { it.copy(tab = tab) } },
                             onTextChange = { text -> change { it.typed(text) } },
                             onSuggestionClick = { value -> change { it.suggestionTapped(value) } },
-                            onKey = { calls += "key" },
                             onSave = {
                                 calls += "save"
                                 ui = saved(ui)
@@ -1016,14 +1016,32 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    fun theKeyboardsKey_isNextWhileAValueWaits_elseDone() {
-        // On Merchant the marked total is next.
-        setEditor(editorUi(EditorTab.MERCHANT))
-        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Next)).performImeAction()
+    fun theKeyboardsKey_onlyClosesTheKeyboard_untilATapOnTheFieldOrAnotherTab() {
+        val keyboard = shadowOf(composeRule.activity.getSystemService(InputMethodManager::class.java))
+        fun press() {
+            field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Done)).performImeAction()
+            composeRule.waitForIdle()
+            assertFalse(keyboard.isSoftInputVisible)
+        }
+        val ui = setEditor(editorUi(EditorTab.MERCHANT))
+        assertTrue("on opening", keyboard.isSoftInputVisible)
+        field.performTextReplacement("Typed")
+        press()
+        field.performClick()
+        composeRule.waitForIdle()
+        assertTrue("on a tap", keyboard.isSoftInputVisible)
+        press()
         tab(EditorTab.TOTAL).performClick()
         composeRule.waitForIdle()
-        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Done)).performImeAction()
-        assertEquals(listOf("key", "key"), calls)
+        assertTrue("on another tab", keyboard.isSoftInputVisible)
+        press()
+        // Nothing is saved or lost, and in the note the key makes a new line.
+        assertEquals(emptyList<String>(), calls)
+        assertEquals("Typed", ui().editor.merchant.text)
+        tab(EditorTab.NOTE).performClick()
+        composeRule.waitForIdle()
+        assertTrue("on the note", keyboard.isSoftInputVisible)
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Default))
     }
 
     @Test

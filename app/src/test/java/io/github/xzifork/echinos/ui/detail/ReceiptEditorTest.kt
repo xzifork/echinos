@@ -106,16 +106,6 @@ class ReceiptEditorTest {
     }
 
     @Test
-    fun theKeysNextTab_isTheNextMissingOrMarkedValue() {
-        val values = found.copy(extractedMerchant = null, extractedDateUnsure = true)
-        val editor = editor(values, EditorTab.MERCHANT)
-        assertEquals(EditorTab.DATE, editor.nextTab)
-        assertNull(editor.copy(tab = EditorTab.DATE).nextTab)
-        assertNull(editor.copy(tab = EditorTab.DATE).checked().copy(tab = EditorTab.MERCHANT).nextTab)
-        assertNull(editor.copy(tab = EditorTab.NOTE).nextTab)
-    }
-
-    @Test
     fun thePosition_isWhereTheValueStands_elseTheTopOrTheEnd() {
         val position = PaperPosition(1, 0.4f)
         val editor = ReceiptEditor.of(

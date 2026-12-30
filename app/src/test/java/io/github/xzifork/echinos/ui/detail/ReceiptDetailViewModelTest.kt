@@ -584,10 +584,6 @@ class ReceiptDetailViewModelTest {
         assertEquals(listOf("", "", ""), listOf(values.manualMerchant, values.manualDate, values.manualTotal))
         assertEquals(listOf(null, null, null), listOf(values.merchant, values.date, values.total))
         assertEquals(CorrectedDate(null), vm.correctedDate)
-
-        // Emptied is not missing: the key saves.
-        vm.awaitContent { (it as? DetailContent.Loaded)?.receipt?.values?.merchant == null }
-        assertNull(vm.open(EditorTab.MERCHANT).nextTab)
     }
 
     @Test
@@ -601,24 +597,6 @@ class ReceiptDetailViewModelTest {
         assertEquals(CorrectedDate(LocalDate.of(2026, 11, 2)), vm.correctedDate)
         vm.onDateCorrectionReported()
         assertNull(vm.correctedDate)
-    }
-
-    @Test
-    fun theKeyboardsKey_checksAndGoesOn_thenSaves() {
-        val (id, uuid) = savedWith(found.copy(extractedTotalUnsure = true, extractedDate = null))
-        val vm = viewModel(id)
-        vm.open(EditorTab.MERCHANT)
-        assertEquals(EditorTab.TOTAL, vm.editor!!.nextTab)
-        vm.onEditorKey()
-        assertEquals(EditorTab.TOTAL, vm.editor!!.tab)
-        vm.onEditorKey()
-        assertEquals(EditorTab.DATE, vm.editor!!.tab)
-        vm.onEditorTextChange("2026-11-21")
-        vm.onEditorKey()
-        awaitTrue("the editor closes") { vm.editor == null }
-        val values = row(uuid).values
-        // The merchant was right and had no "?": nothing of it is stored.
-        assertEquals(listOf(null, "42.85", "2026-11-21"), listOf(values.manualMerchant, values.manualTotal, values.manualDate))
     }
 
     @Test
@@ -856,7 +834,6 @@ class ReceiptDetailViewModelTest {
         vm.onEditorTabClick(EditorTab.TOTAL)
         vm.onSuggestionClick("1.00")
         vm.onCurrencyPicked(ShownCurrency.Code("EUR"))
-        vm.onEditorKey()
         vm.onEditSave()
         assertEquals(saving, vm.editor)
         assertFalse(vm.isDiscardDialogOpen)

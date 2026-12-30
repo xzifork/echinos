@@ -216,7 +216,6 @@ private fun ReceiptDetailViewModel.editorActions() = EditorActions(
     onTabClick = ::onEditorTabClick,
     onTextChange = ::onEditorTextChange,
     onSuggestionClick = ::onSuggestionClick,
-    onKey = ::onEditorKey,
     onSave = ::onEditSave,
     onCancel = ::onEditCancel,
     onDiscardConfirm = ::onDiscardConfirm,

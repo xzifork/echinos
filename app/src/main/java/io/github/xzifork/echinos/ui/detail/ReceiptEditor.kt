@@ -19,9 +19,6 @@ import kotlinx.serialization.Serializable
 
 enum class EditorTab { MERCHANT, TOTAL, DATE, NOTE }
 
-/** The tabs of the values, in the order the keyboard's key and "Edit" go through them. */
-private val VALUE_TABS = listOf(EditorTab.MERCHANT, EditorTab.TOTAL, EditorTab.DATE)
-
 /** Where on the receipt a value stands: its page, and how far down that page (0 the top, 1 the end). */
 @Serializable
 @Immutable
@@ -93,16 +90,14 @@ data class Suggestions(
  *
  * @param original what was shown when the editor opened; empty when there was nothing.
  * @param text what the field holds now.
- * @param isMissing it was neither found nor typed.
  * @param isUnsure it was shown with "?".
- * @param isChecked the user dealt with the "?": changed the value, or tapped a button or the keyboard's key on it.
+ * @param isChecked the user dealt with the "?": changed the value, tapped a button, or saved on its tab.
  */
 @Serializable
 @Immutable
 data class EditedValue(
     val original: String,
     val text: String = original,
-    val isMissing: Boolean = false,
     val isUnsure: Boolean = false,
     val isChecked: Boolean = false,
     val suggestions: List<Suggestion> = emptyList(),
@@ -187,10 +182,6 @@ data class ReceiptEditor(
     /** Whether a tab other than the current one holds a change; Save, which stores every tab, then says "Save all". */
     val hasOtherChanges: Boolean get() = EditorTab.entries.any { it != tab && isChanged(it) }
 
-    /** The next missing or marked value after the current tab, or null when Save is next. */
-    val nextTab: EditorTab?
-        get() = VALUE_TABS.firstOrNull { it > tab && !isChanged(it) && (value(it).isMissing || value(it).isUnsure) }
-
     /**
      * What Save stores: every value that was changed, and every checked one as it was shown. Null when the total is no
      * amount.
@@ -234,19 +225,16 @@ data class ReceiptEditor(
                 tab = EditorTab.TOTAL,
                 merchant = EditedValue(
                     original = values.merchant.orEmpty(),
-                    isMissing = values.isMerchantMissing,
                     suggestions = suggestions.merchants,
                 ),
                 total = EditedValue(
                     original = values.total.orEmpty(),
                     text = values.total?.let(::editableAmount).orEmpty(),
-                    isMissing = values.isTotalMissing,
                     isUnsure = values.isTotalUnsure,
                     suggestions = suggestions.totals,
                 ),
                 date = EditedValue(
                     original = values.date?.toString().orEmpty(),
-                    isMissing = values.isDateMissing,
                     isUnsure = values.isDateUnsure,
                     suggestions = suggestions.dates,
                 ),
@@ -254,7 +242,7 @@ data class ReceiptEditor(
                 printedSign = (values.currency as? ShownCurrency.Printed)?.sign ?: values.extractedSign ?: values.manualSign,
                 originalCurrency = values.currency,
             )
-            val first = tab ?: VALUE_TABS.firstOrNull { editor.value(it).isUnsure } ?: EditorTab.NOTE
+            val first = tab ?: EditorTab.entries.firstOrNull { editor.value(it).isUnsure } ?: EditorTab.NOTE
             return editor.copy(tab = first)
         }
     }
