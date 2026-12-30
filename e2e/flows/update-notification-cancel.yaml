@@ -9,8 +9,12 @@ appId: ${APP}
     when:
       notVisible: (?i)Cancel
     commands:
-      - tapOn: Expand
+      - tapOn: .*Echinos ${VERSION}.*
+- waitForAnimationToEnd
+- takeScreenshot: notification-unfolded
 - tapOn: (?i)Cancel
+- waitForAnimationToEnd
+- takeScreenshot: notification-gone
 - pressKey: Back
 - extendedWaitUntil:
     visible: Update available
