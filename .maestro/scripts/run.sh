@@ -81,6 +81,8 @@ update() {
 # Without internet Google's apps do not update themselves during the tests; the app needs none.
 adb shell cmd connectivity airplane-mode enable
 python3 .maestro/scripts/receipts.py "$PHOTOS"
+# Android says that it has started before the shared storage is there.
+timeout 60 adb shell 'until [ -d /sdcard/Pictures ]; do sleep 1; done'
 if [ "$PART" = long ]; then
   put Pictures "$PHOTOS/long.jpg"
 else
