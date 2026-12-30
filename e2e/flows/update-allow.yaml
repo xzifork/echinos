@@ -5,13 +5,13 @@ appId: ${APP}
 - takeScreenshot: allow-question
 - tapOn: Open settings
 - extendedWaitUntil:
-    visible: Allow from this source
+    visible: Allow from this source|Always allow
     timeout: 30000
 - takeScreenshot: allow-settings
 - tapOn: Back|Navigate up
 - assertVisible: Let Echinos install updates
 - tapOn: Open settings
-- tapOn: Allow from this source
+- tapOn: Allow from this source|Always allow
 - waitForAnimationToEnd
 - takeScreenshot: allow-settings-on
 - tapOn: Back|Navigate up

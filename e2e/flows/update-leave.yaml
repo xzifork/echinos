@@ -1,0 +1,5 @@
+# The user leaves while the installer asks, and Android ends the app.
+appId: ${APP}
+---
+- pressKey: Home
+- killApp

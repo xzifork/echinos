@@ -234,7 +234,7 @@ installed() {
   adb shell dumpsys package "$APP" | grep "versionName=$1\$" || fail "Version $1 is not installed"
 }
 
-# Android ends the app, as when it needs the memory.
+# Android ends the app although it can be seen, as when it needs the memory badly.
 end_app() {
   adb shell "kill -9 \$(pidof $APP)"
   sleep 1
@@ -268,7 +268,9 @@ self() {
   flow update-install STEP=no
   flow update-refuse STEP=no
   flow update-install STEP=no-ended
-  end_app
+  flow update-leave
+  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
+  flow update-come-back
   flow update-refuse STEP=no-ended
 
   say "a file with another key, then a damaged one"

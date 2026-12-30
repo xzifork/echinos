@@ -1,0 +1,8 @@
+# The installer still asks.
+appId: ${APP}
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: Do you want to .*
+    timeout: 30000

@@ -19,9 +19,9 @@ appId: ${APP}
     when:
       visible: Collections|Albums
     commands:
-      - tapOn: Photo taken on .* 2:00.PM
-      - tapOn: Photo taken on .* 9:00.AM
-      - tapOn: Photo taken on .* 11:00.AM
+      - tapOn: Photo taken on .* 2:00.*PM
+      - tapOn: Photo taken on .* 9:00.*AM
+      - tapOn: Photo taken on .* 11:00.*AM
       - takeScreenshot: photos-selected
       - tapOn: Add.*|Done
 - tapOn: 3 receipts
