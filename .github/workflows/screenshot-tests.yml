@@ -1,0 +1,38 @@
+name: Screenshot tests
+
+# Draws every screen, light and dark, for the standard build, and uploads the screenshots.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
+      - name: Run the tests
+        run: ./gradlew testStandardDebugUnitTest --tests '*ScreenshotTest' --stacktrace
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: app/build/outputs/roborazzi/*.png
+          retention-days: 5
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          retention-days: 5

@@ -1,0 +1,19 @@
+# Adds PHOTO (a file of scripts/receipts.py, taken at TAKEN) as receipt number RECEIPT through the system's photo picker, where
+# its time names it.
+appId: io.github.xzifork.echinos
+---
+- runFlow: open_photo_picker.yaml
+- runFlow:
+    when:
+      visible: Recent images
+    commands:
+      - tapOn: ${PHOTO}, .*
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* ${TAKEN}
+      - tapOn: Add.*|Done
+- assertVisible:
+    text: .*, 1 page.*
+    index: ${RECEIPT - 1}

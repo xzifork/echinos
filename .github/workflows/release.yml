@@ -2,9 +2,9 @@ name: Release
 
 # Builds the release app (io.github.xzifork.echinos) from the head of main in both builds, checks both APKs, then tags that
 # commit v<version> and publishes it as a GitHub Release with both: Echinos-<version>.apk (standard: text recognition
-# through Google Play services) and Echinos-<version>-no-google-play.apk (the model bundled). Pull requests, main and other manual runs use android-ci.yml
-# instead. Prepare a release with scripts/prepare-release.sh <version> in the release PR; after it is squash-merged,
-# start this workflow on main with that version:
+# through Google Play services) and Echinos-<version>-no-google-play.apk (the model bundled). Nothing gets into main without
+# having passed ci.yml, so no test runs here. Prepare a release with scripts/prepare-release.sh <version> in the release PR;
+# after it is squash-merged, start this workflow on main with that version:
 #
 #   gh workflow run release.yml --ref main -f version=0.1.0
 #
@@ -26,13 +26,9 @@ permissions:
   contents: read
 
 env:
-  BUILD_TOOLS: "37.0.0"
-  # SHA-256 fingerprint of the fixed CI signing certificate, the same as in android-ci.yml. This is
-  # public, not a secret: it is embedded in every APK. Only the keystore, alias and password are secrets.
-  EXPECTED_CERT_SHA256: "49:F0:7E:71:6E:D2:01:96:ED:91:A9:66:40:19:3E:64:ED:1A:66:F3:56:19:7E:52:B3:70:80:93:12:5B:69:07"
   # The tag to create, e.g. "v0.1.0". Passed to scripts through the environment, never pasted into a script.
   RELEASE_TAG: v${{ inputs.version }}
-  # The release APKs of both builds; every APK check below runs on each.
+  # The release APKs of both builds.
   STANDARD_APK: app/build/outputs/apk/standard/release/app-standard-release.apk
   NO_GOOGLE_PLAY_APK: app/build/outputs/apk/noGooglePlay/release/app-noGooglePlay-release.apk
 
@@ -88,56 +84,19 @@ jobs:
           RELEASE_MAIN_REF: origin/main
         run: scripts/check-release.sh "$RELEASE_TAG"
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@v6
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
         with:
-          distribution: temurin
-          java-version: "21"
+          # A release is built from a clean state, never from build outputs cached by another run.
+          gradle-cache: "off"
 
-      # No Gradle cache: a release is built from a clean state, never from build outputs cached by another run.
-      - name: Set up Gradle (without cache)
-        uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-disabled: true
-
-      - name: Install Android SDK packages
-        run: |
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;${BUILD_TOOLS}" > /dev/null
-
-      # Same as android-ci.yml: the key is written outside the workspace, so no artifact upload can pick it up. If the
-      # keystore secret is missing, the build falls back to the committed debug key and "Verify APK signing
-      # certificate" fails, so a debug-signed APK is never published. Only secret names are printed.
-      - name: Decode signing keystore
+      - name: Decode the signing key
         id: keystore
-        shell: bash
         env:
           SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: |
-          set -euo pipefail
-          if [ -z "${SIGNING_KEYSTORE_BASE64:-}" ]; then
-            echo "::warning::Secret SIGNING_KEYSTORE_BASE64 is not available; the APK will be signed with the debug key and the signing check will fail"
-            exit 0
-          fi
-          MISSING=0
-          for NAME in SIGNING_KEY_ALIAS SIGNING_PASSWORD; do
-            if [ -z "${!NAME:-}" ]; then
-              echo "::error::Secret $NAME is not set, but SIGNING_KEYSTORE_BASE64 is; all three signing secrets are required"
-              MISSING=1
-            fi
-          done
-          if [ "$MISSING" -ne 0 ]; then
-            exit 1
-          fi
-          umask 077
-          KEYSTORE="$RUNNER_TEMP/release.p12"
-          if ! printf '%s' "$SIGNING_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 --decode > "$KEYSTORE"; then
-            echo "::error::Secret SIGNING_KEYSTORE_BASE64 is not valid base64"
-            exit 1
-          fi
-          echo "file=$KEYSTORE" >> "$GITHUB_OUTPUT"
+        run: scripts/decode-signing-key.sh
 
       - name: Build release APKs
         env:
@@ -149,85 +108,16 @@ jobs:
           VERSION_RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: ./gradlew assembleRelease --stacktrace
 
-      # Only the two permissions the app's own updates need, and androidx.core's private one (docs/CONSTRAINTS.md, rules 1
-      # and 2). Libraries add others, which app/src/main/AndroidManifest.xml removes.
-      - name: Verify APKs request no permission but the two for updates
-        shell: bash
-        run: |
-          set -euo pipefail
-          for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
-            "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt2" dump permissions "$APK" | tee permissions.txt
-            grep -q '^package:' permissions.txt || { echo "::error::aapt2 output empty for $APK"; exit 1; }
-            for NAME in INTERNET REQUEST_INSTALL_PACKAGES; do
-              grep -qF "uses-permission: name='android.permission.$NAME'" permissions.txt || { echo "::error::$APK lacks $NAME"; exit 1; }
-            done
-            if grep '^uses-permission' permissions.txt | grep -vE "name='(android\.permission\.(INTERNET|REQUEST_INSTALL_PACKAGES)|io\.github\.xzifork\.echinos(\.debug)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
-              echo "::error::$APK requests another permission"
-              exit 1
-            fi
-          done
-
-      # The build without Google Play services bundles the recognizer and its model (arm64-v8a only); the standard
-      # build contains none of it.
-      - name: Verify text recognition wiring
-        shell: bash
-        run: |
-          set -euo pipefail
-          export DEXDUMP="$ANDROID_HOME/build-tools/${BUILD_TOOLS}/dexdump"
-          bash scripts/check-recognizer-wiring.sh standard "$STANDARD_APK"
-          bash scripts/check-recognizer-wiring.sh noGooglePlay "$NO_GOOGLE_PLAY_APK"
-
-      # The real app's id, the version from the tag and app/release.properties, its launcher label, and not debuggable;
-      # the same in both builds, so either installs over the other.
-      - name: Verify APK id, version and label
+      # Both have the same id, version and key, so either installs over the other. Must run before the APK upload.
+      - name: Check the APKs
         shell: bash
         env:
           VERSION: ${{ steps.check.outputs.version }}
           VERSION_CODE: ${{ steps.check.outputs.version-code }}
         run: |
           set -euo pipefail
-          FAIL=0
-          for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
-            "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt2" dump badging "$APK" > badging.txt
-            grep -E "^(package:|application-label:|application-debuggable)" badging.txt || true
-            if ! grep -qE "^package: name='io\.github\.xzifork\.echinos' versionCode='${VERSION_CODE}' versionName='${VERSION//./\\.}'" badging.txt; then
-              echo "::error::$APK is not io.github.xzifork.echinos with versionCode ${VERSION_CODE} and versionName ${VERSION}"
-              FAIL=1
-            fi
-            if ! grep -qE "^application-label:'Echinos'$" badging.txt; then
-              echo "::error::$APK's launcher label is not 'Echinos'"
-              FAIL=1
-            fi
-            if grep -q '^application-debuggable' badging.txt; then
-              echo "::error::$APK is debuggable"
-              FAIL=1
-            fi
-          done
-          exit "$FAIL"
-
-      # A release must carry the fixed key, otherwise it cannot update the installed app without an uninstall (which
-      # deletes all receipts). Must run before the APK upload.
-      - name: Verify APK signing certificate
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Same comparison as android-ci.yml: every signature scheme must report the single expected certificate.
-          EXPECTED=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
-          for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
-            if ! "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/apksigner" verify --print-certs "$APK" > signing.txt 2>&1; then
-              cat signing.txt
-              echo "::error::apksigner could not verify the signature of $APK"
-              exit 1
-            fi
-            cat signing.txt
-            ACTUAL=$( { grep -E 'certificate SHA-256 digest:' signing.txt || true; } \
-              | sed -E 's/^.*digest:[[:space:]]*//; s/[[:space:]]+$//' | tr -d ':' | tr '[:upper:]' '[:lower:]' \
-              | sort -u | paste -sd ' ' -)
-            if [ "$ACTUAL" != "$EXPECTED" ]; then
-              echo "::error::$APK is not signed with the fixed signing key (expected certificate SHA-256 $EXPECTED, got '${ACTUAL:-none}'). Check that the SIGNING_* repository secrets are set; without them the build falls back to the debug key."
-              exit 1
-            fi
-            echo "$APK is signed with the fixed signing key ($EXPECTED)"
+          for BUILD in standard noGooglePlay; do
+            scripts/check-apk.sh "$BUILD" release "$VERSION_CODE" "$VERSION" fixed
           done
 
       - name: Name the APKs
@@ -253,7 +143,7 @@ jobs:
           path: ${{ steps.apk.outputs.name }}
           archive: false
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 5
 
       - name: Upload the checked APK without Google Play services
         uses: actions/upload-artifact@v7
@@ -261,7 +151,7 @@ jobs:
           path: ${{ steps.apk.outputs.no-google-play-name }}
           archive: false
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 5
 
   # Runs only after every check in "build" passed. The only job that may write to the repository (it creates the tag
   # and the release); everything else stays read-only.

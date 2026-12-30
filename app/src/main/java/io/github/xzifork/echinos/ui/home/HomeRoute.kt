@@ -9,6 +9,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.update.AppUpdater
@@ -45,13 +46,14 @@ fun HomeRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val snackbarHostState = remember { SnackbarHostState() }
     // Null exactly while the backup jobs are Idle.
     val backupSurface = backup?.viewModel?.dialog?.collectAsState()?.value
 
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { message ->
-            snackbarHostState.showHomeMessage(message, context.resources)
+            snackbarHostState.showHomeMessage(message, resources)
         }
     }
 
@@ -70,7 +72,9 @@ fun HomeRoute(
     val updateActions = rememberUpdateActions(updater, onList = true)
     HomeScreen(
         state = state,
-        actions = remember(viewModel, scanLauncher, showPhotoPicker, onReceiptClick, onTrashClick, backup, updateActions, context) {
+        actions = remember(
+            viewModel, scanLauncher, showPhotoPicker, onReceiptClick, onTrashClick, backup, updateActions, context, resources,
+        ) {
             HomeActions(
                 onReceiptClick = { id ->
                     if (onReceiptClick(id)) {
@@ -93,7 +97,7 @@ fun HomeRoute(
                 menu = HomeMenuActions(
                     onExportClick = {
                         if (backup != null && backup.viewModel.onExportClick()) {
-                            backup.showSaveScreen(context.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
+                            backup.showSaveScreen(resources.getString(R.string.export_file_name, backup.viewModel.exportTimestamp()))
                         }
                     },
                     onImportClick = { if (backup != null && backup.viewModel.onImportClick()) backup.showOpenScreen() },

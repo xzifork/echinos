@@ -1,0 +1,71 @@
+name: Debug app
+
+# Builds the debug app ("Echinos Debug", the test app for the phone), checks it and uploads its APK. Only the standard build:
+# of the build without Google Play services, end-to-end-tests.yml builds and checks the release app.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # GitHub gives a pull request from a fork no secrets, so its APK has only the public debug key and is not uploaded.
+      FROM_FORK: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
+      # The minutes since 1970 only grow, so every APK installs over an older one, wherever it was built.
+      - name: Choose the version
+        env:
+          SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          echo "DEBUG_VERSION_CODE=$(($(date +%s) / 60))" >> "$GITHUB_ENV"
+          echo "DEBUG_VERSION_NAME=$(date -u +%Y-%m-%d)-${SHA:0:7}" >> "$GITHUB_ENV"
+      - name: Decode the signing key
+        id: key
+        if: env.FROM_FORK == 'false'
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: scripts/decode-signing-key.sh
+      - name: Build the APK
+        env:
+          SIGNING_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+        run: ./gradlew assembleStandardDebug --stacktrace
+      # The build writes the Room schemas to app/schemas/. A difference means that an entity changed without its new schema
+      # being committed (docs/CONSTRAINTS.md, rule 8).
+      - name: Check that the Room schemas are committed
+        run: |
+          CHANGED=$(git status --porcelain -- app/schemas)
+          if [ -n "$CHANGED" ]; then
+            git diff -- app/schemas
+            echo "$CHANGED"
+            echo "::error::app/schemas differs from the committed schemas; commit the regenerated schema JSON"
+            exit 1
+          fi
+      - name: Check the APK
+        env:
+          KEY: ${{ env.FROM_FORK == 'true' && 'public' || 'fixed' }}
+        run: |
+          scripts/check-apk.sh standard debug "$DEBUG_VERSION_CODE" "$DEBUG_VERSION_NAME" "$KEY"
+          cp app/build/outputs/apk/standard/debug/app-standard-debug.apk "Echinos-debug-$DEBUG_VERSION_NAME.apk"
+      # Not zipped, so that the phone can install it directly.
+      - name: Upload the APK
+        if: env.FROM_FORK == 'false'
+        uses: actions/upload-artifact@v7
+        with:
+          path: Echinos-debug-${{ env.DEBUG_VERSION_NAME }}.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 5

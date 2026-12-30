@@ -1,14 +1,11 @@
 name: Branch cleanup
 
-# Deletes branches, so nobody deletes them by hand; the rules are in scripts/branch-cleanup.sh:
-# - when a pull request from this repository is merged, its branch;
-# - when started by hand (gh workflow run branch-cleanup.yml --ref main -f delete="<name> ..." -f archive="<name> ..."),
-#   only the branches named there (separated by spaces or commas), never main or a branch of an open pull request:
-#   those under delete only if they are the head of a merged pull request; those under archive after first keeping
-#   them as the tag archive/<branch>.
+# Deletes the branches named when it is started by hand, never main or a branch of an open pull request; GitHub itself deletes
+# the branch of a merged pull request. Those under delete go only if they are the head of a merged pull request; those under
+# archive are first kept as the tag archive/<branch>. The rules are in scripts/branch-cleanup.sh.
+#
+#   gh workflow run branch-cleanup.yml --ref main -f delete="<name> ..." -f archive="<name> ..."
 on:
-  pull_request:
-    types: [closed]
   workflow_dispatch:
     inputs:
       delete:
@@ -26,41 +23,16 @@ permissions:
   contents: write
   pull-requests: read
 
+# Never two at the same time; a running cleanup is never cancelled halfway.
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
 jobs:
-  merged:
-    name: Delete the merged branch
-    if: >-
-      github.event_name == 'pull_request' && github.event.pull_request.merged == true &&
-      github.event.pull_request.head.repo.full_name == github.repository
-    # One group per pull request, so merges in a row are each cleaned up instead of replacing each other in the queue.
-    concurrency:
-      group: ${{ github.workflow }}-pr-${{ github.event.pull_request.number }}
-      cancel-in-progress: false
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # The script as it is on the default branch, which now holds the merged pull request.
-      - name: Checkout
-        uses: actions/checkout@v7
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          persist-credentials: false
-
-      - name: Delete the branch
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.event.pull_request.head.ref }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: scripts/branch-cleanup.sh merged "$BRANCH" "$HEAD_SHA"
-
-  named:
+  clean-up:
     name: Archive unmerged work and delete the named branches
     # Only when started on main, with the script as it is on main.
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    # Never two at the same time; a running cleanup is never cancelled halfway.
-    concurrency:
-      group: ${{ github.workflow }}-named
-      cancel-in-progress: false
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -75,4 +47,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DELETE: ${{ inputs.delete }}
           ARCHIVE: ${{ inputs.archive }}
-        run: scripts/branch-cleanup.sh named "$DELETE" "$ARCHIVE"
+        run: scripts/branch-cleanup.sh "$DELETE" "$ARCHIVE"

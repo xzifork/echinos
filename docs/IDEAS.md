@@ -48,6 +48,14 @@ Option 3 needs network access, which would require changing the rule that the ne
 - (c) The owner's idea: the app offers an API and shows a random token; an AI agent, a script or another program that is given the token calls the API locally (a cloud AI through commands its agent runs on the owner's device). An API over HTTP uses the network even for calls on the same phone, which would require changing the rule that the network is used only for updates (`docs/CONSTRAINTS.md`) at that time.
 - With an AI app, whichever way, the data goes to an outside AI app, which may send it to its cloud, so the owner decides the scope then.
 
+### Smaller parts of the end-to-end tests (not decided)
+
+- The emulators take the longest in CI. Smaller parts make it faster, and a single part started by hand too.
+
+### Social preview image
+
+- A picture for the GitHub repository, so that links to it look good on LinkedIn and elsewhere. After the repository is renamed.
+
 ## Backlog
 
 ### Page editing and version history (not decided)
@@ -72,12 +80,6 @@ Option 3 needs network access, which would require changing the rule that the ne
 ### Default currency symbol (not decided)
 
 - The user can set a default currency symbol, for receipts on which the currency cannot be seen.
-
-### Maestro end-to-end tests (removed from the roadmap; not decided)
-
-- Formerly step ③b: Maestro tests on an emulator in GitHub Actions that bypass the document scanner by driving the real gallery import with test images pushed to the emulator's gallery (no hidden injection hook, because the CI APK is the owner's install), covering import → save → list → detail → delete.
-- Removed on 2026-11-27: Robolectric activity-level tests already cover these flows, the real scanner, the real photo picker and the look on a real phone cannot be covered by an emulator anyway, and emulator CI is slow and flaky while a green CI gates every merge. Revisit after V1 if manual testing on the phone becomes a burden.
-- Notes kept from ③a, should it ever be planned: use an emulator image with the system photo picker; test images need known (or no) EXIF dates, because imported receipts are placed by photo date; selecting several images shows the "Combine / Import as N" question, which the flow must answer.
 
 ### Lasting rules and implementation notes in CONSTRAINTS (not decided)
 

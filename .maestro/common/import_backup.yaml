@@ -1,0 +1,21 @@
+# Empties the app and imports the backup whose name matches FILE, with RECEIPTS receipts, with the system's open screen.
+appId: io.github.xzifork.echinos
+---
+- launchApp:
+    clearState: true
+- assertVisible: No receipts yet
+- waitForAnimationToEnd
+- tapOn: More options
+- tapOn: Import
+- extendedWaitUntil:
+    visible: ${FILE}
+    timeout: 20000
+- takeScreenshot: import-picker
+- tapOn: ${FILE}
+- assertVisible: Import this file\?
+- assertVisible: Adds ${RECEIPTS} receipts\.
+- tapOn: Import
+- extendedWaitUntil:
+    visible: Import finished
+    timeout: 60000
+- tapOn: Done

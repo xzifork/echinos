@@ -1,0 +1,9 @@
+# Opens the system's photo picker, with "Collections", or on Android 11 the document picker, with "Recent images".
+appId: io.github.xzifork.echinos
+---
+- assertVisible: Photos
+- waitForAnimationToEnd
+- tapOn: Photos
+- extendedWaitUntil:
+    visible: Recent images|Collections
+    timeout: 30000

@@ -1,0 +1,42 @@
+name: Set up the build
+description: Java, Gradle and the Android SDK, as every job that builds the app needs them.
+inputs:
+  gradle-cache:
+    description: read, write (only gradle-cache.yml) or off
+    default: read
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        distribution: temurin
+        java-version: "21"
+    - name: Set up Gradle
+      uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      with:
+        cache-read-only: ${{ inputs.gradle-cache != 'write' }}
+        cache-disabled: ${{ inputs.gradle-cache == 'off' }}
+    # The Android that Robolectric runs the tests on, 240 MB. Robolectric downloads it itself, so Gradle's cache lacks it.
+    - name: Get Robolectric's Android from the cache
+      if: inputs.gradle-cache == 'read'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+    - name: Get Robolectric's Android from the cache, and save it if it is new
+      if: inputs.gradle-cache == 'write'
+      uses: actions/cache@v6
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-${{ hashFiles('gradle/libs.versions.toml') }}
+    - name: Install Android SDK packages
+      shell: bash
+      env:
+        BUILD_TOOLS: "37.0.0"
+      run: |
+        SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        yes | "$SDKMANAGER" --licenses > /dev/null || true
+        "$SDKMANAGER" "platforms;android-37.2" "build-tools;$BUILD_TOOLS" > /dev/null
+        # For scripts/check-apk.sh.
+        echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"

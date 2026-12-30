@@ -13,11 +13,12 @@ plugins {
 
 // Fixed signing key for CI APKs and releases.
 // Android only installs an update over an app signed with the same key; a different key forces an
-// uninstall, which deletes all receipts. CI therefore signs every APK with one fixed key that it
-// receives from GitHub Secrets through these three environment variables. The key itself is never
-// committed. Local builds and tests do not set them and fall back to the committed, public
-// app/debug.keystore. Blank values count as unset, because GitHub Actions expands a missing secret
-// to an empty string; CI then fails its certificate check instead of publishing a debug-signed APK.
+// uninstall, which deletes all receipts. CI therefore signs every APK it publishes with one
+// fixed key that it receives from GitHub Secrets through these three environment variables. The key
+// itself is never committed. Local builds and tests do not set them and fall back to the committed,
+// public app/debug.keystore. Blank values count as unset, because GitHub Actions expands a missing
+// secret to an empty string; CI then fails its certificate check instead of publishing a debug-signed
+// APK.
 // providers.environmentVariable keeps this configuration-cache compatible: Gradle records the
 // variables as configuration inputs and reconfigures the build when they change.
 fun nonBlankEnv(name: String): String? =
@@ -29,28 +30,19 @@ val ciPassword = nonBlankEnv("SIGNING_PASSWORD")
 val useCiSigningKey = ciKeystoreFile != null && ciKeyAlias != null && ciPassword != null
 
 // App version.
-// Debug app: android-ci.yml passes the GitHub run number and the short commit SHA through VERSION_RUN_NUMBER and
-// VERSION_COMMIT_SHA: versionCode = run number, so every CI APK installs as an update over the previous one, and
-// versionName = "run<N>-<sha7>", so the phone's app info identifies the exact build. Local builds: 1 and "dev".
+// Debug app: debug-app.yml passes DEBUG_VERSION_CODE, the minutes since 1970, so every APK installs as an update over an
+// older one, and DEBUG_VERSION_NAME, the date and the short commit SHA, so the phone's app info identifies the exact
+// build. Local builds: 1 and "dev".
 // Release app: versionCode comes from app/release.properties, which scripts/prepare-release.sh raises by 1 for each
 // release; versionName is the release tag without the "v" (tag v0.1.0 -> "0.1.0"), passed by release.yml through
-// VERSION_RELEASE_TAG. Release builds without a tag (local builds, android-ci.yml's build check) get "dev".
-val versionRunNumber = nonBlankEnv("VERSION_RUN_NUMBER")
-val versionCommitSha = nonBlankEnv("VERSION_COMMIT_SHA")
+// VERSION_RELEASE_TAG. Release builds without a tag (local builds, end-to-end-tests.yml) get "dev".
 val versionReleaseTag = nonBlankEnv("VERSION_RELEASE_TAG")
-if ((versionRunNumber == null) != (versionCommitSha == null)) {
-    throw GradleException("Set both VERSION_RUN_NUMBER and VERSION_COMMIT_SHA, or neither")
-}
 // 2100000000 is Google Play's upper limit for versionCode.
 fun parseVersionCode(value: String, source: String): Int =
     value.trim().toIntOrNull()?.takeIf { it in 1..2_100_000_000 }
         ?: throw GradleException("$source must be a positive integer, got '$value'")
-val ciVersionCode: Int? = versionRunNumber?.let { parseVersionCode(it, "VERSION_RUN_NUMBER") }
-if (versionCommitSha != null && !versionCommitSha.matches(Regex("[0-9a-f]{7}"))) {
-    throw GradleException("VERSION_COMMIT_SHA must be 7 lowercase hex characters, got '$versionCommitSha'")
-}
-val debugVersionCode: Int = ciVersionCode ?: 1
-val debugVersionName: String = ciVersionCode?.let { "run$it-$versionCommitSha" } ?: "dev"
+val debugVersionCode: Int = nonBlankEnv("DEBUG_VERSION_CODE")?.let { parseVersionCode(it, "DEBUG_VERSION_CODE") } ?: 1
+val debugVersionName: String = nonBlankEnv("DEBUG_VERSION_NAME") ?: "dev"
 
 val releaseVersionName: String = versionReleaseTag?.let { tag ->
     Regex("v([0-9]+\\.[0-9]+\\.[0-9]+)").matchEntire(tag)?.groupValues?.get(1)
@@ -165,12 +157,21 @@ android {
         }
     }
 
+    // lint.yml runs lint; building an APK does not run it again.
+    lint {
+        checkReleaseBuilds = false
+    }
+
     testOptions {
         unitTests {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // CI runs the rest of the tests beside the screenshot tests, which --tests '*ScreenshotTest' picks.
+                if (providers.gradleProperty("withoutScreenshotTests").isPresent) {
+                    it.filter.excludeTestsMatching("*ScreenshotTest")
+                }
                 // ReleaseScriptsTest runs the release scripts, so changing one reruns the unit tests.
                 it.inputs.dir(layout.projectDirectory.dir("../scripts"))
                     .withPropertyName("releaseScripts")

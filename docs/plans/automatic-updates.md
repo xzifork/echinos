@@ -104,7 +104,7 @@ The rules, `CLAUDE.md` and the decisions are already changed on this branch.
 
 - `docs/CONSTRAINTS.md`, rules 1 and 2: `INTERNET` and `REQUEST_INSTALL_PACKAGES`, for updates only. `ACCESS_NETWORK_STATE` and every other permission stay forbidden. Rule 6 stays as it is.
 - `README.md`, the introduction and "Download and install", which say that the app checks by itself; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.
-- `ManifestPermissionsTest` and the permission checks in `android-ci.yml` and `release.yml`.
+- `ManifestPermissionsTest` and `scripts/check-apk.sh`.
 
 ## Tests
 
