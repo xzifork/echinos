@@ -41,6 +41,17 @@ fail() {
   exit 1
 }
 
+# until_not MESSAGE COMMAND…: waits until COMMAND fails, because Android removes apps and processes in the background.
+until_not() {
+  local MESSAGE="$1" TRY
+  shift
+  for TRY in {1..20}; do
+    "$@" || return 0
+    sleep 1
+  done
+  fail "$MESSAGE"
+}
+
 finish() {
   local STATUS=$?
   if [ "$STATUS" -ne 0 ]; then timeout 30 adb exec-out screencap -p > "$OUT/failed.png" || true; fi
@@ -125,7 +136,7 @@ use() {
 
   flow draft
   adb shell am kill "$APP"
-  if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
+  until_not "Android did not end the process" adb shell pidof "$APP"
   flow draft-back
 }
 
@@ -155,7 +166,9 @@ backup() {
 
 update() {
   local TAG
-  TAG=$(gh release view --json tagName -q .tagName)
+  # The newest release this commit's history holds: a branch from before a later one has a lower versionCode, and Android
+  # refuses to install that over it.
+  TAG=$(git -C "$HERE" describe --tags --abbrev=0 --match 'v*')
   if [ "$TAG" = v0.3.0 ]; then
     # That release was still Receipt Vault, another app.
     cp "$STANDARD" "$WORK/previous.apk"
@@ -174,7 +187,7 @@ update() {
 
   adb shell am start -a android.intent.action.DELETE -d "package:$APP"
   flow uninstall
-  if adb shell pm path "$APP"; then fail "The app is still installed"; fi
+  until_not "The app is still installed" adb shell pm path "$APP"
   install "$STANDARD"
   check reinstalled
 

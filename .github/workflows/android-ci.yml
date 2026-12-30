@@ -300,6 +300,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
+          # With the release tags: the update part looks for the previous release.
+          fetch-depth: 0
           persist-credentials: false
       - name: Get the release APKs
         uses: actions/cache/restore@v6
