@@ -73,7 +73,8 @@ enum class ShareSheetOutcome {
  * are called on the main thread.
  *
  * @param receipt the receipt whose pages may leave the app now, or null (not shown, or in the trash).
- * @param isScreenBusy a move, restore or delete is running, or the editor or the move-to-trash question is open.
+ * @param isScreenBusy a move, restore or delete is running, the editor or the move-to-trash question is open, or a report is
+ *   under way.
  * @param checkPages [ShareRequest.checkPages]; runs off the main thread.
  * @param zone the phone's current zone, for the names other apps see.
  * @param saveToGallery copies pages to the gallery, all or nothing
@@ -145,6 +146,11 @@ class ReceiptSharing(
 
     /** Whether Save to gallery's page check or save is running (tests wait for it to finish). */
     internal val isSaveRunning: Boolean get() = saveJob?.isActive == true
+
+    /** A share or a save is asked about, runs or says something in a dialog. */
+    val isActive: Boolean
+        get() = shareStarting || pendingShare != null || isShareUnavailableOpen || isSaveRunning || pagesToSave != null ||
+            saveNoSpace != null
 
     /**
      * Share: checks every page file, then shares the pages that can be read, or says "No images to share." when none
@@ -300,7 +306,7 @@ class ReceiptSharing(
     }
 
     /** Checks every stored page of [receipt] and plans what leaves the app; null when the check failed. */
-    private suspend fun planOf(receipt: ReceiptDetail): SharePlan? = try {
+    suspend fun planOf(receipt: ReceiptDetail): SharePlan? = try {
         val files = if (receipt.storedPageCount == 0) emptyList() else receipt.pages.map { it.storedFile }
         withContext(Dispatchers.IO) { ShareRequest.plan(checkPages(files), receipt.capturedAtMillis, zone()) }
     } catch (e: CancellationException) {

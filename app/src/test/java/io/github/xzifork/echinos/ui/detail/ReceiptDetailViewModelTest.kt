@@ -26,6 +26,7 @@ import io.github.xzifork.echinos.testutil.MutableClock
 import io.github.xzifork.echinos.testutil.awaitTrue
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.mistakeReports
 import io.github.xzifork.echinos.testutil.scannerOutputFile
 import io.github.xzifork.echinos.ui.CorrectedDate
 import io.github.xzifork.echinos.ui.ReadStatus
@@ -126,6 +127,7 @@ class ReceiptDetailViewModelTest {
         writeScope = writeScope,
         onLoadFailed = { loadFailures.incrementAndGet() },
         saveToGallery = { GallerySaveResult.Failed },
+        reports = mistakeReports(context),
         reading = MutableStateFlow(reading),
         suggestionsFor = suggestionsFor,
     )
@@ -178,6 +180,7 @@ class ReceiptDetailViewModelTest {
             writeScope = writeScope,
             onLoadFailed = { loadFailures.incrementAndGet() },
             saveToGallery = { GallerySaveResult.Failed },
+            reports = mistakeReports(context),
         )
 
         val receipt = vm.awaitLoaded()

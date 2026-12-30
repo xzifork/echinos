@@ -16,6 +16,7 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import io.github.xzifork.echinos.AppContainer
 import io.github.xzifork.echinos.data.GallerySaveResult
+import io.github.xzifork.echinos.data.MistakeReports
 import io.github.xzifork.echinos.data.OcrStatus
 import io.github.xzifork.echinos.data.ReadingState
 import io.github.xzifork.echinos.data.ReceiptFiles
@@ -26,6 +27,8 @@ import io.github.xzifork.echinos.data.SharedPage
 import io.github.xzifork.echinos.data.ShownCurrency
 import io.github.xzifork.echinos.data.TrashRetention
 import io.github.xzifork.echinos.data.TrashedRef
+import io.github.xzifork.echinos.data.isReadingFinished
+import io.github.xzifork.echinos.data.mistakes
 import io.github.xzifork.echinos.ui.CorrectedDate
 import io.github.xzifork.echinos.ui.ReadStatus
 import io.github.xzifork.echinos.ui.STOP_TIMEOUT_MS
@@ -75,7 +78,7 @@ import kotlinx.coroutines.launch
  *   in [savedStateHandle], so they survive rotation and process death. Whether a write is running, and whether it
  *   failed, live in memory only (a write cannot survive process death). None of it is stored data: the stored values
  *   change only through Save.
- * - Share and Save to gallery (opened from the list) are [sharing]'s.
+ * - Share and Save to gallery (opened from the list) are [sharing]'s, "Report mistake" is [reporting]'s.
  *
  * All functions are called on the main thread.
  */
@@ -90,6 +93,7 @@ class ReceiptDetailViewModel(
     private val onLoadFailed: () -> Unit,
     /** Copies pages to the gallery, all or nothing ([io.github.xzifork.echinos.data.GallerySaver.save]). */
     saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
+    private val reports: MistakeReports,
     /** What unread pages wait for ([io.github.xzifork.echinos.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
     /**
@@ -129,7 +133,7 @@ class ReceiptDetailViewModel(
         .flowOn(Dispatchers.Default)
         .shareIn(viewModelScope, SharingStarted.Eagerly, replay = 1)
 
-    val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, ::contentFor)
+    val content: StateFlow<DetailContent> = combine(receipt, reading, repository.pagesReadAgain, reports.reported, ::contentFor)
         .flowOn(Dispatchers.IO)
         .catch { e ->
             // Emits nothing: the state stays Loading, so the screen is never closed because of a failure.
@@ -192,18 +196,34 @@ class ReceiptDetailViewModel(
     var writeFailure: WriteFailure? by mutableStateOf(null)
         private set
 
-    val sharing = ReceiptSharing(
+    val sharing: ReceiptSharing = ReceiptSharing(
         receiptId = receiptId,
         savedStateHandle = savedStateHandle,
         scope = viewModelScope,
-        receipt = { if (mode == DetailMode.ACTIVE) shownReceipt else null },
-        isScreenBusy = { isWriting || editor != null || isEditorOpening || isMoveToTrashDialogOpen },
+        receipt = ::activeReceipt,
+        isScreenBusy = { isChanging || reporting.isActive },
         checkPages = checkSharePages,
         zone = { clock.zone },
         saveToGallery = saveToGallery,
     )
 
+    val reporting: MistakeReporting = MistakeReporting(
+        savedStateHandle = savedStateHandle,
+        scope = viewModelScope,
+        receipt = ::activeReceipt,
+        row = { loaded.value },
+        isScreenBusy = { isChanging || sharing.isActive },
+        planPages = sharing::planOf,
+        zone = { clock.zone },
+        reports = reports,
+    )
+
+    private val isChanging: Boolean get() = isWriting || editor != null || isEditorOpening || isMoveToTrashDialogOpen
+
     private val shownReceipt: ReceiptDetail? get() = (content.value as? DetailContent.Loaded)?.receipt
+
+    /** The receipt, unless it is in the trash. */
+    private fun activeReceipt(): ReceiptDetail? = if (mode == DetailMode.ACTIVE) shownReceipt else null
 
     /** "Edit" was tapped and the editor opens as soon as the receipt is read. */
     private var editorOpening: Job? = null
@@ -233,7 +253,7 @@ class ReceiptDetailViewModel(
     }
 
     /** Nothing can change in the trash, nor while the receipt is being saved to the gallery or moved to the trash. */
-    private fun canEdit(): Boolean = mode == DetailMode.ACTIVE && !sharing.isSavingToGallery && !isWriting &&
+    private fun canEdit(): Boolean = mode == DetailMode.ACTIVE && !sharing.isSavingToGallery && !reporting.isActive && !isWriting &&
         !isMoveToTrashDialogOpen && editor == null && shownReceipt != null
 
     /** Today, the last day the calendar offers. */
@@ -325,9 +345,13 @@ class ReceiptDetailViewModel(
         editSaveFailed = false
         val isDateChanged = now.date.text != now.date.original
         viewModelScope.launch {
-            val saved = runInWriteScope(writeScope, TAG, "Could not save the receipt's values") {
-                repository.saveEdit(receiptId, values)
-            }
+            val saved = runInWriteScope(
+                writeScope,
+                TAG,
+                "Could not save the receipt's values",
+                // A new correction can be reported again.
+                afterSuccess = { if (now.isValueCorrected) receiptUuid?.let { reports.setReported(it, false) } },
+            ) { repository.saveEdit(receiptId, values) }
             isEditSaving = false
             if (saved != null) {
                 if (saved > 0 && isDateChanged) correctedDate = CorrectedDate(now.pickedDate)
@@ -360,7 +384,7 @@ class ReceiptDetailViewModel(
     }
 
     fun onMoveToTrashClick() {
-        if (mode != DetailMode.ACTIVE || isWriting || sharing.isSavingToGallery) return
+        if (mode != DetailMode.ACTIVE || isWriting || sharing.isSavingToGallery || reporting.isActive) return
         isMoveToTrashDialogOpen = true
     }
 
@@ -447,19 +471,24 @@ class ReceiptDetailViewModel(
     }
 
     /** The one place that decides what Room's answer means for this screen. */
-    private fun contentFor(row: ReceiptWithPages?, reading: ReadingState, readAgain: Set<Long>): DetailContent {
+    private fun contentFor(
+        row: ReceiptWithPages?,
+        reading: ReadingState,
+        readAgain: Set<Long>,
+        reported: Set<String>,
+    ): DetailContent {
         if (row == null) return DetailContent.Closed(CloseReason.GONE)
         receiptUuid = row.receipt.uuid
         val deletedAt = row.receipt.deletedAt
         if (mode == DetailMode.ACTIVE && deletedAt != null) return DetailContent.Closed(CloseReason.MOVED_TO_TRASH)
         if (mode == DetailMode.TRASHED && deletedAt == null) return DetailContent.Closed(CloseReason.RESTORED)
         return DetailContent.Loaded(
-            receipt = row.toDetail(reading, readAgain),
+            receipt = row.toDetail(reading, readAgain, isReported = row.receipt.uuid in reported),
             trash = deletedAt?.let { TrashedReceiptInfo(it, TrashRetention.daysLeft(it, clock.millis())) },
         )
     }
 
-    private fun ReceiptWithPages.toDetail(reading: ReadingState, readAgain: Set<Long>): ReceiptDetail {
+    private fun ReceiptWithPages.toDetail(reading: ReadingState, readAgain: Set<Long>, isReported: Boolean): ReceiptDetail {
         val stored = orderedPages()
         val shown = if (stored.isEmpty()) {
             listOf(DetailPage(key = "no-pages", file = null))
@@ -484,6 +513,8 @@ class ReceiptDetailViewModel(
             note = receipt.note,
             pages = shown,
             storedPageCount = stored.size,
+            canReport = mode == DetailMode.ACTIVE && !isReported && isReadingFinished &&
+                receipt.values.mistakes().isNotEmpty() && shown.any { it.file != null },
         )
     }
 
@@ -534,6 +565,7 @@ class ReceiptDetailViewModel(
                     writeScope = container.appScope,
                     onLoadFailed = container::markDatabaseFailed,
                     saveToGallery = container.gallerySaver::save,
+                    reports = container.mistakeReports,
                     reading = container.pageRecognition.state,
                 )
             }

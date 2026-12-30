@@ -8,6 +8,7 @@ import io.github.xzifork.echinos.data.DatabaseBackupFailure
 import io.github.xzifork.echinos.data.DatabaseStatus
 import io.github.xzifork.echinos.data.GallerySaver
 import io.github.xzifork.echinos.data.LineReconstruction
+import io.github.xzifork.echinos.data.MistakeReports
 import io.github.xzifork.echinos.data.MlKitTextReader
 import io.github.xzifork.echinos.data.PageRecognition
 import io.github.xzifork.echinos.data.ReadingState
@@ -26,6 +27,7 @@ import io.github.xzifork.echinos.data.archive.ArchiveImporter
 import io.github.xzifork.echinos.data.archive.ArchiveJobState
 import io.github.xzifork.echinos.data.archive.ArchiveJobs
 import io.github.xzifork.echinos.data.regionCurrency
+import io.github.xzifork.echinos.data.systemVersions
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -186,6 +188,19 @@ class AppContainer(
         takeSkipFlag = { preferences.recognitionStuck.also { if (it) preferences.recognitionStuck = false } },
         extract = ReceiptExtraction(dao, currency = { regionCurrency() })::extractAll,
     )
+
+    /** "Report mistake": which receipts were reported, and the text file for the mail app. */
+    val mistakeReports: MistakeReports = MistakeReports(
+        files = receiptFiles,
+        preferences = preferences,
+        wordsOf = pageRecognition::wordsOf,
+        versions = { systemVersions(appContext) },
+    )
+
+    /** The text file of the last report goes with the first opening of the app a day later. */
+    fun deleteOldReport() {
+        appScope.launch { receiptFiles.deleteOldReport(clock.millis()) }
+    }
 
     /**
      * Starts a text recognition run (after the runs queued before it). Never fails: a page that is not read now stays

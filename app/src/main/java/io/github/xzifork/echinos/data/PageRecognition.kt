@@ -240,27 +240,57 @@ class PageRecognition(
      * Picks the next page that is not in [skipped] and reads its words; null when none is left. Only this holds the lock:
      * the page's rows are rebuilt and written after it.
      */
-    private suspend fun readNext(skipped: List<Long>): Pair<PageToRead, Outcome>? {
+    private suspend fun readNext(skipped: List<Long>): Pair<PageToRead, Outcome>? = inTurn {
+        val page = dao.nextPageToRead(skipped) ?: return@inTurn null
+        if (page.ocrAttempts >= MAX_ATTEMPTS) {
+            Log.w(TAG, "Page ${page.id} was not read in $MAX_ATTEMPTS attempts; giving up")
+            return@inTurn page to Outcome.Failed
+        }
+        write { dao.addOcrAttempts(page.id, 1) }
+        try {
+            page to read(page)
+        } catch (e: Exception) {
+            // Cancelled, or an export or import started.
+            withContext(NonCancellable) { giveBackAttempt(page) }
+            throw e
+        }
+    }
+
+    /** Runs [readPage], which may read one page, once no other is being read; throws [StopRun] when none may be read now. */
+    private suspend fun <T> inTurn(readPage: suspend () -> T): T {
         // Outside the lock, and before a page is picked and its attempt raised.
         withTimeoutOrNull(idleWaitMs) { awaitRecognizerIdle() } ?: throw StopRun("an earlier recognition still runs")
         return pageInFlight.withLock {
             // Under the lock: a page that starts after an export or import took it sees the job.
             if (isArchiveJobActive()) throw StopRun("an export or import runs")
             checkReady()
-            val page = dao.nextPageToRead(skipped) ?: return@withLock null
-            if (page.ocrAttempts >= MAX_ATTEMPTS) {
-                Log.w(TAG, "Page ${page.id} was not read in $MAX_ATTEMPTS attempts; giving up")
-                return@withLock page to Outcome.Failed
-            }
-            write { dao.addOcrAttempts(page.id, 1) }
-            try {
-                page to read(page)
-            } catch (e: Exception) {
-                // Cancelled, or an export or import started.
-                withContext(NonCancellable) { giveBackAttempt(page) }
-                throw e
-            }
+            readPage()
         }
+    }
+
+    /**
+     * The words of the pages of [row], by their place in the receipt, read once more for a report: the database holds only
+     * the rows made of them. Nothing is stored. A page that could not be read before is not tried, and one that cannot be
+     * read now is left out; so are all pages after it when no page can be read now (an export or import runs, the model is
+     * missing, a recognition takes too long).
+     */
+    internal suspend fun wordsOf(row: ReceiptWithPages): Map<Int, PageWords> = withContext(ioDispatcher) {
+        val words = mutableMapOf<Int, PageWords>()
+        try {
+            checkReady()
+            if (skipThisProcess) throw StopRun("a recognition did not finish in the previous process")
+            for (page in row.pages.filter { it.ocrStatus == OcrStatus.DONE }.sortedBy { it.pageIndex }) {
+                val toRead = PageToRead(page.id, row.receipt.uuid, page.fileName, page.ocrStatus, ocrAttempts = 0)
+                when (val outcome = inTurn { read(toRead) }) {
+                    is Outcome.Recognized -> words[page.pageIndex] = outcome.page
+                    Outcome.ModelMissing, Outcome.TimedOut -> throw StopRun("the recognizer cannot read now")
+                    Outcome.Failed, Outcome.DecodeError, Outcome.RecognizerError -> Unit
+                }
+            }
+        } catch (e: StopRun) {
+            Log.i(TAG, "A report goes without the words of some pages: ${e.message}")
+        }
+        words
     }
 
     /** The rows of a recognized page, or null when they cannot be rebuilt (for example too little memory). */

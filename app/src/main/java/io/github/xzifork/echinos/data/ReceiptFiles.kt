@@ -8,6 +8,7 @@ import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.StandardCopyOption
+import java.time.Duration
 import java.util.UUID
 
 /**
@@ -20,6 +21,7 @@ import java.util.UUID
  * filesDir/staging/<receipt-uuid>/<page-file-uuid>.part     a page being copied (staging only, never committed)
  * filesDir/staging/<receipt-uuid>/<page-file-uuid>.<ext>    a copied page, renamed once its format is known
  * filesDir/pending-deletes/<receipt-uuid>                   empty delete markers: the user confirmed deleting it
+ * cacheDir/report/<random uuid>/receipt-<time>.txt          the text file of the last report, for the mail app
  * ```
  * staging/ is wiped at app start. `<ext>` is one of [KNOWN_EXTENSIONS]; `.part` is never a valid page name. An import
  * stages the receipts it adds the same way, named by the file's receipt uuid and page ids. Images are only ever written
@@ -48,6 +50,9 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
      * have finished yet. App-internal state; never exported.
      */
     val pendingDeletesRoot: File = File(filesRoot, PENDING_DELETES_DIR)
+
+    /** cacheDir/report: the text file of the last report ([newReportFile]). */
+    private val reportRoot: File = File(cacheRoot, REPORT_DIR)
 
     /** A new receipt identity: random UUID v4, canonical lowercase. */
     fun newReceiptUuid(): String = UUID.randomUUID().toString()
@@ -117,6 +122,33 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
     /** filesDir/pending-deletes/<uuid>: the delete marker of one receipt. */
     fun deleteMarker(uuid: String): File =
         requireInside(pendingDeletesRoot, File(pendingDeletesRoot, requireReceiptUuid(uuid)))
+
+    /** cacheDir/report/<reportUuid>/<fileName>: the text file of a report. */
+    fun reportFile(reportUuid: String, fileName: String): File {
+        require(isValidReportFileName(fileName)) { "Not a valid report file name: '$fileName'" }
+        val dir = File(reportRoot, requireUuid(reportUuid, "report"))
+        return requireInside(reportRoot, File(dir, fileName), root = cacheRoot)
+    }
+
+    /**
+     * The place for the text file of a new report, called [fileName]; the last one is deleted. Its directory has a new
+     * name, so a mail that still points to the last one can never send this one.
+     */
+    fun newReportFile(fileName: String): File {
+        val file = reportFile(UUID.randomUUID().toString(), fileName)
+        if (!deleteReport()) throw IOException("Could not delete the last report")
+        Files.createDirectories(file.parentFile!!.toPath())
+        return file
+    }
+
+    /** Deletes the text file of the last report. Returns true when there is none afterwards. */
+    fun deleteReport(): Boolean = FileTrees.deleteTree(reportRoot)
+
+    /** [deleteReport], once the report is a day old. */
+    fun deleteOldReport(nowMillis: Long) {
+        val writtenAt = reportRoot.lastModified()
+        if (writtenAt > 0 && nowMillis - writtenAt >= REPORT_MAX_AGE.toMillis()) deleteReport()
+    }
 
     /**
      * Deletes everything in filesDir/staging/. Called synchronously at app start, before any save can begin.
@@ -207,11 +239,11 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
 
     /**
      * [candidate], once it resolves inside [parent] (one of the roots above, or a receipt directory checked against its
-     * root) and [parent] inside filesDir. Compares canonical paths, so neither a symlink nor ".." can escape.
+     * root) and [parent] inside [root]. Compares canonical paths, so neither a symlink nor ".." can escape.
      */
-    private fun requireInside(parent: File, candidate: File): File {
+    private fun requireInside(parent: File, candidate: File, root: File = filesRoot): File {
         val canonicalParent = parent.canonicalFile
-        require(isStrictlyInside(filesRoot, canonicalParent)) { "$parent resolves outside filesDir" }
+        require(isStrictlyInside(root, canonicalParent)) { "$parent resolves outside $root" }
         require(isStrictlyInside(canonicalParent, candidate.canonicalFile)) { "$candidate resolves outside $parent" }
         return candidate
     }
@@ -221,6 +253,12 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
         const val RECEIPTS_DIR = "receipts"
         const val STAGING_DIR = "staging"
         const val PENDING_DELETES_DIR = "pending-deletes"
+        const val REPORT_DIR = "report"
+
+        /** The mail app may read the text file of a report only when the mail is sent. */
+        private val REPORT_MAX_AGE: Duration = Duration.ofDays(1)
+
+        private val REPORT_FILE_NAME = Regex("""receipt-\d{4}-\d{2}-\d{2}-\d{4}\.txt""")
 
         /** A page being copied into staging; never a valid page name. */
         private const val PART_EXTENSION = "part"
@@ -242,6 +280,9 @@ open class ReceiptFiles(filesDir: File, cacheDir: File) {
             if (dot <= 0) return false
             return isCanonicalUuid(name.substring(0, dot)) && name.substring(dot + 1) in KNOWN_EXTENSIONS
         }
+
+        /** True if [name] is `receipt-<date and time>.txt`. */
+        fun isValidReportFileName(name: String): Boolean = REPORT_FILE_NAME.matches(name)
 
         fun requireReceiptUuid(uuid: String): String = requireUuid(uuid, "receipt")
 

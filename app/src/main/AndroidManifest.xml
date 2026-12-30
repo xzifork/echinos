@@ -23,6 +23,14 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
+    <!-- The app sees whether the phone has a mail app, for "Report mistake". No permission. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="mailto" />
+        </intent>
+    </queries>
+
     <application
         android:name=".EchinosApp"
         android:allowBackup="false"
@@ -47,7 +55,7 @@
         </activity>
 
         <!--
-          Read-only sharing of receipt images through Android's share sheet. Not exported: another app can
+          Read-only sharing of receipt images through Android's share sheet or a mail. Not exported: another app can
           only read the pages one share granted it, never write or delete them. Its one root is filesDir/receipts/
           (res/xml/share_paths.xml); ReceiptShareProvider also checks every mode and name itself.
         -->
@@ -59,6 +67,17 @@
             <meta-data
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/share_paths" />
+        </provider>
+
+        <!-- The same for the text file of a report (a mail). Its one root is cacheDir/report/ (res/xml/report_paths.xml). -->
+        <provider
+            android:name=".data.ReportFileProvider"
+            android:authorities="${applicationId}.report"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/report_paths" />
         </provider>
 
         <!--
