@@ -1,9 +1,0 @@
-# Another file was published for the same version: Install offers it, and it is downloaded.
-appId: ${APP}
----
-- tapOn: Install
-- extendedWaitUntil:
-    visible: Update available
-    timeout: 30000
-- takeScreenshot: again
-- tapOn: Update

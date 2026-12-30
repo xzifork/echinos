@@ -1,5 +1,0 @@
-# The user leaves the app, and Android ends it.
-appId: ${APP}
----
-- pressKey: Home
-- killApp

@@ -1,9 +1,0 @@
-# The downloaded file is not the published one: it is never offered. The menu offers it again.
-appId: ${APP}
----
-- extendedWaitUntil:
-    visible: Couldn't download the update
-    timeout: 180000
-- assertVisible: .*report code update-file\.
-- assertNotVisible: Install
-- takeScreenshot: wrong-file

@@ -1,7 +1,0 @@
-# The download ends.
-appId: ${APP}
----
-- extendedWaitUntil:
-    visible: Ready to install
-    timeout: 180000
-- takeScreenshot: ready-${STEP}

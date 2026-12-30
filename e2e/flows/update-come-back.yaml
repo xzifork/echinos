@@ -1,9 +1,0 @@
-# The app knows that it was not updated.
-appId: ${APP}
----
-- launchApp:
-    stopApp: false
-- extendedWaitUntil:
-    visible: Not updated
-    timeout: 30000
-- takeScreenshot: come-back

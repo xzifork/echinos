@@ -851,15 +851,10 @@ class AppUpdaterTest {
         val running = DownloadState.Running(5, isWaitingForInternet = false)
         assertEquals(running, state(DownloadManager.STATUS_PENDING))
         assertEquals(running, state(DownloadManager.STATUS_RUNNING))
-        assertEquals(
-            DownloadState.Running(5, isWaitingForInternet = true),
-            state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_FOR_NETWORK),
-        )
+        val waiting = DownloadState.Running(5, isWaitingForInternet = true)
+        assertEquals(waiting, state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_FOR_NETWORK))
         // The connection broke, or a server error: the service tries again by itself.
-        assertEquals(
-            DownloadState.Running(5, isWaitingForInternet = true),
-            state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_TO_RETRY),
-        )
+        assertEquals(waiting, state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_TO_RETRY))
         assertEquals(DownloadState.Done, state(DownloadManager.STATUS_SUCCESSFUL))
         assertEquals(DownloadState.Failed(false), state(DownloadManager.STATUS_FAILED, DownloadManager.ERROR_HTTP_DATA_ERROR))
         assertEquals(DownloadState.Failed(true), state(DownloadManager.STATUS_FAILED, DownloadManager.ERROR_INSUFFICIENT_SPACE))

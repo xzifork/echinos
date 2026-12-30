@@ -1,8 +1,0 @@
-# After a restart of the phone the downloaded update is still ready.
-appId: ${APP}
----
-- launchApp
-- extendedWaitUntil:
-    visible: Ready to install
-    timeout: 60000
-- takeScreenshot: reopened

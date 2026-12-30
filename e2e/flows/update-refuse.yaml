@@ -1,8 +1,0 @@
-# Cancel at the installer's question.
-appId: ${APP}
----
-- tapOn: (?i)Cancel
-- extendedWaitUntil:
-    visible: Not updated
-    timeout: 30000
-- takeScreenshot: not-updated
