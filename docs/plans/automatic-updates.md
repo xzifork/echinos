@@ -18,7 +18,7 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 | Ready, or not updated | **Install update** / 0.5.0, in the accent colour | installs |
 
 - **Checking by hand (05)** ends with the card, "You have the newest version", or "Couldn't check for updates".
-- **First update (06)**: a question leads to the switch in Android's settings. Back with it on, the download starts; back with it off, the question is still there.
+- **First update (06)**: a question leads to Android's settings, "Allow it in Android's settings, then come back." (a switch there, since Android 17 "Always allow"). Back with it allowed, the download starts; otherwise the question is still there.
 - **Download (07)**: Android downloads the update, not the app, so the phone can be put away at once. It goes on when the app is closed or removed from Recents and after a restart.
   - The card says "Downloading update" with the progress, or "Waiting for internet" while there is none, and has **Cancel** instead of ×. Until the first bytes arrive it shows no numbers; at the end it stays full until the file is checked, a moment.
   - While data arrives, Android shows its own notification, also with **Cancel**; a tap on it opens the app. After either **Cancel** the card says "Update available".
