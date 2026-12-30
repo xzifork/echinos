@@ -11,8 +11,8 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
-      # Leaves out everything else, the debug app and its tests included. Such a run is not a passed CI: it has no check with
-      # the name of the job "passed".
+      # Leaves out everything else, the debug app and its tests included. No run started by hand counts as a passed CI: not for
+      # the ruleset of main (GitHub counts only pushes and pull requests there) and not for release.yml.
       end-to-end:
         description: "Only end-to-end tests: all, or some of use, long, backup and update"
         type: string
@@ -40,22 +40,20 @@ env:
   EXPECTED_CERT_SHA256: "49:F0:7E:71:6E:D2:01:96:ED:91:A9:66:40:19:3E:64:ED:1A:66:F3:56:19:7E:52:B3:70:80:93:12:5B:69:07"
 
 jobs:
-  # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. In a run of
-  # only end-to-end tests it has another name, and is not skipped, because GitHub counts a skipped check as passed.
+  # Stands for all the others: the ruleset of main requires the check with this name.
   passed:
-    name: ${{ inputs.end-to-end && 'Only end-to-end tests, not a passed CI' || 'Build + unit tests + screenshot tests' }}
+    name: CI passed
     needs: [build, release-apks, end-to-end]
-    if: always()
+    if: always() && !inputs.end-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: Check that every job passed
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
-          EXPECTED: ${{ inputs.end-to-end && 'skipped success success' || 'success success success' }}
         run: |
           echo "$RESULTS"
-          [ "$RESULTS" = "$EXPECTED" ]
+          [ "$RESULTS" = "success success success" ]
 
   build:
     name: Build debug app, unit and screenshot tests
