@@ -1,13 +1,20 @@
 package com.receiptvault.app.ui.detail
 
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.FlingBehavior
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.ScrollScope
+import androidx.compose.foundation.gestures.ScrollableDefaults
+import androidx.compose.foundation.gestures.ScrollableState
 import androidx.compose.foundation.gestures.TransformableState
 import androidx.compose.foundation.gestures.animateZoomBy
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberScrollableState
 import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +51,11 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
@@ -56,6 +67,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import com.receiptvault.app.R
@@ -63,14 +75,15 @@ import com.receiptvault.app.ui.components.scrollEdgeFades
 import com.receiptvault.app.ui.theme.ReceiptVaultTheme
 import java.io.File
 import kotlin.math.roundToInt
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The zoom of one page. Pinch zooms around the fingers, drag moves the page while zoomed, and a double tap toggles
- * between 1× and 2.5× at the tapped point. A page too long for the screen has its full width at 1× and scrolls. All
- * clamping is in [ZoomMath].
+ * The zoom of one page. Pinch zooms around the fingers, drag moves the page while zoomed, a flick lets it glide on, and a
+ * double tap toggles between 1× and 2.5× at the tapped point. A page too long for the screen has its full width at 1× and
+ * scrolls. All clamping is in [ZoomMath].
  */
 @Stable
 internal class ZoomState {
@@ -110,12 +123,27 @@ internal class ZoomState {
         zoom = ZoomMath.transform(zoom, centroid, zoomChange, panChange, contentSize, containerSize)
     }
 
-    /** Scrolls a long page at 1× by [delta] pixels; returns how far it moved. */
-    fun scrollBy(delta: Float): Float {
-        val before = zoom.offset.y
+    /** The scrolling of a long page at 1×, and the glide of a zoomed one ([glide]). */
+    val scrollableState = ScrollableState { delta -> moveBy(Offset(0f, delta)).y }
+
+    /** Moves the page by [delta] pixels; returns how far it moved. */
+    private fun moveBy(delta: Offset): Offset {
+        val before = zoom.offset
         shown = null
-        zoom = ZoomMath.transform(zoom, Offset.Unspecified, 1f, Offset(0f, delta), contentSize, containerSize)
-        return zoom.offset.y - before
+        zoom = ZoomMath.transform(zoom, Offset.Unspecified, 1f, delta, contentSize, containerSize)
+        return zoom.offset - before
+    }
+
+    /** A zoomed page glides on as [fling] lets it scroll at 1×, in each direction until its edge. */
+    suspend fun glide(velocity: Velocity, fling: FlingBehavior) = scrollableState.scroll {
+        val down = this
+        val right = object : ScrollScope {
+            override fun scrollBy(pixels: Float) = moveBy(Offset(pixels, 0f)).x
+        }
+        coroutineScope {
+            launch { with(fling) { down.performFling(velocity.y) } }
+            launch { with(fling) { right.performFling(velocity.x) } }
+        }
     }
 
     fun onContainerSize(size: Size) {
@@ -138,16 +166,19 @@ internal class ZoomState {
         }
     }
 
-    suspend fun toggleAt(point: Offset) {
-        transformableState.animateZoomBy(
-            zoomFactor = ZoomMath.doubleTapZoomFactor(zoom.scale),
-            animationSpec = tween(durationMillis = 250),
-            centroid = point,
-        )
+    suspend fun toggleAt(point: Offset) = zoomBy(ZoomMath.doubleTapZoomFactor(zoom.scale), point)
+
+    /** Back to 1× from a zoom too slight to be meant. */
+    suspend fun leaveSlightZoom() {
+        if (zoom.isZoomed && zoom.scale < ZoomMath.MIN_ZOOMED_SCALE) zoomBy(ZoomMath.MIN_SCALE / zoom.scale, Offset.Unspecified)
     }
 
-    /** Back to 1×, showing the part of the page at [fraction]. */
-    fun show(fraction: Float) {
+    private suspend fun zoomBy(factor: Float, point: Offset) =
+        transformableState.animateZoomBy(factor, animationSpec = tween(durationMillis = 250), centroid = point)
+
+    /** Back to 1×, showing the part of the page at [fraction]; the page glides no further. */
+    suspend fun show(fraction: Float) {
+        scrollableState.stopScroll(MutatePriority.PreventUserInput)
         shown = fraction
         settle()
     }
@@ -190,6 +221,11 @@ internal fun ZoomablePage(
     LaunchedEffect(zoomState, isInView, showing) {
         if (showing != null || !isInView) zoomState.show(showing?.fraction ?: 0f)
     }
+    LaunchedEffect(zoomState) {
+        // Launched, as a touch may end it; it then runs again after that touch.
+        snapshotFlow { zoomState.transformableState.isTransformInProgress }
+            .collect { inProgress -> if (!inProgress) launch { zoomState.leaveSlightZoom() } }
+    }
     val zoomed = zoomState.zoom.isZoomed
     LaunchedEffect(zoomState, isCurrent, zoomed) { if (isCurrent) currentOnZoomedChange(zoomed) }
 
@@ -207,13 +243,14 @@ internal fun ZoomablePage(
         failed = true
     }
 
+    val fling = ScrollableDefaults.flingBehavior()
     val barColor = ReceiptVaultTheme.colors.fadedInk
     val deskColor = ReceiptVaultTheme.colors.desk
     // About 90 % brightness in dark mode, as every receipt image.
     val imageFilter = ReceiptVaultTheme.imageColorFilter
     Box(
         modifier = modifier
-            .drawBehind { drawScrollBar(zoomState, barColor) }
+            .drawBehind { if (decodedPage?.isShown == true) drawScrollBar(zoomState, barColor) }
             .clipToBounds()
             .scrollEdgeFades({ zoomState.restAbove }, { zoomState.restBelow }, deskColor, PageFade)
             .onSizeChanged { zoomState.onContainerSize(it.toSize()) }
@@ -224,10 +261,20 @@ internal fun ZoomablePage(
             }
             // A long page at 1×: a vertical drag scrolls it; a horizontal one is left to the pager.
             .scrollable(
-                state = rememberScrollableState(zoomState::scrollBy),
+                state = zoomState.scrollableState,
                 orientation = Orientation.Vertical,
                 enabled = isCurrent && zoomState.scrolls,
+                flingBehavior = fling,
             )
+            .pointerInput(zoomState, isCurrent) {
+                if (isCurrent) {
+                    detectFlicksWhileZoomed(
+                        zoomState,
+                        onStop = { scope.launch { zoomState.scrollableState.stopScroll() } },
+                        onFlick = { velocity -> scope.launch { zoomState.glide(velocity, fling) } },
+                    )
+                }
+            }
             // At 1× a one-finger drag is not consumed, so the pager can swipe; a pinch always zooms.
             .transformable(
                 state = zoomState.transformableState,
@@ -259,7 +306,7 @@ internal fun ZoomablePage(
                     translationX = zoom.offset.x
                     translationY = zoom.offset.y
                 }
-                .drawBehind { decodedPage?.run { draw(imageFilter) } }
+                .drawBehind { decodedPage?.run { drawPage(imageFilter) } }
                 .semantics {
                     this.contentDescription = contentDescription
                     role = Role.Image
@@ -270,6 +317,37 @@ internal fun ZoomablePage(
 
 /** The height of a long page's fades: enough to see on white paper on the light desk, with the lines in it still legible. */
 private val PageFade = 48.dp
+
+/**
+ * Calls [onFlick] with the velocity of a finger that let go of the zoomed page it dragged, never after a pinch or when
+ * Android took the touch away, and [onStop] when the page glides and is touched; as when a page scrolls at 1×, that touch
+ * does nothing else. The drags themselves are those of the `transformable` after this in the chain, which has consumed them
+ * when they come here.
+ */
+private suspend fun PointerInputScope.detectFlicksWhileZoomed(
+    state: ZoomState,
+    onStop: () -> Unit,
+    onFlick: (Velocity) -> Unit,
+) = awaitEachGesture {
+    val down = awaitFirstDown(requireUnconsumed = false)
+    if (!state.zoom.isZoomed) return@awaitEachGesture
+    if (state.scrollableState.isScrollInProgress) {
+        down.consume()
+        onStop()
+    }
+    val tracker = VelocityTracker().apply { addPointerInputChange(down) }
+    var isDragged = false
+    do {
+        // Consumed before anything here has seen it: Android took the touch away, for its back gesture for example.
+        val isTakenAway = awaitPointerEvent(PointerEventPass.Initial).changes.any { it.isConsumed }
+        val finger = awaitPointerEvent().changes.singleOrNull()
+        if (isTakenAway || finger == null) return@awaitEachGesture
+        tracker.addPointerInputChange(finger)
+        isDragged = isDragged || finger.isConsumed
+    } while (finger.pressed)
+    val fastest = viewConfiguration.maximumFlingVelocity
+    if (isDragged) onFlick(tracker.calculateVelocity(Velocity(fastest, fastest)))
+}
 
 /** The scroll bar of a long page at 1×, in the gutter right of the page. */
 private fun DrawScope.drawScrollBar(state: ZoomState, color: Color) {
