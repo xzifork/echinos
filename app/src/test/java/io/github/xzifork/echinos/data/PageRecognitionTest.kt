@@ -211,6 +211,48 @@ class PageRecognitionTest {
     }
 
     @Test
+    fun theOpenReceipt_thenThoseInTheList_areReadFirst_alsoWhenTheyChangeDuringARun() {
+        val uuids = (41..44).map { width ->
+            later(width.toLong())
+            vault.scan(jpegBytes(width = width))
+        }
+        val ids = uuids.map { vault.row(it).id }
+        val recognition = recognition()
+        recognition.listedReceipts = listOf(ids[1])
+        // While the newest one is read, the user goes to the oldest.
+        recognition.onReceiptOpened(ids[3])
+        behaviour[44] = {
+            recognition.onReceiptOpened(ids[0])
+            recognition.onReceiptClosed(ids[3])
+            listOf(word("W44"))
+        }
+
+        run(recognition)
+
+        assertEquals("Open, opened next, listed, the rest", listOf(44, 41, 42, 43), recognized)
+        recognition.onReceiptClosed(ids[0])
+        assertNull(recognition.openReceipt)
+    }
+
+    @Test
+    fun theOpenReceipt_isReadAgain_beforeOthersThatWereNeverRead() {
+        val read = vault.scan(jpegBytes(width = 41))
+        run()
+        vault.database.openHelper.writableDatabase.execSQL("UPDATE receipt_pages SET ocr_version = 0")
+        later(1)
+        vault.scan(jpegBytes(width = 42))
+        later(2)
+        vault.scan(jpegBytes(width = 43))
+        recognized.clear()
+        val recognition = recognition()
+        recognition.onReceiptOpened(vault.row(read).id)
+
+        run(recognition)
+
+        assertEquals(listOf(41, 43, 42), recognized)
+    }
+
+    @Test
     fun pageWithoutText_isDoneWithEmptyText() {
         vault.scan(jpegBytes(width = 41))
         behaviour[41] = { emptyList() }
@@ -389,9 +431,9 @@ class PageRecognitionTest {
         vault.scan(jpegBytes(width = 41))
         val calls = AtomicInteger()
         val counting = object : DelegatingReceiptDao(vault.database.receiptDao()) {
-            override suspend fun nextPageToRead(skipped: List<Long>): PageToRead? {
+            override suspend fun nextPageToRead(skipped: List<Long>, open: Long?, listed: List<Long>): PageToRead? {
                 calls.incrementAndGet()
-                return real.nextPageToRead(skipped)
+                return real.nextPageToRead(skipped, open, listed)
             }
 
             override suspend fun addOcrAttempts(pageId: Long, delta: Int): Int {

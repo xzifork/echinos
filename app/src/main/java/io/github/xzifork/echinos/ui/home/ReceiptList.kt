@@ -21,6 +21,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -70,9 +71,11 @@ internal fun ReceiptList(
     items: List<HomeListItem>,
     listState: LazyListState,
     onReceiptClick: (Long) -> Unit,
+    onReceiptsShown: (receiptIds: List<Long>) -> Unit,
     onHeaderMeasured: (heightPx: Int) -> Unit,
     onSearchChange: ((Search) -> Search) -> Unit,
 ) {
+    ReportShownReceipts(items, listState, onReceiptsShown)
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -94,6 +97,18 @@ internal fun ReceiptList(
                 }
             }
         }
+    }
+}
+
+/** Calls [onShown] with the ids of the receipts in view, now and whenever they change. */
+@Composable
+private fun ReportShownReceipts(items: List<HomeListItem>, listState: LazyListState, onShown: (List<Long>) -> Unit) {
+    val currentItems by rememberUpdatedState(items)
+    val currentOnShown by rememberUpdatedState(onShown)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            listState.layoutInfo.visibleItemsInfo.mapNotNull { (currentItems.getOrNull(it.index) as? HomeListItem.Receipt)?.row?.id }
+        }.collect { currentOnShown(it) }
     }
 }
 

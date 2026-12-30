@@ -99,6 +99,8 @@ class ReceiptDetailViewModel(
     checkSharePages: (List<File?>) -> List<SharePageCheck> = { ShareRequest.checkPages(it) },
     /** The values the editor offers for a receipt; replaced only by tests. Runs off the main thread. */
     suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
+    /** The screen is gone for good (not only recreated). */
+    private val onClosed: () -> Unit = {},
 ) : ViewModel() {
 
     /**
@@ -136,6 +138,8 @@ class ReceiptDetailViewModel(
             onQueryFailed(e)
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), DetailContent.Loading)
+
+    override fun onCleared() = onClosed()
 
     private fun onQueryFailed(e: Throwable) {
         Log.e(LOAD_TAG, "Receipt query failed after the database opened; showing the database-error screen", e)
@@ -526,6 +530,8 @@ class ReceiptDetailViewModel(
         /** The SavedStateHandle comes from the navigation entry (its saveable state), so it survives process death. */
         fun factory(container: AppContainer, receiptId: Long, mode: DetailMode): ViewModelProvider.Factory = viewModelFactory {
             initializer {
+                // Text recognition reads the open receipt first.
+                container.pageRecognition.onReceiptOpened(receiptId)
                 ReceiptDetailViewModel(
                     receiptId = receiptId,
                     mode = mode,
@@ -537,6 +543,7 @@ class ReceiptDetailViewModel(
                     onLoadFailed = container::markDatabaseFailed,
                     saveToGallery = container.gallerySaver::save,
                     reading = container.pageRecognition.state,
+                    onClosed = { container.pageRecognition.onReceiptClosed(receiptId) },
                 )
             }
         }

@@ -30,6 +30,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.DpRect
@@ -134,6 +135,29 @@ class HomeScreenTest {
         assertEquals(merchant.top.value, total.top.value, 1f)
         val new = bounds(ReceiptValueTestTags.NEW)
         assertTrue("$new $total", new.bottom <= total.bottom + 2.dp)
+    }
+
+    @Test
+    fun theReceiptsInView_areReported_andThoseScrolledTo() {
+        val shown = mutableListOf<List<Long>>()
+        composeRule.setContent {
+            EchinosTheme {
+                HomeScreen(
+                    state = HomeUiState(listItems = items((50L downTo 1L).map { row(it, NOON) })),
+                    actions = homeActions(onReceiptsShown = { shown += it }),
+                )
+            }
+        }
+        composeRule.waitForIdle()
+        val first = shown.last()
+        assertEquals(50L, first.first())
+        assertEquals("Without a gap, from the top", (50L downTo first.last()).toList(), first)
+        assertTrue("$first", first.size in 3..20)
+
+        composeRule.onNodeWithTag(HomeTestTags.LIST).performScrollToIndex(50)
+        composeRule.waitForIdle()
+        assertEquals(1L, shown.last().last())
+        assertTrue("$shown", 50L !in shown.last())
     }
 
     @Test

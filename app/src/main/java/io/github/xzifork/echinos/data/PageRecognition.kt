@@ -33,16 +33,17 @@ enum class ReadingState {
 }
 
 /**
- * Reads the text of every `'pending'` page, one page after another, newest receipt first, and stores it rebuilt into
- * rows ([LineReconstruction]). After each page, and at the end of every run (also one that had no page to read or
- * stopped early), the rules find the shop name, date and total of every receipt whose pages are all read ([extract]).
+ * Reads the text of every `'pending'` page, one page after another, and stores it rebuilt into rows
+ * ([LineReconstruction]): first what the user is looking at ([openReceipt], then [listedReceipts]), then the rest, newest
+ * receipt first. After each page, and at the end of every run (also one that had no page to read or stopped early), the
+ * rules find the shop name, date and total of every receipt whose pages are all read ([extract]).
  * Run by [RecognitionWorker]; a failure here never affects a save (docs/CONSTRAINTS.md, rule 18).
  *
  * A page whose text an older version of the reading made ([READING_VERSION]) is read again, after the pages that were never
- * read, and everything below holds for it too, except that it stays `'done'` with its text until the new one is stored:
- * wherever a page becomes `'failed'`, this one keeps its text and is not read again by this version. It keeps it as well
- * when the new reading finds no text at all. A page an older version gave up is read again in the same way, and stays
- * `'failed'` unless it can be read now.
+ * read (within the open receipt, the listed ones and the rest), and everything below holds for it too, except that it
+ * stays `'done'` with its text until the new one is stored: wherever a page becomes `'failed'`, this one keeps its text
+ * and is not read again by this version. It keeps it as well when the new reading finds no text at all. A page an older
+ * version gave up is read again in the same way, and stays `'failed'` unless it can be read now.
  *
  * It writes only the OCR columns of a page that still exists, by page id, and with them its receipt's
  * `extraction_version`: never an image or a value of the user's, and no files (images are decoded in memory).
@@ -126,6 +127,15 @@ class PageRecognition(
 
     private val skipThisProcess: Boolean by lazy { takeSkipFlag() }
 
+    /** The id of the receipt whose screen is open; null: none. */
+    @Volatile
+    var openReceipt: Long? = null
+        private set
+
+    /** The ids of the receipts showing in the list, or that showed in it when another screen covered it. */
+    @Volatile
+    var listedReceipts: List<Long> = emptyList()
+
     private val _state = MutableStateFlow(ReadingState.READING)
 
     /**
@@ -133,6 +143,15 @@ class PageRecognition(
      * next run starts.
      */
     val state: StateFlow<ReadingState> = _state.asStateFlow()
+
+    fun onReceiptOpened(id: Long) {
+        openReceipt = id
+    }
+
+    /** The screen of receipt [id] is gone; another one may have opened meanwhile, which then stays [openReceipt]. */
+    fun onReceiptClosed(id: Long) {
+        if (openReceipt == id) openReceipt = null
+    }
 
     /**
      * Reads every pending page and runs the rules on every receipt that needs it; returns when nothing is left, or when it
@@ -247,7 +266,7 @@ class PageRecognition(
             // Under the lock: a page that starts after an export or import took it sees the job.
             if (isArchiveJobActive()) throw StopRun("an export or import runs")
             checkReady()
-            val page = dao.nextPageToRead(skipped) ?: return@withLock null
+            val page = dao.nextPageToRead(skipped, openReceipt, listedReceipts) ?: return@withLock null
             if (page.ocrAttempts >= MAX_ATTEMPTS) {
                 Log.w(TAG, "Page ${page.id} was not read in $MAX_ATTEMPTS attempts; giving up")
                 return@withLock page to Outcome.Failed

@@ -151,6 +151,8 @@ class HomeViewModel(
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
     private val savedStateHandle: SavedStateHandle = SavedStateHandle(),
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    /** The receipts now in view: text recognition reads them first. */
+    val onReceiptsShown: (receiptIds: List<Long>) -> Unit = {},
 ) : ViewModel() {
 
     private val savesInProgress = MutableStateFlow(0)
@@ -543,6 +545,7 @@ class HomeViewModel(
                     onListLoadFailed = container::markDatabaseFailed,
                     reading = container.pageRecognition.state,
                     savedStateHandle = createSavedStateHandle(),
+                    onReceiptsShown = { container.pageRecognition.listedReceipts = it },
                 )
             }
         }
