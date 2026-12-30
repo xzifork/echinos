@@ -70,7 +70,6 @@ object ReceiptDetailTestTags {
 
     /** The "n / N" pill (TalkBack: "Page n of N"). */
     const val PAGE_LABEL = "detail_page_label"
-    const val TIME_LINE = "detail_time_line"
     const val PAGE_UNAVAILABLE = "detail_page_unavailable"
     const val INFO_STRIP = "detail_info_strip"
     const val NOTE = "detail_note"
@@ -134,7 +133,6 @@ object ReceiptDetailTestTags {
 /** What the receipt screen's events do; see [ReceiptDetailViewModel] and [ReceiptSharing]. */
 class ReceiptDetailActions(
     val onBack: () -> Unit,
-    val onInfoExpandedChange: (Boolean) -> Unit,
     /** "Edit" (null), or the link beside the date. */
     val onEditClick: (EditorTab?) -> Unit,
     val onReadAgainClick: () -> Unit,
@@ -204,7 +202,6 @@ fun ReceiptDetailScreen(
     showDeletePermanentlyDialog: Boolean = false,
     editor: EditorUi? = null,
     sharing: SharingUi = SharingUi(),
-    infoExpanded: Boolean = false,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     initialPage: Int = 0,
 ) {
@@ -263,7 +260,6 @@ fun ReceiptDetailScreen(
                 InfoStrip(
                     receipt = receipt,
                     trash = trash,
-                    expanded = infoExpanded,
                     isWriting = isWriting,
                     actions = actions,
                     maxHeight = stripMaxHeight,
@@ -588,10 +584,8 @@ private fun ReceiptDetailScreenPreview() {
             receipt = ReceiptDetail(
                 id = 1,
                 uuid = "preview",
-                source = "import",
                 capturedAtMillis = 1_794_000_000_000,
                 addedAtMillis = 1_795_000_000_000,
-                timeLines = receiptTimeLines("import", 1_794_000_000_000, 1_795_000_000_000),
                 values = ShownValues("City Hardware", "$42.85", LocalDate.of(2026, 11, 6)),
                 status = null,
                 note = "Lunch with the team",
@@ -600,7 +594,7 @@ private fun ReceiptDetailScreenPreview() {
             ),
             isWriting = false,
             actions = ReceiptDetailActions(
-                {}, {}, {}, {}, {}, {},
+                {}, {}, {}, {}, {},
                 editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
                 trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
                 sharing = SharingActions({}, {}, {}, {}, {}, {}),

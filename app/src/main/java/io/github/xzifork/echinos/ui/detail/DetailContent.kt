@@ -2,7 +2,6 @@ package io.github.xzifork.echinos.ui.detail
 
 import androidx.compose.runtime.Immutable
 import io.github.xzifork.echinos.data.ReadingState
-import io.github.xzifork.echinos.data.ReceiptSource
 import io.github.xzifork.echinos.data.TrashRetention
 import io.github.xzifork.echinos.ui.ReadStatus
 import io.github.xzifork.echinos.ui.ShownValues
@@ -22,46 +21,14 @@ data class DetailPage(
     val storedFile: File? = file,
 )
 
-/** One time line in the receipt's expanded panel, for example "Photo taken" and "Tue, Nov 3, 2026, 6:22 PM". */
-@Immutable
-data class TimeLine(val kind: Kind, val millis: Long) {
-    enum class Kind {
-        SCANNED,
-
-        /** An imported photo's own capture time. */
-        PHOTO_TAKEN,
-        ADDED,
-    }
-}
-
-/**
- * The time lines a receipt shows. The only place that decides them (the screen never compares timestamps):
- * - a scan: "Scanned <captured_at>";
- * - an import whose `captured_at != added_at`: "Photo taken <captured_at>" and "Added <added_at>";
- * - an import whose `captured_at == added_at`: only "Added <added_at>", because that means no photo time was
- *   found (the import time was used).
- */
-fun receiptTimeLines(source: String, capturedAtMillis: Long, addedAtMillis: Long): List<TimeLine> = when {
-    source != ReceiptSource.IMPORT -> listOf(TimeLine(TimeLine.Kind.SCANNED, capturedAtMillis))
-    capturedAtMillis != addedAtMillis -> listOf(
-        TimeLine(TimeLine.Kind.PHOTO_TAKEN, capturedAtMillis),
-        TimeLine(TimeLine.Kind.ADDED, addedAtMillis),
-    )
-    else -> listOf(TimeLine(TimeLine.Kind.ADDED, addedAtMillis))
-}
-
 /** A receipt, ready to display. */
 @Immutable
 data class ReceiptDetail(
     val id: Long,
     /** The receipt's permanent identity (UI model only; for the list's "New" mark). */
     val uuid: String,
-    /** One of the [ReceiptSource] constants. */
-    val source: String,
     val capturedAtMillis: Long,
     val addedAtMillis: Long,
-    /** What the expanded panel shows, from [receiptTimeLines]. */
-    val timeLines: List<TimeLine>,
     val values: ShownValues,
     /** Why a value is missing or marked, or null. */
     val status: DetailStatus?,

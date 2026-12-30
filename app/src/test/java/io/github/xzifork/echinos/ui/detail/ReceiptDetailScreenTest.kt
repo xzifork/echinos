@@ -11,12 +11,12 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsFocused
@@ -41,13 +41,11 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
-import androidx.compose.ui.test.topCenter
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -120,18 +118,13 @@ class ReceiptDetailScreenTest {
         pages: Int = 3,
         note: String? = null,
         files: List<File?> = List(pages) { File("page-$it.jpg") },
-        source: String = ReceiptSource.SCAN,
-        capturedAtMillis: Long = 1_795_771_500_000L,
-        addedAtMillis: Long = capturedAtMillis,
         values: ShownValues = ShownValues("City Hardware", "$42.85", LocalDate.of(2026, 11, 28)),
         status: DetailStatus? = null,
     ) = ReceiptDetail(
         id = 1,
         uuid = "uuid-1",
-        source = source,
-        capturedAtMillis = capturedAtMillis,
-        addedAtMillis = addedAtMillis,
-        timeLines = receiptTimeLines(source, capturedAtMillis, addedAtMillis),
+        capturedAtMillis = 1_795_771_500_000L,
+        addedAtMillis = 1_795_771_500_000L,
         values = values,
         status = status,
         note = note,
@@ -187,7 +180,6 @@ class ReceiptDetailScreenTest {
         editor: EditorUi? = null,
         trash: TrashedReceiptInfo? = null,
         showDeletePermanentlyDialog: Boolean = false,
-        expanded: Boolean = false,
         showShareUnavailable: Boolean = false,
         isSavingToGallery: Boolean = false,
         pagesToSave: Int? = null,
@@ -200,7 +192,6 @@ class ReceiptDetailScreenTest {
                     isWriting = isWriting,
                     showMoveToTrashDialog = showMoveToTrashDialog,
                     editor = editor,
-                    infoExpanded = expanded,
                     trash = trash,
                     showDeletePermanentlyDialog = showDeletePermanentlyDialog,
                     sharing = SharingUi(
@@ -219,7 +210,6 @@ class ReceiptDetailScreenTest {
                         onReadAgainClick = { calls += "readAgain" },
                         onUpdatePlayServicesClick = { calls += "update" },
                         onOpenDownloadPageClick = { calls += "downloadPage" },
-                        onInfoExpandedChange = { calls += "expanded:$it" },
                         onRestoreClick = { calls += "restore" },
                         onDeletePermanentlyClick = { calls += "deletePermanently" },
                         onDeletePermanentlyConfirm = { calls += "deletePermanentlyConfirm" },
@@ -234,10 +224,6 @@ class ReceiptDetailScreenTest {
                 )
             }
         }
-    }
-
-    private fun hasClickLabel(label: String) = SemanticsMatcher("click label \"$label\"") { node ->
-        node.config.getOrNull(SemanticsActions.OnClick)?.label == label
     }
 
     // --- Viewer ---
@@ -317,9 +303,6 @@ class ReceiptDetailScreenTest {
 
     // --- Info strip ---
 
-    private val photoTakenAt = 1_794_000_000_000L
-    private val importedAt = 1_795_771_500_000L
-
     private fun formatted(millis: Long) = DateUtils.formatDateTime(
         composeRule.activity,
         millis,
@@ -327,23 +310,16 @@ class ReceiptDetailScreenTest {
             DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_SHOW_TIME,
     )
 
-    /** Each time line as "label value" (one TalkBack item each). */
-    private fun timeLineTexts(): List<String> =
-        composeRule.onAllNodesWithTag(ReceiptDetailTestTags.TIME_LINE)
-            .fetchSemanticsNodes()
-            .map { node -> node.config[SemanticsProperties.Text].joinToString(" ") { it.text } }
-
     @Test
-    fun collapsed_showsTheValues_andTheNoteInOneLine_butNoTimes() {
+    fun panel_showsTheValues_andTheWholeNote_andATapOnItDoesNothing() {
         setScreen(receipt(pages = 1, note = "Lunch with the team\nPaid with the shared card"))
         composeRule.onNodeWithTag(ReceiptValueTestTags.MERCHANT).assertTextEquals("City Hardware")
         composeRule.onNodeWithTag(ReceiptValueTestTags.TOTAL).assertTextEquals("$42.85")
         composeRule.onNodeWithTag(ReceiptDetailTestTags.DATE).assertTextEquals("Sat, Nov 28, 2026")
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch with the team Paid with the shared card")
-        assertEquals(emptyList<String>(), timeLineTexts())
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch with the team\nPaid with the shared card")
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.LINK).assertCountEquals(0)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT).assertTextEquals("Edit")
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).assert(hasClickLabel("Show details"))
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).assertHasNoClickAction()
     }
 
     @Test
@@ -376,7 +352,7 @@ class ReceiptDetailScreenTest {
         composeRule.waitForIdle()
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.LINK).assertCountEquals(0)
         composeRule.onNodeWithTag(ReceiptValueTestTags.TOTAL).assertTextEquals("No total")
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.DATE).assertTextEquals("No date")
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.DATE).assertTextEquals("Added Fri, Nov 27, 2026")
         assertEquals(listOf("edit:TOTAL", "edit:DATE", "edit:NOTE"), calls)
     }
 
@@ -489,70 +465,7 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    fun expanded_showsEveryTimeLine_andTheWholeNote_andSaysShowLess() {
-        setScreen(
-            receipt(pages = 1, note = "Lunch", source = ReceiptSource.IMPORT, capturedAtMillis = photoTakenAt, addedAtMillis = importedAt),
-            expanded = true,
-        )
-        assertEquals(
-            listOf("Photo taken ${formatted(photoTakenAt)}", "Added ${formatted(importedAt)}"),
-            timeLineTexts(),
-        )
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch")
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).assert(hasClickLabel("Show less"))
-    }
-
-    @Test
-    fun importWithoutAPhotoTime_showsOnlyAdded_andAScanShowsScanned() {
-        var receipt by mutableStateOf(
-            receipt(pages = 1, source = ReceiptSource.IMPORT, capturedAtMillis = importedAt, addedAtMillis = importedAt),
-        )
-        composeRule.setContent {
-            EchinosTheme {
-                ReceiptDetailScreen(
-                    receipt = receipt,
-                    isWriting = false,
-                    infoExpanded = true,
-                    actions = detailActions(),
-                )
-            }
-        }
-        assertEquals(listOf("Added ${formatted(importedAt)}"), timeLineTexts())
-        receipt = receipt(pages = 2, source = ReceiptSource.SCAN, capturedAtMillis = importedAt)
-        composeRule.waitForIdle()
-        assertEquals(listOf("Scanned ${formatted(importedAt)}"), timeLineTexts())
-    }
-
-    @Test
-    fun tappingTheStrip_togglesIt_bothByTouchAndByTalkBack() {
-        var expanded by mutableStateOf(false)
-        composeRule.setContent {
-            EchinosTheme {
-                ReceiptDetailScreen(
-                    receipt = receipt(pages = 1, note = "Lunch", source = ReceiptSource.IMPORT, capturedAtMillis = photoTakenAt, addedAtMillis = importedAt),
-                    isWriting = false,
-                    infoExpanded = expanded,
-                    actions = detailActions(onEditClick = { calls += "edit" }, onInfoExpandedChange = { expanded = it }),
-                )
-            }
-        }
-        val strip = composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP)
-        // A tap on the grab handle, away from the button.
-        strip.performTouchInput { click(topCenter + androidx.compose.ui.geometry.Offset(0f, 8.dp.toPx())) }
-        composeRule.waitForIdle()
-        assertTrue(expanded)
-        assertEquals(2, timeLineTexts().size)
-        strip.assert(hasClickLabel("Show less"))
-
-        strip.performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitForIdle()
-        assertFalse(expanded)
-        assertEquals(0, timeLineTexts().size)
-        assertEquals(emptyList<String>(), calls)
-    }
-
-    @Test
-    fun edit_worksInOneTap_whileCollapsed_withoutTogglingTheStrip() {
+    fun edit_worksInOneTap() {
         setScreen(receipt(note = "Lunch"))
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT).performClick()
         composeRule.waitForIdle()
@@ -710,15 +623,6 @@ class ReceiptDetailScreenTest {
         assertEquals(listOf("edit:null"), calls)
     }
 
-    @Test
-    fun share_andToGallery_areThereWhenExpanded_too() {
-        setScreen(receipt(note = "Lunch"), expanded = true)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.SHARE).assertIsDisplayed().performClick()
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).assertIsDisplayed()
-        composeRule.waitForIdle()
-        assertEquals(listOf("share"), calls)
-    }
-
     // --- Save to gallery ---
 
     /** While saving, "Saving…" with a spinner covers the screen; the buttons beneath show no progress of their own. */
@@ -840,8 +744,8 @@ class ReceiptDetailScreenTest {
     private val movedAt = 1_795_800_000_000L
 
     @Test
-    fun trashedMode_collapsed_showsTheValuesTheBannerAndRestore_withoutTimesOrEditing() {
-        setScreen(receipt(note = "Lunch with the team"), trash = TrashedReceiptInfo(movedAt, daysLeft = 12))
+    fun trashedMode_showsTheValuesTheWholeNoteTheBannerAndRestore_withoutEditing() {
+        setScreen(receipt(note = "Lunch with\nthe team"), trash = TrashedReceiptInfo(movedAt, daysLeft = 12))
 
         composeRule.onNodeWithTag(ReceiptDetailTestTags.TRASH_BANNER).assertIsDisplayed()
         composeRule.onNodeWithText("In the trash, 12 days left").assertIsDisplayed()
@@ -851,22 +755,11 @@ class ReceiptDetailScreenTest {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.DELETE_PERMANENTLY)
             .assertTextEquals(string(R.string.delete_permanently))
             .assertIsDisplayed()
-        composeRule.onAllNodesWithTag(ReceiptDetailTestTags.TIME_LINE).assertCountEquals(0)
         composeRule.onNodeWithTag(ReceiptValueTestTags.MERCHANT).assertTextEquals("City Hardware")
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch with the team")
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch with\nthe team")
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.LINK).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.EDIT).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).assertCountEquals(0)
-    }
-
-    @Test
-    fun trashedMode_expanded_alsoShowsTheTimesAndTheNote_readOnly() {
-        setScreen(receipt(note = "Lunch with the team"), trash = TrashedReceiptInfo(movedAt, daysLeft = 12), expanded = true)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.TRASH_BANNER).assertIsDisplayed()
-        assertEquals(1, timeLineTexts().size)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Lunch with the team")
-        composeRule.onAllNodesWithTag(ReceiptDetailTestTags.EDIT).assertCountEquals(0)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.RESTORE).assertIsDisplayed()
     }
 
     @Test
