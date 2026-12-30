@@ -1,0 +1,113 @@
+name: Trial of the gate
+on:
+  workflow_dispatch:
+    inputs: {how: {type: choice, options: [pass, fail, cancel, skip, other]}}
+permissions: {contents: read}
+env:
+  RELEASE_TAG: v0.4.0
+  STANDARD_APK: app/build/outputs/apk/standard/release/app-standard-release.apk
+  NO_GOOGLE_PLAY_APK: app/build/outputs/apk/noGooglePlay/release/app-noGooglePlay-release.apk
+jobs:
+  unit-tests:
+    name: unit-tests
+    uses: ./.github/workflows/trial-part.yml
+    with: {how: pass}
+  screenshot-tests:
+    name: screenshot-tests
+    uses: ./.github/workflows/trial-part.yml
+    with: {how: "${{ inputs.how }}"}
+  debug-app:
+    name: debug-app
+    uses: ./.github/workflows/trial-part.yml
+    with: {how: pass}
+  end-to-end-tests:
+    name: end-to-end-tests
+    uses: ./.github/workflows/trial-part.yml
+    with: {how: pass}
+  # The only check the ruleset of main requires. It always runs, because GitHub counts a skipped check as passed.
+  passed:
+    name: CI passed
+    needs: [unit-tests, screenshot-tests, debug-app, end-to-end-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every part passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., all(. == "success")' <<< "$NEEDS"
+
+  release-build:
+    if: inputs.how == 'other'
+    name: Build and check the release APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      apk: ${{ steps.apk.outputs.name }}
+      apk-sha256: ${{ steps.apk.outputs.sha256 }}
+      no-google-play-apk: ${{ steps.apk.outputs.no-google-play-name }}
+      no-google-play-apk-sha256: ${{ steps.apk.outputs.no-google-play-sha256 }}
+      version: ${{ steps.check.outputs.version }}
+      commit: ${{ steps.check.outputs.commit }}
+
+    steps:
+      # Full history, all branches and all tags: the check below needs origin/main (the commit must be main's head) and
+      # reads app/release.properties at every release tag.
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Before the long build: the tag's form (no leading zeros), the tag does not exist yet, the commit is main's head
+      # (always true after this checkout; the first step enforces it), the release notes (present, not empty, first line not a draft marker) and the versionCode (exactly 1 higher
+      # than the highest versionCode of all release tags, or 1 for the first release).
+      - name: Check version, release notes and versionCode
+        id: check
+        shell: bash
+        env:
+          RELEASE_COMMIT: ${{ github.sha }}
+          RELEASE_MAIN_REF: HEAD
+        run: scripts/check-release.sh "$RELEASE_TAG"
+
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
+        with:
+          # A release is built from a clean state, never from build outputs cached by another run.
+          gradle-cache: "off"
+
+      - name: Build release APKs
+        env:
+          # Read by app/build.gradle.kts; if any of them is empty the committed debug key is used
+          # versionName = the tag without the "v"; versionCode comes from app/release.properties
+          VERSION_RELEASE_TAG: ${{ env.RELEASE_TAG }}
+        run: ./gradlew assembleRelease --stacktrace
+
+      # Both have the same id, version and key, so either installs over the other. Must run before the APK upload.
+      - name: Check the APKs
+        shell: bash
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+          VERSION_CODE: ${{ steps.check.outputs.version-code }}
+        run: |
+          set -euo pipefail
+          for BUILD in standard noGooglePlay; do
+            scripts/check-apk.sh "$BUILD" release "$VERSION_CODE" "$VERSION" public
+          done
+
+      - name: Name the APKs
+        id: apk
+        shell: bash
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="Echinos-$VERSION.apk"
+          NO_GOOGLE_PLAY_NAME="Echinos-$VERSION-no-google-play.apk"
+          cp "$STANDARD_APK" "$NAME"
+          cp "$NO_GOOGLE_PLAY_APK" "$NO_GOOGLE_PLAY_NAME"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$NAME" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          echo "no-google-play-name=$NO_GOOGLE_PLAY_NAME" >> "$GITHUB_OUTPUT"
+          echo "no-google-play-sha256=$(sha256sum "$NO_GOOGLE_PLAY_NAME" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+
