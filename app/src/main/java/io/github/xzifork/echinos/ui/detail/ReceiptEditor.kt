@@ -250,9 +250,7 @@ data class ReceiptEditor(
                 printedSign = (values.currency as? ShownCurrency.Printed)?.sign ?: values.extractedSign ?: values.manualSign,
                 originalCurrency = values.currency,
             )
-            val first = tab ?: VALUE_TABS.firstOrNull { editor.value(it).isMissing }
-                ?: VALUE_TABS.firstOrNull { editor.value(it).isUnsure }
-                ?: EditorTab.TOTAL
+            val first = tab ?: VALUE_TABS.firstOrNull { editor.value(it).isUnsure } ?: EditorTab.NOTE
             return editor.copy(tab = first)
         }
     }
