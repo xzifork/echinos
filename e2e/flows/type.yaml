@@ -25,9 +25,7 @@ appId: ${APP}
 - tapOn: Back
 - tapOn: (?!Shop [AB]).*, 1 page.*
 - tapOn: Move to trash
-- waitForAnimationToEnd
-- tapOn:
-    text: Move to trash
-    index: 1
+- assertVisible: Move to trash\?
+- tapOn: Move to trash
 - assertVisible: Moved to trash
 - takeScreenshot: typed

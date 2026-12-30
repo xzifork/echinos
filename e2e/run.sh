@@ -36,6 +36,8 @@ start_emulator() {
     > "$OUT/emulator.txt" 2>&1 &
   trap finish EXIT
   timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+  # The app needs no internet; without it Google's apps do not update themselves during the tests.
+  adb shell cmd connectivity airplane-mode enable
   say "emulator started"
 }
 
