@@ -31,7 +31,7 @@ Rules every change to the code must keep. Breaking one is a bug. Approved by the
 
 ## Build
 
-16. **Every CI and release APK is signed with the one fixed key and its certificate is checked before it is published; `versionCode` only grows**, because an APK with another key or a lower `versionCode` cannot update the app, and uninstalling deletes all receipts.
+16. **Every published APK is signed with the one fixed key and its certificate is checked first; `versionCode` only grows**, because an APK with another key or a lower `versionCode` cannot update the app, and uninstalling deletes all receipts.
 17. **No cloud backup**: Android's cloud backup is off (`allowBackup=false`, `data_extraction_rules.xml`); off-device backups go through the in-app ZIP export.
 
 ## Recognition

@@ -12,12 +12,12 @@ Releases are published on this repository's **Releases** page as `Echinos-<versi
 
 ## Test builds
 
-Every pull request and every merge to `main` is built by GitHub Actions into the test app "Echinos Debug": a separate app next to Echinos, with its own receipts and its own gallery album ("Echinos Debug"). To install one, open the latest green **Android CI** run in the **Actions** tab and tap the artifact `Echinos-debug-runN-xxxxxxx.apk` (the APK itself, not a zip). The `screenshots-…` artifact on the same page holds the screenshot tests' images (zip). The APK is kept for 5 days, the screenshots for 30.
+Every pull request is built by GitHub Actions into the test app "Echinos Debug": a separate app next to Echinos, with its own receipts and its own gallery album ("Echinos Debug"). To install one, open the latest green **CI** run in the **Actions** tab and tap the artifact `Echinos-debug-<date>-<commit>.apk` (the APK itself, not a zip). The `screenshots` artifact on the same page holds the screenshot tests' images (zip). Both are kept for 5 days.
 
 ## Development
 
 ```bash
-./gradlew assembleDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
+./gradlew lintStandardDebug assembleStandardDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
 ```
 
 Local builds are signed with the public debug key and cannot update an app installed from GitHub, so never uninstall the phone's copy to install a local build.

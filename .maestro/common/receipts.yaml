@@ -1,0 +1,27 @@
+# The receipts of check_receipts.yaml: three photos, read where the app can, two with typed values, one in the trash. One by
+# one, because Android 11 hands over several photos in any order.
+appId: io.github.xzifork.echinos
+---
+- runFlow:
+    file: add_photo.yaml
+    env:
+      PHOTO: hardware.jpg
+      TAKEN: 2:00.PM
+      RECEIPT: 1
+- runFlow:
+    file: add_photo.yaml
+    env:
+      PHOTO: florist.webp
+      TAKEN: 11:00.AM
+      RECEIPT: 2
+- runFlow:
+    file: add_photo.yaml
+    env:
+      PHOTO: bakery.heic
+      TAKEN: 9:00.AM
+      RECEIPT: 3
+- runFlow:
+    when:
+      true: ${READS == "yes"}
+    file: read.yaml
+- runFlow: type_values.yaml

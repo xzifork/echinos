@@ -1,0 +1,11 @@
+# The build just installed reads the receipts that were not read yet; the names typed for them stay.
+appId: io.github.xzifork.echinos
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Shop A, \$9\.29, .*Nov 28, 2026, 1 page.*
+    timeout: 60000
+- extendedWaitUntil:
+    visible: Shop B, \$30\.92, .*Oct 17, 2026, 1 page.*
+    timeout: 60000
+- runFlow: ../common/check_receipts.yaml

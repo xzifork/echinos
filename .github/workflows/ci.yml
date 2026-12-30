@@ -1,0 +1,51 @@
+name: CI
+
+# Everything a change must pass to get into main. After the merge nothing runs again: the ruleset of main wants the branch up
+# to date, so main is what the pull request tested. Each part can also be started alone while working on a change
+# (docs/DEV-ENV.md).
+on:
+  pull_request:
+
+# A newer commit cancels the run of the older one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    uses: ./.github/workflows/lint.yml
+
+  unit-tests:
+    name: Unit tests
+    uses: ./.github/workflows/unit-tests.yml
+
+  screenshot-tests:
+    name: Screenshot tests
+    uses: ./.github/workflows/screenshot-tests.yml
+
+  debug-app:
+    name: Debug app
+    uses: ./.github/workflows/debug-app.yml
+    # The signing key.
+    secrets: inherit
+
+  end-to-end-tests:
+    name: End-to-end tests
+    uses: ./.github/workflows/end-to-end-tests.yml
+
+  # The only check the ruleset of main requires. It always runs, because GitHub counts a skipped check as passed.
+  passed:
+    name: CI passed
+    needs: [lint, unit-tests, screenshot-tests, debug-app, end-to-end-tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check that every part passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: jq -e 'map_values(.result) | ., all(. == "success")' <<< "$NEEDS"

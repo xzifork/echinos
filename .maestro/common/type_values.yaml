@@ -1,0 +1,29 @@
+# Types a shop name for the first receipt of the list, a shop name and a note for the second, and moves the third to the trash.
+appId: io.github.xzifork.echinos
+---
+- tapOn:
+    text: .*, 1 page.*
+    index: 0
+- tapOn: Edit
+- tapOn: Merchant
+- eraseText
+- inputText: Shop A
+- tapOn: Save
+- tapOn: Back
+- tapOn:
+    text: (?!Shop A).*, 1 page.*
+    index: 0
+- tapOn: Edit
+- tapOn: Merchant
+- eraseText
+- inputText: Shop B
+- tapOn: Note
+- inputText: Typed note
+- tapOn: Save all
+- assertVisible: Typed note
+- tapOn: Back
+- tapOn: (?!Shop [AB]).*, 1 page.*
+- tapOn: Move to trash
+- assertVisible: Move to trash\?
+- tapOn: Move to trash
+- assertVisible: Moved to trash

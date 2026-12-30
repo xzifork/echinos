@@ -1,0 +1,40 @@
+# The backup of Receipt Vault 0.3.0 the unit tests have, app/src/test/resources/archives/receipt-vault-0.3.0.zip: its receipts
+# outside the trash, with the values and images that show. The one in its trash is imported only until 30 days after it was
+# moved there, 2027-01-19. scripts/shown.py compares each screenshot named after an image of the backup with it.
+appId: io.github.xzifork.echinos
+tags:
+  - backup
+---
+- runFlow:
+    file: ../common/import_backup.yaml
+    env:
+      FILE: receipt-vault-0\.3\.0.*
+      RECEIPTS: "[56]"
+- assertVisible: 'City Hardware · Café Ünïcode 🧾, \$42\.85, .*Nov 28, 2026, 2 pages, note: Paint for the fence.*Café 🧾.*'
+- assertVisible: '.*€1,200, .*Jan 5, 2031, 3 pages.*'
+- assertVisible: '.*, 1 page, note: Only a note.*'
+- assertVisible:
+    text: .*, 1 page.*
+    index: 2
+- takeScreenshot: old-receipts
+- tapOn: .*, 2 pages, .*
+- assertVisible: City Hardware · Café Ünïcode 🧾
+- assertVisible: Paint for the fence.*
+- assertVisible: Page 1 of 2
+- waitForAnimationToEnd
+- takeScreenshot: noise
+- tapOn: Back
+- tapOn: .*, 3 pages.*
+- assertVisible: Page 1 of 3
+- waitForAnimationToEnd
+- takeScreenshot: white
+- swipe:
+    direction: LEFT
+- assertVisible: Page 2 of 3
+- waitForAnimationToEnd
+- takeScreenshot: cyan
+- swipe:
+    direction: LEFT
+- assertVisible: Page 3 of 3
+- waitForAnimationToEnd
+- takeScreenshot: yellow
