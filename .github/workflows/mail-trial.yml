@@ -1,0 +1,56 @@
+name: Fill cache
+
+# Builds what the workflows of ci.yml build and downloads what they need, so that pull requests start from it. Tests nothing:
+# the pull request did. Only this workflow writes these caches.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  gradle:
+    name: Gradle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
+        with:
+          gradle-cache: write
+      # One small test per build, because only a running test makes Gradle and Robolectric download what tests need.
+      - name: Build
+        run: >-
+          ./gradlew assembleStandardDebug assembleRelease
+          testStandardDebugUnitTest --tests '*ManifestPermissionsTest'
+          testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest' --build-cache --stacktrace
+
+  android:
+    name: Android image ${{ matrix.api-level }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        # Those of end-to-end-tests.yml.
+        api-level: ["30", "37.2"]
+    steps:
+      - name: Look for the image in the cache, and save it at the end if it is not there
+        id: image
+        uses: actions/cache@v6
+        with:
+          key: android-image-${{ matrix.api-level }}
+          path: /usr/local/lib/android/sdk/system-images
+          lookup-only: true
+      - name: Download the image
+        if: steps.image.outputs.cache-hit != 'true'
+        env:
+          IMAGE: system-images;android-${{ matrix.api-level }};google_apis;x86_64
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$IMAGE" > /dev/null
