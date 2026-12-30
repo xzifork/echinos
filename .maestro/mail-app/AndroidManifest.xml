@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- It takes what mail apps take: mails to an address, and files. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.testmail">
+    <uses-sdk android:minSdkVersion="30" android:targetSdkVersion="37" />
+    <application android:label="Test mail">
+        <activity android:name=".MailActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SENDTO" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="mailto" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

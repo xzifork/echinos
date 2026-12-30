@@ -93,6 +93,7 @@ After `feat/no-hidden-receipt-details`:
 - Reading again: during an export, without the recognition model, too slow, cancelled; no row changes.
 - The pictures are the stored files, byte for byte. The text file: only readable, only this one; gone after the next report, a permanent delete, and at the first opening a day later, not before.
 - No mail app; the mail app refuses; no picture left; no space for the file; no browser; a double tap; coming back from "Who sees it", also after the phone was turned. The permissions are the same as before.
+- In an emulator with Android 17 (a part of the end-to-end tests), with the shrunk release app: the small mail app of `.maestro/mail-app/`, picked in Android's list, gets the address, the subject, the text and every file, the pictures byte for byte; Gmail opens. Not on Android 11, whose emulator cannot read receipts in the release app.
 - Screenshots, light and dark, also at 200 % font size: 01 (with and without a note), 03, 05 and "Preparing report…".
 
 ## Manual test on device

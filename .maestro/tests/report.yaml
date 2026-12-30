@@ -1,0 +1,54 @@
+# "Report mistake" opens the mail app the user picks in Android's list, with the address, the subject, the text and the files
+# (scripts/run.sh compares them): the one of ../mail-app, which shows and keeps what it got, and Gmail, which without an account
+# shows only its welcome page. Not on Android 11, where nothing is read.
+appId: io.github.xzifork.echinos
+tags:
+  - long-and-report
+---
+- runFlow:
+    when:
+      true: ${READS == "yes"}
+    commands:
+      - launchApp:
+          clearState: true
+      - runFlow: ../common/pick_photos.yaml
+      - tapOn: 1 receipt, 3 pages
+      - extendedWaitUntil:
+          visible: (CITY HARDWARE|GREEN FLORIST|CORNER BAKERY), .*, 3 pages.*
+          timeout: 60000
+      - tapOn: .*, 3 pages.*
+      - tapOn: Edit
+      - tapOn: Merchant
+      - eraseText
+      - inputText: Shop A
+      - tapOn: Save
+      - tapOn: Report mistake
+      - assertVisible: Report this mistake\?
+      - takeScreenshot: report-question
+      - tapOn: Open mail app
+      - extendedWaitUntil:
+          visible: Test mail
+          timeout: 60000
+      - assertVisible: Gmail
+      - waitForAnimationToEnd
+      - takeScreenshot: mail-apps
+      - tapOn: Test mail
+      - extendedWaitUntil:
+          visible: 4 files received
+          timeout: 20000
+      - takeScreenshot: mail
+      - assertVisible: 'To: echinos@agentmail\.to'
+      - assertVisible: 'Subject: Misread receipt, Echinos .+'
+      - assertVisible: 'Merchant: (CITY HARDWARE|GREEN FLORIST|CORNER BAKERY) → Shop A\s+You can add a message here:\s+The attached text file holds .* phone versions\.\s*'
+      - pressKey: Back
+      - tapOn: Report mistake
+      - tapOn: Open mail app
+      - extendedWaitUntil:
+          visible: Gmail
+          timeout: 60000
+      - waitForAnimationToEnd
+      - tapOn: Gmail
+      - extendedWaitUntil:
+          visible: Welcome to Gmail
+          timeout: 60000
+      - takeScreenshot: gmail
