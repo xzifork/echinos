@@ -19,7 +19,7 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/set-up-build
       - name: Run Android lint
-        run: ./gradlew lintStandardDebug --stacktrace
+        run: ./gradlew lintStandardDebug --build-cache --stacktrace
       - name: Upload the report
         if: always()
         uses: actions/upload-artifact@v7

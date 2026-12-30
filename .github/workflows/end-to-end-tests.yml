@@ -36,7 +36,7 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/set-up-build
       - name: Build the APK
-        run: ./gradlew "assemble${BUILD^}Release" --stacktrace
+        run: ./gradlew "assemble${BUILD^}Release" --build-cache --stacktrace
       - name: Check the APK
         run: scripts/check-apk.sh "$BUILD" release "$(sed -n 's/^versionCode=//p' app/release.properties)" dev public
       # Not an artifact: nobody may install an APK without the fixed key.
@@ -46,3 +46,71 @@ jobs:
           key: release-apk-${{ github.run_id }}-${{ matrix.build }}
           path: app/build/outputs/apk/*/release/*.apk
 
+  end-to-end:
+    name: ${{ matrix.part }}, Android ${{ matrix.android }}
+    needs: release-app
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and the newest supported: minSdk and targetSdk in app/build.gradle.kts.
+        android: ${{ fromJSON((inputs.android || 'all') == 'all' && '["11", "17"]' || format('["{0}"]', inputs.android)) }}
+        part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long", "backup", "update"]' || format('["{0}"]', inputs.part)) }}
+    env:
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # With the release tags: the update part looks for the previous release.
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Get the standard release APK
+        uses: actions/cache/restore@v6
+        with:
+          key: release-apk-${{ github.run_id }}-standard
+          path: app/build/outputs/apk/*/release/*.apk
+          fail-on-cache-miss: true
+      - name: Get the release APK without Google Play services
+        uses: actions/cache/restore@v6
+        with:
+          key: release-apk-${{ github.run_id }}-noGooglePlay
+          path: app/build/outputs/apk/*/release/*.apk
+          fail-on-cache-miss: true
+      - name: Install Maestro
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Install Python packages
+        run: pip install -q pillow==13.0.0 pillow-heif==1.9.0 opencv-python-headless==5.1.0.95
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the tests in an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          # Only to read the releases.
+          GH_TOKEN: ${{ github.token }}
+          PART: ${{ matrix.part }}
+        with:
+          api-level: ${{ matrix.android == '11' && '30' || '37.2' }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          script: .maestro/scripts/run.sh "$PART" out
+      - name: Upload screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: end-to-end-${{ matrix.part }}-android-${{ matrix.android }}
+          path: out
+          retention-days: 5

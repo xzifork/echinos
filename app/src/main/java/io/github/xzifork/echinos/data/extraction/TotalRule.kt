@@ -27,7 +27,6 @@ internal object TotalRule {
 
     /** @param repaired the rows whose amounts were put right ([Misreadings.withAmounts]). */
     fun find(rows: List<String>, repaired: Set<Int>): Result {
-        check(rows.size < 1_000_000) { "Too many rows" }
         val result = read(rows, repaired)
         val amounts = rows.map(Amounts::withDecimals).filter { it.isNotEmpty() }
         if (!result.unsure || amounts.size < 2 || rows.any(WHOLE_CURRENCY::containsMatchIn)) return result
