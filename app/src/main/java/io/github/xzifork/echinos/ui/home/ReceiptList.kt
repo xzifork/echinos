@@ -21,7 +21,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.ui.asOneLine
 import io.github.xzifork.echinos.ui.components.ReceiptImage
+import io.github.xzifork.echinos.ui.components.ReportShownReceipts
 import io.github.xzifork.echinos.ui.components.RowHeadline
 import io.github.xzifork.echinos.ui.components.RowLineSpacing
 import io.github.xzifork.echinos.ui.components.RowThumbnailSize
@@ -75,7 +75,7 @@ internal fun ReceiptList(
     onHeaderMeasured: (heightPx: Int) -> Unit,
     onSearchChange: ((Search) -> Search) -> Unit,
 ) {
-    ReportShownReceipts(items, listState, onReceiptsShown)
+    ReportShownReceipts(listState, onReceiptsShown) { index -> (items.getOrNull(index) as? HomeListItem.Receipt)?.row?.id }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -97,18 +97,6 @@ internal fun ReceiptList(
                 }
             }
         }
-    }
-}
-
-/** Calls [onShown] with the ids of the receipts in view, from top to bottom, now and whenever they change. */
-@Composable
-private fun ReportShownReceipts(items: List<HomeListItem>, listState: LazyListState, onShown: (List<Long>) -> Unit) {
-    val currentItems by rememberUpdatedState(items)
-    val currentOnShown by rememberUpdatedState(onShown)
-    LaunchedEffect(listState) {
-        snapshotFlow {
-            listState.layoutInfo.visibleItemsInfo.mapNotNull { (currentItems.getOrNull(it.index) as? HomeListItem.Receipt)?.row?.id }
-        }.collect { currentOnShown(it) }
     }
 }
 

@@ -132,7 +132,7 @@ class PageRecognition(
     var openReceipt: Long? = null
         private set
 
-    /** The ids of the receipts showing in the list, from top to bottom, or that showed in it when another screen covered it. */
+    /** The ids of the receipts showing in the list or the trash, from top to bottom; while a receipt is open, those that showed. */
     @Volatile
     var listedReceipts: List<Long> = emptyList()
 
