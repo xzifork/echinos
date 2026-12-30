@@ -7,6 +7,5 @@ appId: io.github.xzifork.echinos
     visible:
       id: com\.google\.android\.inputmethod\..*
     timeout: 20000
-    optional: true
 - waitForAnimationToEnd
 - takeScreenshot: editor-${SCREENSHOT}
