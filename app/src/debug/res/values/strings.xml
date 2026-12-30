@@ -3,6 +3,6 @@
     <!-- Debug builds are a separate app next to the real one (owner decision, 2026-12-05); this launcher label tells
          them apart, and its Save to gallery album keeps test copies out of the real app's album. Every other string
          comes from src/main/res. -->
-    <string name="app_name">Receipt Vault Debug</string>
-    <string name="gallery_album" translatable="false">Receipt Vault Debug</string>
+    <string name="app_name">Echinos Debug</string>
+    <string name="gallery_album" translatable="false">Echinos Debug</string>
 </resources>

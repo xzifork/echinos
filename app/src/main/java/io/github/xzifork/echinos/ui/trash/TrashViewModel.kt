@@ -1,0 +1,239 @@
+package io.github.xzifork.echinos.ui.trash
+
+import android.content.res.Resources
+import android.util.Log
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.xzifork.echinos.AppContainer
+import io.github.xzifork.echinos.R
+import io.github.xzifork.echinos.data.ReadingState
+import io.github.xzifork.echinos.data.ReceiptFiles
+import io.github.xzifork.echinos.data.ReceiptRepository
+import io.github.xzifork.echinos.data.TrashRetention
+import io.github.xzifork.echinos.data.TrashedRef
+import io.github.xzifork.echinos.ui.ReceiptRow
+import io.github.xzifork.echinos.ui.STOP_TIMEOUT_MS
+import io.github.xzifork.echinos.ui.runInWriteScope
+import io.github.xzifork.echinos.ui.savedState
+import io.github.xzifork.echinos.ui.toRow
+import java.time.Clock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** One row of the trash, ready to display. */
+@Immutable
+data class TrashRow(
+    val receipt: ReceiptRow,
+    /** `deleted_at`: what "Empty trash" passes on, so a receipt changed meanwhile is skipped. */
+    val deletedAtMillis: Long,
+    /** From [TrashRetention.daysLeft]; 0 means "deleting soon". */
+    val daysLeft: Int,
+) {
+    val id: Long get() = receipt.id
+}
+
+/** How urgent a trash row's days left look. */
+enum class TrashUrgency {
+    /** 4 days or more: the number in ink. */
+    NORMAL,
+
+    /** 3 to 1 days: the number in red. */
+    URGENT,
+
+    /** The 30 days are over (0): a red warning and "Deleting soon". */
+    DELETING_SOON,
+}
+
+/** The urgency for [daysLeft] (from [TrashRetention.daysLeft], 0…30). */
+fun trashUrgency(daysLeft: Int): TrashUrgency = when {
+    daysLeft <= 0 -> TrashUrgency.DELETING_SOON
+    daysLeft <= URGENT_DAYS -> TrashUrgency.URGENT
+    else -> TrashUrgency.NORMAL
+}
+
+private const val URGENT_DAYS = 3
+
+/** One-shot messages of the trash screen, shown as a snackbar. */
+sealed interface TrashMessage {
+    data object Restored : TrashMessage
+
+    data object RestoreFailed : TrashMessage
+
+    /** "Empty trash": [count] receipts could not be deleted; they stay in the trash. */
+    data class EmptyFailed(val count: Int) : TrashMessage
+}
+
+fun TrashMessage.text(resources: Resources): String = when (this) {
+    TrashMessage.Restored -> resources.getString(R.string.receipt_restored)
+    TrashMessage.RestoreFailed -> resources.getString(R.string.restore_failed)
+    is TrashMessage.EmptyFailed -> resources.getQuantityString(R.plurals.empty_trash_failed, count, count)
+}
+
+/**
+ * The trash screen's logic, scoped to its navigation entry.
+ *
+ * - [rows] follows Room: most recently moved to the trash first, with the days left read from [clock] at each update.
+ *   A failing query calls [onLoadFailed] (the database-error screen replaces everything).
+ * - Restores and "Empty trash" run in [writeScope] (application scope), so leaving the screen never cancels them.
+ * - Whether the "Empty trash" question is open is kept in [savedStateHandle].
+ *
+ * All functions are called on the main thread.
+ */
+class TrashViewModel(
+    private val repository: ReceiptRepository,
+    private val receiptFiles: ReceiptFiles,
+    private val clock: Clock,
+    private val savedStateHandle: SavedStateHandle,
+    private val writeScope: CoroutineScope,
+    private val onLoadFailed: () -> Unit,
+    /** What unread pages wait for ([io.github.xzifork.echinos.data.PageRecognition.state]). */
+    reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
+) : ViewModel() {
+
+    /** The rows, or null while loading (and after a failed query). */
+    val rows: StateFlow<List<TrashRow>?> = combine(repository.observeTrash(), reading) { items, state ->
+        val now = clock.millis()
+        items.map { item ->
+            // The query returns only receipts in the trash.
+            val deletedAt = requireNotNull(item.deletedAt)
+            TrashRow(item.toRow(receiptFiles, state), deletedAt, TrashRetention.daysLeft(deletedAt, now))
+        }
+    }
+        .flowOn(Dispatchers.IO)
+        .catch { e ->
+            Log.e(LOAD_TAG, "Trash query failed after the database opened; showing the database-error screen", e)
+            onLoadFailed()
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), null)
+
+    private val messageChannel = Channel<TrashMessage>(Channel.BUFFERED)
+
+    /** One-shot messages for the UI; each is delivered once. */
+    val messages: Flow<TrashMessage> = messageChannel.receiveAsFlow()
+
+    /** Rows whose restore is running: their Restore buttons are disabled. */
+    var restoringIds: Set<Long> by mutableStateOf(emptySet())
+        private set
+
+    /** "Empty trash" is running: its action and the Restore buttons are disabled. */
+    var isEmptying: Boolean by mutableStateOf(false)
+        private set
+
+    /** Whether the "Empty trash" question is open. Saved state. */
+    var isEmptyTrashDialogOpen: Boolean by savedStateHandle.savedState(KEY_EMPTY_TRASH_DIALOG_OPEN, false)
+        private set
+
+    /**
+     * A row's Restore: puts the receipt back in the list, then says what happened. When it is back (restored now, or
+     * already), [onRestored] gets its uuid on the main thread, from within the application-scope write, so the list's
+     * "New" mark is set even when this screen was left before the result arrived. A receipt deleted permanently
+     * meanwhile (the purge at start-up) just leaves the trash list, without a message.
+     */
+    fun onRestore(row: TrashRow, onRestored: (uuid: String) -> Unit = {}) {
+        // Keep the tapped row's identity even if Room has already removed it from the list.
+        val id = row.id
+        val uuid = row.receipt.uuid
+        if (id in restoringIds || isEmptying) return
+        restoringIds = restoringIds + id
+        viewModelScope.launch {
+            val result = runInWriteScope(
+                writeScope = writeScope,
+                tag = TAG,
+                failureMessage = "Could not restore receipt $id",
+                block = { repository.restoreFromTrash(id) },
+                afterSuccess = { result ->
+                    val back = result == ReceiptRepository.RestoreResult.RESTORED ||
+                        result == ReceiptRepository.RestoreResult.ALREADY_RESTORED
+                    // SavedStateHandle.set is @MainThread; this block runs on the write scope's IO threads.
+                    if (back) withContext(Dispatchers.Main) { onRestored(uuid) }
+                },
+            )
+            restoringIds = restoringIds - id
+            when (result) {
+                ReceiptRepository.RestoreResult.RESTORED,
+                ReceiptRepository.RestoreResult.ALREADY_RESTORED,
+                -> messageChannel.trySend(TrashMessage.Restored)
+                ReceiptRepository.RestoreResult.GONE -> Unit
+                null -> messageChannel.trySend(TrashMessage.RestoreFailed)
+            }
+        }
+    }
+
+    /** A receipt opened from the trash was restored there: "Receipt restored", once. */
+    fun onReceiptRestoredElsewhere() {
+        messageChannel.trySend(TrashMessage.Restored)
+    }
+
+    fun onEmptyTrashClick() {
+        if (rows.value.isNullOrEmpty() || isEmptying) return
+        isEmptyTrashDialogOpen = true
+    }
+
+    fun onEmptyTrashDismiss() {
+        isEmptyTrashDialogOpen = false
+    }
+
+    /**
+     * "Empty trash" in the question: deletes permanently exactly the rows this screen shows, each only if it is still
+     * in the trash with the `deleted_at` shown. A receipt moved to the trash after the screen loaded is not included;
+     * one restored meanwhile is skipped. When some fail, a message says how many; they stay in the trash.
+     */
+    fun onEmptyTrashConfirm() {
+        isEmptyTrashDialogOpen = false
+        if (isEmptying) return
+        val shown = rows.value.orEmpty()
+        if (shown.isEmpty()) return
+        isEmptying = true
+        viewModelScope.launch {
+            val result = runInWriteScope(writeScope, TAG, "Could not empty the trash") {
+                repository.deletePermanently(shown.map { TrashedRef(it.id, it.deletedAtMillis) })
+            }
+            isEmptying = false
+            val failed = result?.failed ?: shown.size
+            if (failed > 0 && !repository.isDatabaseFailed()) messageChannel.trySend(TrashMessage.EmptyFailed(failed))
+        }
+    }
+
+    companion object {
+        private const val TAG = "TrashViewModel"
+        private const val LOAD_TAG = "TrashLoad"
+
+        internal const val KEY_EMPTY_TRASH_DIALOG_OPEN = "empty_trash_dialog_open"
+
+        /** The SavedStateHandle comes from the navigation entry (its saveable state), so it survives process death. */
+        fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                TrashViewModel(
+                    repository = container.receiptRepository,
+                    receiptFiles = container.receiptFiles,
+                    clock = container.clock,
+                    savedStateHandle = createSavedStateHandle(),
+                    writeScope = container.appScope,
+                    onLoadFailed = container::markDatabaseFailed,
+                    reading = container.pageRecognition.state,
+                )
+            }
+        }
+    }
+}

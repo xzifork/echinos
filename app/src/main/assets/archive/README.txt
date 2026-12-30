@@ -1,10 +1,10 @@
-RECEIPT VAULT BACKUP
-====================
+ECHINOS BACKUP
+==============
 
-This ZIP file is a backup made by the Receipt Vault Android app. It holds every
-receipt that was on the phone when the backup was made (also the receipts in the
-app's trash), with their notes, the shop names, dates and totals you typed or
-checked, and their original images, byte for byte.
+This ZIP file is a backup made by the Echinos Android app. It holds every receipt
+that was on the phone when the backup was made (also the receipts in the app's
+trash), with their notes, the shop names, dates and totals you typed or checked,
+and their original images, byte for byte.
 
 Current format_version: 2
 
@@ -41,8 +41,10 @@ without a byte order mark and use ZIP compression.
 
 One JSON object. Every field is always present.
 
-  "format"                 always "receipt-vault-archive": tells a Receipt Vault
-                           backup from any other ZIP file.
+  "format"                 always "echinos-archive": tells an Echinos backup from
+                           any other ZIP file. Backups made while the app was
+                           called Receipt Vault have "receipt-vault-archive"
+                           instead; import accepts them too.
   "format_version"         an integer: the version of this format (see section 10).
   "exported_at"            when the export started, with the phone's UTC offset at
                            that time (see section 5).
@@ -167,10 +169,11 @@ Import adds the receipts of this file that are not on the phone, by "uuid":
 
 Before adding anything, the app reads manifest.json and receipts.json and
 refuses the whole file when they are damaged, made by a newer version, or not
-from Receipt Vault, or when the phone does not have enough free space for what
-would be added. When only some images are damaged or missing, the receipts
-whose images are all intact are added and the others are counted. An import
-that is cancelled keeps what it added; importing the file again adds the rest.
+from Echinos or Receipt Vault, or when the phone does not have enough free space
+for what would be added. When only some images are damaged or missing, the
+receipts whose images are all intact are added and the others are counted. An
+import that is cancelled keeps what it added; importing the file again adds the
+rest.
 
 
 9. CHECKING THE FILES

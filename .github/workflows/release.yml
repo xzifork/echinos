@@ -1,8 +1,8 @@
 name: Release
 
-# Builds the release app (com.receiptvault.app) from the head of main in both builds, checks both APKs, then tags that
-# commit v<version> and publishes it as a GitHub Release with both: ReceiptVault-<version>.apk (standard: text recognition
-# through Google Play services) and ReceiptVault-<version>-no-google-play.apk (the model bundled). Pull requests, main and other manual runs use android-ci.yml
+# Builds the release app (io.github.xzifork.echinos) from the head of main in both builds, checks both APKs, then tags that
+# commit v<version> and publishes it as a GitHub Release with both: Echinos-<version>.apk (standard: text recognition
+# through Google Play services) and Echinos-<version>-no-google-play.apk (the model bundled). Pull requests, main and other manual runs use android-ci.yml
 # instead. Prepare a release with scripts/prepare-release.sh <version> in the release PR; after it is squash-merged,
 # start this workflow on main with that version:
 #
@@ -191,12 +191,12 @@ jobs:
           for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
             "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt2" dump badging "$APK" > badging.txt
             grep -E "^(package:|application-label:|application-debuggable)" badging.txt || true
-            if ! grep -qE "^package: name='com\.receiptvault\.app' versionCode='${VERSION_CODE}' versionName='${VERSION//./\\.}'" badging.txt; then
-              echo "::error::$APK is not com.receiptvault.app with versionCode ${VERSION_CODE} and versionName ${VERSION}"
+            if ! grep -qE "^package: name='io\.github\.xzifork\.echinos' versionCode='${VERSION_CODE}' versionName='${VERSION//./\\.}'" badging.txt; then
+              echo "::error::$APK is not io.github.xzifork.echinos with versionCode ${VERSION_CODE} and versionName ${VERSION}"
               FAIL=1
             fi
-            if ! grep -qE "^application-label:'Receipt Vault'$" badging.txt; then
-              echo "::error::$APK's launcher label is not 'Receipt Vault'"
+            if ! grep -qE "^application-label:'Echinos'$" badging.txt; then
+              echo "::error::$APK's launcher label is not 'Echinos'"
               FAIL=1
             fi
             if grep -q '^application-debuggable' badging.txt; then
@@ -238,8 +238,8 @@ jobs:
           VERSION: ${{ steps.check.outputs.version }}
         run: |
           set -euo pipefail
-          NAME="ReceiptVault-$VERSION.apk"
-          NO_GOOGLE_PLAY_NAME="ReceiptVault-$VERSION-no-google-play.apk"
+          NAME="Echinos-$VERSION.apk"
+          NO_GOOGLE_PLAY_NAME="Echinos-$VERSION-no-google-play.apk"
           cp "$STANDARD_APK" "$NAME"
           cp "$NO_GOOGLE_PLAY_APK" "$NO_GOOGLE_PLAY_NAME"
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
@@ -349,7 +349,7 @@ jobs:
           if ! gh release create "$RELEASE_TAG" "release-download/$APK_NAME" "release-download/$NO_GOOGLE_PLAY_APK_NAME" \
               --repo "$GITHUB_REPOSITORY" \
               --verify-tag \
-              --title "Receipt Vault $VERSION" \
+              --title "Echinos $VERSION" \
               --notes-file "$NOTES"; then
             echo "::error::Tag $RELEASE_TAG now exists at $COMMIT, but its GitHub Release was not published. Delete the tag (and any draft release for it) before running the release again."
             exit 1
@@ -359,4 +359,4 @@ jobs:
             echo "::error::Tag $RELEASE_TAG points to $TAGGED, not to the checked commit $COMMIT"
             exit 1
           fi
-          echo "Tagged $COMMIT as $RELEASE_TAG and published Receipt Vault $VERSION"
+          echo "Tagged $COMMIT as $RELEASE_TAG and published Echinos $VERSION"

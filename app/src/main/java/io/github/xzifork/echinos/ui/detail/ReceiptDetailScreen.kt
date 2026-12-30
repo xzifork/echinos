@@ -1,0 +1,610 @@
+package io.github.xzifork.echinos.ui.detail
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import io.github.xzifork.echinos.R
+import io.github.xzifork.echinos.ui.ShownValues
+import io.github.xzifork.echinos.ui.components.AppBar
+import io.github.xzifork.echinos.ui.components.AppButton
+import io.github.xzifork.echinos.ui.components.AppButtonSize
+import io.github.xzifork.echinos.ui.components.AppButtonStyle
+import io.github.xzifork.echinos.ui.components.AppIconButton
+import io.github.xzifork.echinos.ui.components.AppSnackbarHost
+import io.github.xzifork.echinos.ui.components.BlockingDialog
+import io.github.xzifork.echinos.ui.components.ConfirmDialog
+import io.github.xzifork.echinos.ui.components.ConfirmStyle
+import io.github.xzifork.echinos.ui.components.ProgressDialog
+import io.github.xzifork.echinos.ui.components.ReceiptImage
+import io.github.xzifork.echinos.ui.spaceToFree
+import io.github.xzifork.echinos.ui.theme.EchinosTheme
+import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
+import java.time.LocalDate
+import kotlin.math.abs
+
+object ReceiptDetailTestTags {
+    const val SCREEN = "detail_screen"
+    const val BACK = "detail_back"
+    const val MOVE_TO_TRASH = "detail_move_to_trash"
+    const val PAGER = "detail_pager"
+
+    /** The "n / N" pill (TalkBack: "Page n of N"). */
+    const val PAGE_LABEL = "detail_page_label"
+    const val TIME_LINE = "detail_time_line"
+    const val PAGE_UNAVAILABLE = "detail_page_unavailable"
+    const val INFO_STRIP = "detail_info_strip"
+    const val NOTE = "detail_note"
+    const val DATE = "detail_date"
+
+    /** The one link beside the date: "Check total", "Check date" or "Add note". */
+    const val LINK = "detail_link"
+    const val EDIT = "detail_edit"
+
+    /** The line under why a value is missing, and its button ("Read again", "Update", "Open download page"). */
+    const val STATUS_LINE = "detail_status_line"
+    const val STATUS_BUTTON = "detail_status_button"
+
+    const val EDITOR = "detail_editor"
+    const val EDIT_FIELD = "detail_edit_field"
+    const val EDIT_CLEAR = "detail_edit_clear"
+    const val EDIT_SAVE = "detail_edit_save"
+    const val EDIT_CANCEL = "detail_edit_cancel"
+    const val EDIT_ERROR = "detail_edit_error"
+    const val SUGGESTION = "detail_edit_suggestion"
+    const val CALENDAR = "detail_edit_calendar"
+    const val CURRENCY = "detail_edit_currency"
+    const val CURRENCY_MENU = "detail_currency_menu"
+    const val CURRENCY_MORE = "detail_currency_more"
+    const val CURRENCY_LIST = "detail_currency_list"
+    const val CURRENCY_SEARCH = "detail_currency_search"
+    const val CURRENCY_ROW = "detail_currency_row"
+    fun editorTab(tab: EditorTab) = "detail_edit_tab_${tab.name}"
+
+    const val DISCARD_DIALOG = "detail_discard_dialog"
+    const val DISCARD_CONFIRM = "detail_discard_confirm"
+    const val DISCARD_KEEP = "detail_discard_keep"
+    const val MOVE_TO_TRASH_DIALOG = "detail_move_to_trash_dialog"
+    const val MOVE_TO_TRASH_CONFIRM = "detail_move_to_trash_confirm"
+    const val MOVE_TO_TRASH_CANCEL = "detail_move_to_trash_cancel"
+    const val TRASH_BANNER = "detail_trash_banner"
+    const val MOVED_TO_TRASH_LINE = "detail_moved_to_trash_line"
+    const val RESTORE = "detail_restore"
+    const val DELETE_PERMANENTLY = "detail_delete_permanently"
+    const val DELETE_PERMANENTLY_DIALOG = "detail_delete_permanently_dialog"
+    const val DELETE_PERMANENTLY_CONFIRM = "detail_delete_permanently_confirm"
+    const val DELETE_PERMANENTLY_CANCEL = "detail_delete_permanently_cancel"
+
+    const val SHARE = "detail_share"
+
+    const val SHARE_UNAVAILABLE_DIALOG = "detail_share_unavailable_dialog"
+    const val SHARE_UNAVAILABLE_OK = "detail_share_unavailable_ok"
+
+    const val SAVE_TO_GALLERY = "detail_save_to_gallery"
+
+    const val SAVE_QUESTION_DIALOG = "detail_save_question_dialog"
+    const val SAVE_CONFIRM = "detail_save_confirm"
+    const val SAVE_CANCEL = "detail_save_cancel"
+
+    const val SAVING_DIALOG = "detail_saving_dialog"
+
+    const val SAVE_NO_SPACE_DIALOG = "gallery_save_no_space_dialog"
+    const val SAVE_NO_SPACE_OK = "gallery_save_no_space_ok"
+}
+
+/** What the receipt screen's events do; see [ReceiptDetailViewModel] and [ReceiptSharing]. */
+class ReceiptDetailActions(
+    val onBack: () -> Unit,
+    val onInfoExpandedChange: (Boolean) -> Unit,
+    /** "Edit" (null), or the link beside the date. */
+    val onEditClick: (EditorTab?) -> Unit,
+    val onReadAgainClick: () -> Unit,
+    val onUpdatePlayServicesClick: () -> Unit,
+    val onOpenDownloadPageClick: () -> Unit,
+    val editor: EditorActions,
+    val trash: TrashActions,
+    val sharing: SharingActions,
+)
+
+class TrashActions(
+    val onMoveToTrashClick: () -> Unit,
+    val onMoveToTrashConfirm: () -> Unit,
+    val onMoveToTrashDismiss: () -> Unit,
+    val onRestoreClick: () -> Unit,
+    val onDeletePermanentlyClick: () -> Unit,
+    val onDeletePermanentlyConfirm: () -> Unit,
+    val onDeletePermanentlyDismiss: () -> Unit,
+)
+
+class SharingActions(
+    val onShareClick: () -> Unit,
+    val onShareUnavailableOk: () -> Unit,
+    val onSaveToGalleryClick: () -> Unit,
+    val onSaveConfirm: () -> Unit,
+    val onSaveDismiss: () -> Unit,
+    val onSaveNoSpaceOk: () -> Unit,
+)
+
+/** What Share and Save to gallery show over the receipt. */
+data class SharingUi(
+    /** The "Can't share" dialog: no app on the phone can receive images. */
+    val showShareUnavailable: Boolean = false,
+    /** "Save 3 pages to gallery?" is asking. */
+    val pagesToSave: Int? = null,
+    /** A save to the gallery runs: the blocking "Saving…" dialog covers the screen and Back does nothing. */
+    val isSavingToGallery: Boolean = false,
+    /** The "Not enough space" dialog after a save. */
+    val saveNoSpace: SaveNoSpace? = null,
+)
+
+/**
+ * The receipt screen: an app bar with Back only and the labelled "Move to trash" (or, in the trash, "Delete
+ * permanently" in red); the viewer, where the page lies on the desk colour, with an "n / N" pill for several pages
+ * (swipe between pages at 1×, pinch or double-tap to zoom, [ZoomablePage]); and the [InfoStrip] below it. While the
+ * editor is open ([EditorDock]), it takes the panel's place and the app bar goes, so the receipt stays in view above it.
+ * Stateless; all events go to [actions].
+ *
+ * Two modes:
+ * - [trash] null (opened from the list): its values and note can be edited, the receipt's images can be shared (Share) or
+ *   saved as copies to the gallery ("To gallery"), and "Move to trash" asks before it moves the receipt to the trash.
+ * - [trash] set (opened from the trash): the strip shows the red banner and Restore; nothing can be edited; "Delete
+ *   permanently" asks first.
+ *
+ * @param isWriting a move, restore or permanent delete is running: their buttons are disabled.
+ * @param initialPage the page shown first (the current page is saveable, so it survives rotation and process
+ *   death); used by screenshots.
+ */
+@Composable
+fun ReceiptDetailScreen(
+    receipt: ReceiptDetail,
+    isWriting: Boolean,
+    actions: ReceiptDetailActions,
+    modifier: Modifier = Modifier,
+    trash: TrashedReceiptInfo? = null,
+    showMoveToTrashDialog: Boolean = false,
+    showDeletePermanentlyDialog: Boolean = false,
+    editor: EditorUi? = null,
+    sharing: SharingUi = SharingUi(),
+    infoExpanded: Boolean = false,
+    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    initialPage: Int = 0,
+) {
+    val colors = EchinosTheme.colors
+    val editorUi = editor?.takeIf { trash == null }
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .background(colors.bg)
+            .testTag(ReceiptDetailTestTags.SCREEN),
+    ) {
+        val stripMaxHeight = maxHeight * 0.6f
+        val screenHeight = maxHeight
+        val showCurrencyList = editorUi?.showCurrencyList == true
+        if (editorUi != null) {
+            BackHandler { if (!editorUi.isSaving) actions.editor.onCancel() }
+        }
+        Column(
+            Modifier
+                .fillMaxSize()
+                // Under the list of currencies the screen is neither touched (the list takes every touch) nor read by
+                // TalkBack.
+                .then(if (showCurrencyList) Modifier.clearAndSetSemantics {} else Modifier),
+        ) {
+            if (editorUi == null) {
+                DetailAppBar(
+                    isTrashed = trash != null,
+                    isWriting = isWriting,
+                    onBack = actions.onBack,
+                    onMoveToTrashClick = actions.trash.onMoveToTrashClick,
+                    onDeletePermanentlyClick = actions.trash.onDeletePermanentlyClick,
+                )
+            }
+            Viewer(
+                receipt = receipt,
+                initialPage = initialPage,
+                snackbarHostState = snackbarHostState,
+                showing = editorUi?.let { remember(it.editor.tab) { it.editor.position } },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .then(
+                        if (editorUi == null) {
+                            Modifier
+                        } else {
+                            // Without the app bar, the receipt starts below the status bar.
+                            Modifier
+                                .background(colors.desk)
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))
+                        },
+                    ),
+            )
+            if (editorUi != null) {
+                EditorDock(editorUi, actions.editor, screenHeight)
+            } else {
+                InfoStrip(
+                    receipt = receipt,
+                    trash = trash,
+                    expanded = infoExpanded,
+                    isWriting = isWriting,
+                    actions = actions,
+                    maxHeight = stripMaxHeight,
+                )
+            }
+        }
+        if (editorUi != null && showCurrencyList) {
+            CurrencyListScreen(
+                editor = editorUi.editor,
+                onPicked = actions.editor.onCurrencyPicked,
+                onDismiss = actions.editor.onCurrencyListDismiss,
+            )
+        }
+    }
+    if (showMoveToTrashDialog && trash == null) {
+        MoveToTrashDialog(receipt, actions.trash.onMoveToTrashConfirm, actions.trash.onMoveToTrashDismiss)
+    }
+    if (showDeletePermanentlyDialog && trash != null) {
+        DeletePermanentlyDialog(receipt, actions.trash.onDeletePermanentlyConfirm, actions.trash.onDeletePermanentlyDismiss)
+    }
+    if (sharing.showShareUnavailable && trash == null) ShareUnavailableDialog(actions.sharing.onShareUnavailableOk)
+    if (sharing.pagesToSave != null && trash == null && editorUi == null) {
+        // A changed question (the files were checked again) is a new dialog, so it ignores taps for a moment again.
+        key(sharing.pagesToSave) {
+            SaveQuestionDialog(
+                receipt = receipt,
+                count = sharing.pagesToSave,
+                onConfirm = actions.sharing.onSaveConfirm,
+                onDismiss = actions.sharing.onSaveDismiss,
+            )
+        }
+    }
+    if (sharing.isSavingToGallery && trash == null) {
+        // The screen cannot be left while the copies are written: Back does nothing, here and in the dialog.
+        BackHandler {}
+        ProgressDialog(
+            title = stringResource(R.string.gallery_saving),
+            modifier = Modifier.testTag(ReceiptDetailTestTags.SAVING_DIALOG),
+        )
+    }
+    if (sharing.saveNoSpace != null && trash == null) {
+        GallerySaveNoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
+    }
+    if (editorUi != null && editorUi.showDiscardQuestion) {
+        DiscardDialog(actions.editor.onDiscardConfirm, actions.editor.onDiscardKeepEditing)
+    }
+}
+
+/** Back, and the one thing that removes the receipt: "Move to trash" or, in the trash, "Delete permanently". */
+@Composable
+private fun DetailAppBar(
+    isTrashed: Boolean,
+    isWriting: Boolean,
+    onBack: () -> Unit,
+    onMoveToTrashClick: () -> Unit,
+    onDeletePermanentlyClick: () -> Unit,
+) {
+    AppBar(
+        title = null,
+        navigationIcon = {
+            AppIconButton(
+                icon = R.drawable.ic_back,
+                contentDescription = stringResource(R.string.detail_back),
+                onClick = onBack,
+                modifier = Modifier.testTag(ReceiptDetailTestTags.BACK),
+            )
+        },
+        actions = {
+            if (isTrashed) {
+                AppButton(
+                    text = stringResource(R.string.delete_permanently),
+                    onClick = onDeletePermanentlyClick,
+                    style = AppButtonStyle.RedText,
+                    size = AppButtonSize.Small,
+                    enabled = !isWriting,
+                    modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY),
+                )
+            } else {
+                AppButton(
+                    text = stringResource(R.string.detail_move_to_trash),
+                    onClick = onMoveToTrashClick,
+                    style = AppButtonStyle.InkOutlined,
+                    size = AppButtonSize.Small,
+                    icon = R.drawable.ic_bin_in,
+                    enabled = !isWriting,
+                    modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH),
+                )
+            }
+        },
+    )
+}
+
+@Composable
+private fun MoveToTrashDialog(receipt: ReceiptDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.move_to_trash_dialog_title),
+        message = stringResource(R.string.move_to_trash_dialog_message),
+        confirmLabel = stringResource(R.string.move_to_trash_dialog_confirm),
+        dismissLabel = stringResource(R.string.delete_dialog_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        // Reversible: the trash is the way back, so ink, not red.
+        confirmStyle = ConfirmStyle.Ink,
+        thumbnail = { DialogThumbnail(receipt) },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.MOVE_TO_TRASH_DIALOG),
+        confirmTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.MOVE_TO_TRASH_CANCEL,
+    )
+}
+
+/** "Delete permanently?", with the number of images that go with the receipt. */
+@Composable
+private fun DeletePermanentlyDialog(receipt: ReceiptDetail, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.delete_permanently_dialog_title),
+        message = if (receipt.storedPageCount > 0) {
+            pluralStringResource(R.plurals.delete_dialog_message, receipt.storedPageCount, receipt.storedPageCount)
+        } else {
+            stringResource(R.string.delete_dialog_message_no_pages)
+        },
+        confirmLabel = stringResource(R.string.delete_dialog_confirm),
+        dismissLabel = stringResource(R.string.delete_dialog_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmStyle = ConfirmStyle.Red,
+        thumbnail = { DialogThumbnail(receipt) },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.DELETE_PERMANENTLY_DIALOG),
+        confirmTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.DELETE_PERMANENTLY_CANCEL,
+    )
+}
+
+/** "Can't share": no app on the phone can receive images. */
+@Composable
+private fun ShareUnavailableDialog(onOk: () -> Unit) {
+    BlockingDialog(
+        title = stringResource(R.string.share_unavailable_title),
+        message = stringResource(R.string.share_unavailable_message),
+        onOk = onOk,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.SHARE_UNAVAILABLE_DIALOG),
+        okTag = ReceiptDetailTestTags.SHARE_UNAVAILABLE_OK,
+    )
+}
+
+@Composable
+private fun DiscardDialog(onDiscard: () -> Unit, onKeepEditing: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.discard_dialog_title),
+        message = stringResource(R.string.discard_dialog_message),
+        confirmLabel = stringResource(R.string.discard_dialog_confirm),
+        dismissLabel = stringResource(R.string.discard_dialog_keep),
+        onConfirm = onDiscard,
+        onDismiss = onKeepEditing,
+        // The typed text cannot be brought back.
+        confirmStyle = ConfirmStyle.Red,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.DISCARD_DIALOG),
+        confirmTag = ReceiptDetailTestTags.DISCARD_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.DISCARD_KEEP,
+    )
+}
+
+/** The receipt's first page as the confirmation's 48 × 64 dp thumbnail ("No image" when it has none). */
+@Composable
+private fun DialogThumbnail(receipt: ReceiptDetail) {
+    ReceiptImage(file = receipt.pages.firstOrNull()?.file, modifier = Modifier.fillMaxSize())
+}
+
+/**
+ * "Save 3 pages to gallery?", asked before every save, the title alone: the number of pages that can be read. The first
+ * page that can be shown is its thumbnail; Cancel on the left, Save on the right.
+ */
+@Composable
+private fun SaveQuestionDialog(
+    receipt: ReceiptDetail,
+    count: Int,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val first = receipt.pages.firstOrNull { it.file != null } ?: receipt.pages.firstOrNull()
+    ConfirmDialog(
+        title = pluralStringResource(R.plurals.gallery_save_question_title, count, count),
+        message = null,
+        confirmLabel = stringResource(R.string.gallery_save_confirm),
+        dismissLabel = stringResource(R.string.gallery_save_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        // Nothing on the phone is removed: ink, not red.
+        confirmStyle = ConfirmStyle.Ink,
+        thumbnail = {
+            ReceiptImage(file = first?.file ?: first?.storedFile, modifier = Modifier.fillMaxSize())
+        },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.SAVE_QUESTION_DIALOG),
+        confirmTag = ReceiptDetailTestTags.SAVE_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.SAVE_CANCEL,
+    )
+}
+
+/**
+ * "Not enough space" / "Free 12 MB, then try again." (how much more the pages need, when the free space is known;
+ * otherwise the title alone) / OK.
+ */
+@Composable
+private fun GallerySaveNoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
+    val context = LocalContext.current
+    val message = bytesToFree?.let { stringResource(R.string.gallery_save_no_space_free, spaceToFree(context, it)) }
+    BlockingDialog(
+        title = stringResource(R.string.no_space_title),
+        message = message,
+        onOk = onOk,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.SAVE_NO_SPACE_DIALOG),
+        okTag = ReceiptDetailTestTags.SAVE_NO_SPACE_OK,
+    )
+}
+
+/**
+ * The pages on the desk, one at a time: nothing of its neighbours shows beside a page at rest, and what comes into view
+ * moves with them. Each page has a gutter at both sides, the right one for its scroll bar, and stays clipped to its own
+ * bounds while zoomed; page swipes work only at 1×.
+ *
+ * @param showing the page and the part of it to show whenever it changes (the editor's value), or null.
+ */
+@Composable
+private fun Viewer(
+    receipt: ReceiptDetail,
+    initialPage: Int,
+    snackbarHostState: SnackbarHostState,
+    showing: PaperPosition?,
+    modifier: Modifier = Modifier,
+) {
+    val colors = EchinosTheme.colors
+    val pageCount = receipt.pages.size
+    val pagerState = rememberPagerState(initialPage = initialPage) { pageCount }
+    var currentPageZoomed by remember { mutableStateOf(false) }
+    val several = pageCount > 1
+    LaunchedEffect(showing) {
+        if (showing != null && showing.page < pageCount) pagerState.scrollToPage(showing.page)
+    }
+    Box(
+        modifier
+            .background(colors.desk)
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
+    ) {
+        val halfGutter = with(LocalDensity.current) { PageGutter.toPx() / 2 }
+        HorizontalPager(
+            state = pagerState,
+            key = { index -> receipt.pages[index].key },
+            // The neighbours are loaded before they come into view.
+            beyondViewportPageCount = 1,
+            // While zoomed, drags move the page instead of changing page.
+            userScrollEnabled = !currentPageZoomed,
+            contentPadding = PaddingValues(
+                start = PageGutter,
+                end = PageGutter,
+                top = 12.dp,
+                // Room for the pill, so it never covers the bottom of a page.
+                bottom = if (several) 44.dp else 12.dp,
+            ),
+            // A page's own gutters lie between it and the next one.
+            pageSpacing = PageGutter * 2,
+            modifier = Modifier
+                .fillMaxSize()
+                .testTag(ReceiptDetailTestTags.PAGER),
+        ) { index ->
+            // A page next to the settled one is off the screen by a gutter, and its scroll bar by more than half of one.
+            val isInView by remember(pagerState, index, halfGutter) {
+                derivedStateOf {
+                    val pageStep = pagerState.layoutInfo.pageSize + pagerState.layoutInfo.pageSpacing
+                    (1 - abs(pagerState.getOffsetDistanceInPages(index))) * pageStep > halfGutter
+                }
+            }
+            ZoomablePage(
+                file = receipt.pages[index].file,
+                contentDescription = stringResource(R.string.detail_page_label, index + 1, pageCount),
+                isCurrent = index == pagerState.settledPage,
+                isInView = isInView,
+                onZoomedChange = { zoomed -> currentPageZoomed = zoomed },
+                modifier = Modifier.fillMaxSize(),
+                showing = showing?.takeIf { it.page == index },
+            )
+        }
+        if (several) {
+            PagePill(
+                current = pagerState.currentPage + 1,
+                count = pageCount,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 12.dp),
+            )
+        }
+        AppSnackbarHost(snackbarHostState, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+/** The space between a page and the viewer's side. */
+private val PageGutter = 16.dp
+
+/** "1 / 2", announced as "Page 1 of 2" whenever it changes. */
+@Composable
+private fun PagePill(current: Int, count: Int, modifier: Modifier = Modifier) {
+    val description = stringResource(R.string.detail_page_label, current, count)
+    Text(
+        text = stringResource(R.string.detail_page_pill, current, count),
+        style = EchinosTheme.type.meta.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = TABULAR_NUMBERS),
+        color = EchinosTheme.colors.pillText,
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(EchinosTheme.colors.pill)
+            .padding(horizontal = 10.dp, vertical = 3.dp)
+            .semantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            }
+            .testTag(ReceiptDetailTestTags.PAGE_LABEL),
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ReceiptDetailScreenPreview() {
+    EchinosTheme {
+        ReceiptDetailScreen(
+            receipt = ReceiptDetail(
+                id = 1,
+                uuid = "preview",
+                source = "import",
+                capturedAtMillis = 1_794_000_000_000,
+                addedAtMillis = 1_795_000_000_000,
+                timeLines = receiptTimeLines("import", 1_794_000_000_000, 1_795_000_000_000),
+                values = ShownValues("City Hardware", "$42.85", LocalDate.of(2026, 11, 6)),
+                status = null,
+                note = "Lunch with the team",
+                pages = listOf(DetailPage("0", null), DetailPage("1", null)),
+                storedPageCount = 2,
+            ),
+            isWriting = false,
+            actions = ReceiptDetailActions(
+                {}, {}, {}, {}, {}, {},
+                editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+                trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
+                sharing = SharingActions({}, {}, {}, {}, {}, {}),
+            ),
+        )
+    }
+}

@@ -20,5 +20,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ReceiptVault"
+rootProject.name = "Echinos"
 include(":app")
