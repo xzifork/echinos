@@ -17,7 +17,7 @@ import org.junit.runner.RunWith
 import org.xmlpull.v1.XmlPullParser
 
 /**
- * Guards docs/CONSTRAINTS.md, rule 1: the app requests no network permission.
+ * Guards docs/CONSTRAINTS.md, rules 1 and 2: the app requests only the two permissions its own updates need.
  * Robolectric reads the merged manifest, so permissions and components added by libraries are caught too.
  */
 @RunWith(AndroidJUnit4::class)
@@ -32,17 +32,49 @@ class ManifestPermissionsTest {
 
     /**
      * Allowlist instead of a blocklist: any permission a future library adds fails this test and gets a
-     * conscious review. androidx.core adds the only allowed one (a signature permission private to this app,
-     * used for non-exported dynamic broadcast receivers).
+     * conscious review. The app's updates need INTERNET and REQUEST_INSTALL_PACKAGES; androidx.core adds the third
+     * (a signature permission private to this app, used for non-exported dynamic broadcast receivers).
      */
     @Test
-    fun requestsOnlyAllowlistedPermissions() {
-        val allowed = setOf("${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
-        val unexpected = requestedPermissions().filterNot { it in allowed }
-        assertTrue(
-            "The app may only request $allowed (fully offline, no runtime permissions). " +
-                "Unexpected permissions: $unexpected",
-            unexpected.isEmpty(),
+    fun requestsExactlyTheAllowlistedPermissions() {
+        val allowed = setOf(
+            "android.permission.INTERNET",
+            "android.permission.REQUEST_INSTALL_PACKAGES",
+            "${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+        )
+        assertEquals(allowed, requestedPermissions().toSet())
+    }
+
+    /** The app reaches GitHub, for its updates, and no other host: no certificate is trusted for any other. */
+    @Test
+    fun onlyGitHubsHostsAreTrusted() {
+        // What Android reads; not in the SDK.
+        val configured = ApplicationInfo::class.java.getField("networkSecurityConfigRes").getInt(context.applicationInfo)
+        assertEquals(R.xml.network_security_config, configured)
+        val elements = mutableListOf<String>()
+        context.resources.getXml(R.xml.network_security_config).use { parser ->
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                when (parser.eventType) {
+                    XmlPullParser.START_TAG -> elements += parser.name +
+                        (0 until parser.attributeCount).joinToString("") { " ${parser.getAttributeName(it)}=${parser.getAttributeValue(it)}" }
+                    XmlPullParser.TEXT -> elements += parser.text.trim()
+                }
+            }
+        }
+        assertEquals(
+            listOf(
+                "network-security-config",
+                "base-config cleartextTrafficPermitted=false",
+                "trust-anchors",
+                "domain-config cleartextTrafficPermitted=false",
+                "domain includeSubdomains=true",
+                "github.com",
+                "domain includeSubdomains=true",
+                "githubusercontent.com",
+                "trust-anchors",
+                "certificates src=system",
+            ),
+            elements,
         )
     }
 
@@ -70,10 +102,10 @@ class ManifestPermissionsTest {
 
     /**
      * Save to gallery adds the app's own images without a permission (Android 10+): the app asks for no storage, media
-     * or media-location permission, and no network permission.
+     * or media-location permission, and does not look at the network's state.
      */
     @Test
-    fun requestsNoStorageMediaLocationOrNetworkPermission() {
+    fun requestsNoStorageMediaLocationOrNetworkStatePermission() {
         val forbidden = setOf(
             "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.WRITE_EXTERNAL_STORAGE",
@@ -81,7 +113,6 @@ class ManifestPermissionsTest {
             "android.permission.READ_MEDIA_IMAGES",
             "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
             "android.permission.ACCESS_MEDIA_LOCATION",
-            "android.permission.INTERNET",
             "android.permission.ACCESS_NETWORK_STATE",
         )
         val requested = requestedPermissions().toSet()

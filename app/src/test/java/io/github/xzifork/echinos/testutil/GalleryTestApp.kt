@@ -12,5 +12,6 @@ class GalleryTestApp : EchinosApp() {
     override fun createContainer(): AppContainer = AppContainer(
         this,
         gallerySaver = GallerySaver(contentResolver, { FakeMediaStore.COLLECTION }, { null }, GallerySaver.relativePathFor(this)),
+        askGitHub = noGitHub,
     )
 }

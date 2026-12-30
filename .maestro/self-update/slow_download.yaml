@@ -1,0 +1,5 @@
+# A download that takes minutes.
+appId: io.github.xzifork.echinos
+---
+- evalScript: ${http.get('http://127.0.0.1:8000/?rate=40000')}
+- runFlow: download.yaml

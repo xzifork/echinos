@@ -77,6 +77,7 @@ class BackupViewModelTest {
             jobs = jobs,
             clock = clock,
             formatSize = { "$it B" },
+            formatSpaceToFree = { "$it B to free" },
             formatDate = { millis -> Instant.ofEpochMilli(millis).atZone(clock.zone).toLocalDateTime().toString() },
             savedStateHandle = savedStateHandle,
         )
@@ -227,7 +228,7 @@ class BackupViewModelTest {
 
         val error = vm.await<BackupDialogState.ImportError>()
         assertEquals(ImportRefusal.NO_SPACE, error.reason)
-        assertEquals("${100_000_000L + jpegBytes().size - 1_000} B", error.amountToFree)
+        assertEquals("${100_000_000L + jpegBytes().size - 1_000} B to free", error.amountToFree)
     }
 
     @Test

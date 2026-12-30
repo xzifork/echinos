@@ -5,7 +5,7 @@
 
 ## Project in one sentence
 
-A native, fully offline (local-first) Android receipt vault, a pure vault rather than a bookkeeping app: scan or import receipt images, keep them on the device, run on-device OCR, extract merchant/date/total with rules, search them, and export backups. Mainly for personal use.
+A native Android receipt vault, a pure vault rather than a bookkeeping app: scan or import receipt images, keep them on the device, run on-device OCR, extract merchant/date/total with rules, search them, and export backups. Mainly for personal use.
 
 ## Where things live
 

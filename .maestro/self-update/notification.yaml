@@ -1,0 +1,19 @@
+# A tap on Android's notification of the download opens the app; the internet goes again, now with the app open.
+appId: io.github.xzifork.echinos
+---
+- extendedWaitUntil:
+    visible: .*Echinos ${VERSION}.*
+    timeout: 30000
+- tapOn: .*Echinos ${VERSION}.*
+# On Android 11 the first tap only unfolds the notification.
+- waitForAnimationToEnd
+- takeScreenshot: notification
+- runFlow:
+    when:
+      visible: .*Echinos ${VERSION}.*
+    commands:
+      - tapOn: .*Echinos ${VERSION}.*
+- extendedWaitUntil:
+    visible: Downloading update
+    timeout: 30000
+- runFlow: lose_internet.yaml

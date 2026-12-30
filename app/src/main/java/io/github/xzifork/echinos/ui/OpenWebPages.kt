@@ -16,7 +16,7 @@ fun openDownloadPage(context: Context) = openPage(context, "https://github.com/x
 /** "Who sees it": what happens with a report, in the browser. */
 fun openPrivacyPage(context: Context) = openPage(context, "https://github.com/xzifork/echinos/blob/main/PRIVACY.md")
 
-/** Another app opens [url]; this app has no internet access. False on a phone without one that can. */
+/** Another app opens [url]. False on a phone without one that can. */
 private fun openPage(context: Context, url: String): Boolean = try {
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
     true

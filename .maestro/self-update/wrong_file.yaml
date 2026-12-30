@@ -1,0 +1,33 @@
+# A file with another key, which the installer refuses; then another file for the same version, which Install offers, and which
+# is not what GitHub says, so it is never offered; then the right one.
+appId: io.github.xzifork.echinos
+---
+- evalScript: ${http.get('http://127.0.0.1:8000/?file=other-key.apk')}
+- runFlow: download.yaml
+- runFlow: ready.yaml
+- runFlow: install.yaml
+- tapOn: (?i)Install|Update
+- extendedWaitUntil:
+    visible: App not installed.*
+    timeout: 60000
+- takeScreenshot: other-key
+- tapOn: (?i)Done|Close|OK
+- extendedWaitUntil:
+    visible: Not updated
+    timeout: 30000
+- evalScript: ${http.get('http://127.0.0.1:8000/?damaged=1')}
+- tapOn: Install
+- extendedWaitUntil:
+    visible: Update available
+    timeout: 30000
+- tapOn: Update
+- extendedWaitUntil:
+    visible: Couldn't download the update
+    timeout: 180000
+- assertVisible: .*report code update-file\.
+- assertNotVisible: Install
+- takeScreenshot: damaged
+- evalScript: ${http.get('http://127.0.0.1:8000/')}
+- tapOn: More options.*
+- tapOn: Update
+- runFlow: ready.yaml

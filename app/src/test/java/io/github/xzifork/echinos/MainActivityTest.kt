@@ -26,6 +26,7 @@ import io.github.xzifork.echinos.testutil.awaitTheList
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.installV1Fixture
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.noGitHub
 import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.pngBytes
 import io.github.xzifork.echinos.testutil.readOnlyUserVersion
@@ -194,6 +195,7 @@ class MainActivityTest {
         override fun createContainer(): AppContainer = AppContainer(
             this,
             buildDatabase = { c, name, hooks -> ReceiptDatabase.build(c, name, hooks, backup = backup(c, name)) },
+            askGitHub = noGitHub,
         )
 
         override fun endProcess() {
@@ -234,7 +236,7 @@ class MainActivityTest {
     fun aCopyWithoutEnoughSpace_showsTheErrorScreenWithTheAmount_andSavesNoScanResult() {
         awaitErrorScreenAfterAFailedCopy()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.NEXT_STEP)
-            .assertTextEquals("Free 15 MB, then close and reopen the app.")
+            .assertTextEquals("Free 15\u00A0MB, then close and reopen the app.")
 
         // A scan result delivered now (to the activity's view model, as the scanner's launcher does) is not saved.
         val page = scannerOutputFile(composeRule.activity, "late_scan.jpg", jpegBytes())

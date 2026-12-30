@@ -1,0 +1,51 @@
+# The first update: a dot on More options at once, and at the next opening the card, or only the menu entry while the card about
+# Google Play services shows. Update leads to Android's setting; coming back without it asks again, and with it the download
+# starts by itself.
+appId: io.github.xzifork.echinos
+---
+- launchApp
+- runFlow:
+    file: ../common/add_photo.yaml
+    env:
+      PHOTO: hardware.jpg
+      TAKEN: 2:00.PM
+      RECEIPT: 1
+- extendedWaitUntil:
+    visible: More options, update available
+    timeout: 60000
+- assertNotVisible: Update available
+- takeScreenshot: dot
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- runFlow:
+    when:
+      notVisible: Reading receipts needs internet once
+    commands:
+      - assertVisible: Update available
+      - assertVisible: Version ${VERSION}.*
+      - takeScreenshot: card
+- runFlow:
+    when:
+      visible: Reading receipts needs internet once
+    commands:
+      - assertNotVisible: Update available
+      - tapOn: More options.*
+      - assertVisible: ${VERSION}.*
+      - takeScreenshot: menu
+- tapOn: Update
+- assertVisible: Let Echinos install updates
+- takeScreenshot: question
+- tapOn: Open settings
+- extendedWaitUntil:
+    visible: Allow from this source|Always allow
+    timeout: 30000
+- takeScreenshot: settings
+- tapOn: Back|Navigate up
+- assertVisible: Let Echinos install updates
+- tapOn: Open settings
+- tapOn: Allow from this source|Always allow
+- waitForAnimationToEnd
+- takeScreenshot: settings-allowed
+- tapOn: Back|Navigate up
+- runFlow: ready.yaml
