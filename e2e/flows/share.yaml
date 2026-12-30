@@ -5,6 +5,9 @@ appId: ${APP}
 - waitForAnimationToEnd
 - tapOn: Shop A, .*
 - tapOn: Share
+- extendedWaitUntil:
+    visible: Share receipt|Sharing.*
+    timeout: 20000
 - waitForAnimationToEnd
 - takeScreenshot: share
 - pressKey: Back

@@ -1,0 +1,33 @@
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: Scan
+- tapOn: Scan now
+- extendedWaitUntil:
+    visible: Got it|Capture
+    timeout: 240000
+- runFlow:
+    when:
+      visible: Got it
+    commands:
+      - tapOn: Got it
+- tapOn: Manual
+- tapOn: Capture
+- extendedWaitUntil:
+    visible: Apply|Save|Done|Next
+    timeout: 60000
+- takeScreenshot: scan-captured
+- runFlow:
+    when:
+      visible: Apply
+    commands:
+      - tapOn: Apply
+      - waitForAnimationToEnd
+- takeScreenshot: scan-applied
+- tapOn: Save|Done|Next
+- waitForAnimationToEnd
+- takeScreenshot: scan-done
+- extendedWaitUntil:
+    visible: .*, 1 page.*
+    timeout: 60000

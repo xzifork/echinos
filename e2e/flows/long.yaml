@@ -12,6 +12,25 @@ appId: ${APP}
 - tapOn:
     text: Add.*|Done
     optional: true
+- tapOn: (?!Shop [AB]).*, 1 page.*
+- assertVisible: Page 1 of 1
+- takeScreenshot: long-top
+- repeat:
+    times: 20
+    commands:
+      - swipe:
+          start: 50%, 70%
+          end: 50%, 15%
+          duration: 60
+- waitForAnimationToEnd
+- takeScreenshot: long-end
+- doubleTapOn:
+    text: Page 1 of 1
+    delay: 30
+- waitForAnimationToEnd
+- takeScreenshot: long-zoomed
+- assertVisible: Page 1 of 1
+- tapOn: Back
 - runFlow:
     when:
       true: ${READS == "yes"}
@@ -19,19 +38,3 @@ appId: ${APP}
       - extendedWaitUntil:
           visible: VALLEY MARKET, \$944\.70, .*Sep 12, 2026, 1 page.*
           timeout: 180000
-- tapOn: (?!Shop [AB]).*, 1 page.*
-- assertVisible: Page 1 of 1
-- takeScreenshot: long-top
-- repeat:
-    times: 12
-    commands:
-      - swipe:
-          start: 50%, 60%
-          end: 50%, 15%
-          duration: 100
-- waitForAnimationToEnd
-- takeScreenshot: long-end
-- doubleTapOn: Page 1 of 1
-- waitForAnimationToEnd
-- takeScreenshot: long-zoomed
-- assertVisible: Page 1 of 1

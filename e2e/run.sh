@@ -20,10 +20,10 @@ say() { echo "$(date +%T) $*"; }
 finish() {
   STATUS=$?
   if [ "$STATUS" -ne 0 ]; then
-    adb exec-out screencap -p > "$OUT/failed.png" || true
-    adb shell uiautomator dump /sdcard/window.xml > /dev/null 2>&1 && adb pull /sdcard/window.xml "$OUT/failed.xml" > /dev/null || true
+    timeout 30 adb exec-out screencap -p > "$OUT/failed.png" || true
+    timeout 30 adb shell uiautomator dump /sdcard/window.xml > /dev/null 2>&1 && adb pull /sdcard/window.xml "$OUT/failed.xml" > /dev/null || true
   fi
-  adb logcat -d > "$OUT/logcat.txt" || true
+  timeout 30 adb logcat -d > "$OUT/logcat.txt" || true
   say "end ($STATUS)"
 }
 
@@ -32,6 +32,8 @@ start_emulator() {
   sdkmanager platform-tools emulator "$IMAGE" > /dev/null
   mkdir -p "$ANDROID_AVD_HOME"
   echo no | avdmanager create avd -n e2e -d pixel_6 -k "$IMAGE" > /dev/null
+  # Makes adb's key, which an image with Google Play must know from its start.
+  adb start-server
   emulator -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
     > "$OUT/emulator.txt" 2>&1 &
   trap finish EXIT
@@ -53,7 +55,7 @@ flow() {
   shift
   for VALUE in "$@"; do ARGS+=(-e "$VALUE"); done
   say "flow $NAME $*"
-  maestro test "${ARGS[@]}" --test-output-dir "$OUT/$NAME" "$HERE/flows/$NAME.yaml"
+  timeout 600 maestro test "${ARGS[@]}" --test-output-dir "$OUT/$NAME" "$HERE/flows/$NAME.yaml"
 }
 
 # Also over an installed version, whose data stays.
@@ -120,11 +122,7 @@ move() {
 
 scan() {
   install "$APKS/standard.apk"
-  flow scan || true
-  for i in $(seq 1 3); do
-    adb exec-out screencap -p > "$OUT/scan-$i.png"; adb shell uiautomator dump /sdcard/w.xml > /dev/null 2>&1; adb pull /sdcard/w.xml "$OUT/scan-$i.xml" > /dev/null 2>&1 || true
-    sleep 5
-  done
+  flow "scan-$SCAN"
   flow add
   flow read
 }
