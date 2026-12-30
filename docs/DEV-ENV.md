@@ -45,7 +45,7 @@ If the SDK cannot be installed, rely on GitHub Actions results and confirm CI is
 
 ## End-to-end tests
 
-They run on GitHub's machines. While working on a change, run only what it needs with `gh workflow run android-ci.yml --ref <branch> -f end-to-end="backup update" -f android=11` (or `end-to-end=all`; without `android`, on both). Such a run does not count as a passed CI.
+They run on GitHub's machines. While working on a change, run only what it needs, for example `gh workflow run end-to-end.yml --ref <branch> -f part=update -f android=11` (without a choice: everything).
 
 ## Testing how receipts are read
 

@@ -12,6 +12,9 @@ tags:
       TAKEN: 9:00.AM
       RECEIPT: 1
 - tapOn: .*, 1 page.*
+- assertVisible: Page 1 of 1
+- waitForAnimationToEnd
+- takeScreenshot: bakery
 - tapOn: Share
 - extendedWaitUntil:
     visible: Messages
