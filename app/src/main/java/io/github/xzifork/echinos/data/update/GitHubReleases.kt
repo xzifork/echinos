@@ -1,7 +1,6 @@
 package io.github.xzifork.echinos.data.update
 
 import android.util.Log
-import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import org.json.JSONException
@@ -67,13 +66,9 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
 
     /** Blocks until GitHub answered or a timeout ended. */
     fun newest(): ReleaseAnswer {
-        val connection = try {
-            URL(address).openConnection() as HttpURLConnection
-        } catch (e: IOException) {
-            Log.w(TAG, "Could not open a connection", e)
-            return ReleaseAnswer.Unreachable
-        }
+        var connection: HttpURLConnection? = null
         return try {
+            connection = URL(address).openConnection() as HttpURLConnection
             connection.connectTimeout = TIMEOUT_MILLIS
             connection.readTimeout = TIMEOUT_MILLIS
             connection.useCaches = false
@@ -86,15 +81,13 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
                 Log.w(TAG, "GitHub answered $code")
                 ReleaseAnswer.Refused
             }
-        } catch (e: IOException) {
+        } catch (e: Exception) {
+            // Whatever goes wrong, also where a phone lets the user take the internet away from an app (SecurityException):
+            // the app asks at every opening, so an exception let through would keep it from ever opening again.
             Log.w(TAG, "Could not reach GitHub", e)
             ReleaseAnswer.Unreachable
-        } catch (e: SecurityException) {
-            // Some phones let the user take the internet away from an app.
-            Log.w(TAG, "The app may not use the internet", e)
-            ReleaseAnswer.Unreachable
         } finally {
-            connection.disconnect()
+            connection?.disconnect()
         }
     }
 
