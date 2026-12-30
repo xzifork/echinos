@@ -24,7 +24,7 @@ jobs:
           testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
           -PwithoutScreenshotTests --stacktrace
       - name: Upload the reports
-        if: always()
+        if: failure()
         uses: actions/upload-artifact@v7
         with:
           name: unit-test-reports
