@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xzifork.echinos.data.ReceiptShareProvider
+import io.github.xzifork.echinos.data.ReportFileProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -135,15 +136,20 @@ class ManifestPermissionsTest {
     }
 
     /**
-     * The share provider: our own class, authority `<packageName>.share`, not exported, granting per-URI permissions
-     * only, with exactly one root, `files-path` `receipts/`. No other provider of the app has that authority.
+     * The two providers that lend files: our own classes, not exported, granting per-URI permissions only, each with exactly
+     * one root of its own. No other provider of the app has their authorities.
      */
     @Test
-    fun shareProvider_isOurs_notExported_withOneReceiptsRoot() {
-        val authority = "${context.packageName}.share"
+    fun providersThatLendFiles_areOurs_notExported_withOneRootEach() {
+        assertLendsOnly("share", ReceiptShareProvider::class.java, listOf("files-path", "receipts", "receipts/"))
+        assertLendsOnly("report", ReportFileProvider::class.java, listOf("cache-path", "report", "report/"))
+    }
+
+    private fun assertLendsOnly(name: String, provider: Class<*>, root: List<String>) {
+        val authority = "${context.packageName}.$name"
         val pm = context.packageManager
         val info = pm.resolveContentProvider(authority, PackageManager.GET_META_DATA)!!
-        assertEquals(ReceiptShareProvider::class.java.name, info.name)
+        assertEquals(provider.name, info.name)
         assertEquals(authority, info.authority)
         assertEquals(context.packageName, info.packageName)
         assertFalse(info.exported)
@@ -162,7 +168,7 @@ class ManifestPermissionsTest {
                 }
             }
         }
-        assertEquals(listOf(listOf("files-path", "receipts", "receipts/")), roots)
+        assertEquals(listOf(root), roots)
     }
 
     /**

@@ -593,11 +593,13 @@ class ReceiptRepository(
 
     /**
      * Steps 8 and 9 of a delete, for a receipt whose row is known to be gone: deletes its directory (missing
-     * counts as gone), then its marker. If the directory is not gone, the marker stays for the next start.
+     * counts as gone) and the text file of the last report, which may be about it (docs/CONSTRAINTS.md, rule 4), then its
+     * marker. If they are not both gone, the marker stays for the next start.
      */
     private fun finishFilesOfDeletedReceipt(uuid: String) {
         val gone = try {
-            files.deleteReceiptDir(uuid)
+            val isReportGone = files.deleteReport()
+            files.deleteReceiptDir(uuid) && isReportGone
         } catch (e: Exception) {
             Log.w(TAG, "Could not delete the files of receipt $uuid", e)
             false

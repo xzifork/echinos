@@ -39,6 +39,7 @@ import io.github.xzifork.echinos.data.ReceiptStager
 import io.github.xzifork.echinos.data.SharedPage
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.mistakeReports
 import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.scannerOutputFile
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
@@ -139,6 +140,7 @@ class ReceiptSaveToGalleryTest {
         writeScope = scope,
         onLoadFailed = {},
         saveToGallery = saveToGallery,
+        reports = mistakeReports(context),
         checkSharePages = checkSharePages,
     )
 

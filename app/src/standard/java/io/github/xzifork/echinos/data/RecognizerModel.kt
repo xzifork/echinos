@@ -54,6 +54,9 @@ class RecognizerModel(
     }
 
     companion object {
+        /** Which of the two builds this is, for a report. */
+        const val BUILD = "standard"
+
         private const val TAG = "RecognizerModel"
 
         /**

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one root of ReportFileProvider: cacheDir/report/, where the text file of the last report lies. Never add another root here. -->
+<paths>
+    <cache-path
+        name="report"
+        path="report/" />
+</paths>

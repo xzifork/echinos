@@ -16,6 +16,7 @@ import androidx.savedstate.serialization.decodeFromSavedState
 import androidx.savedstate.serialization.encodeToSavedState
 import io.github.xzifork.echinos.AppContainer
 import io.github.xzifork.echinos.data.GallerySaveResult
+import io.github.xzifork.echinos.data.MistakeReports
 import io.github.xzifork.echinos.data.OcrStatus
 import io.github.xzifork.echinos.data.ReadingState
 import io.github.xzifork.echinos.data.ReceiptFiles
@@ -26,6 +27,8 @@ import io.github.xzifork.echinos.data.SharedPage
 import io.github.xzifork.echinos.data.ShownCurrency
 import io.github.xzifork.echinos.data.TrashRetention
 import io.github.xzifork.echinos.data.TrashedRef
+import io.github.xzifork.echinos.data.isReadingFinished
+import io.github.xzifork.echinos.data.mistakes
 import io.github.xzifork.echinos.ui.CorrectedDate
 import io.github.xzifork.echinos.ui.ReadStatus
 import io.github.xzifork.echinos.ui.STOP_TIMEOUT_MS
@@ -75,7 +78,7 @@ import kotlinx.coroutines.launch
  *   in [savedStateHandle], so they survive rotation and process death. Whether a write is running, and whether it
  *   failed, live in memory only (a write cannot survive process death). None of it is stored data: the stored values
  *   change only through Save.
- * - Share and Save to gallery (opened from the list) are [sharing]'s.
+ * - Share and Save to gallery (opened from the list) are [sharing]'s, "Report mistake" is [reporting]'s.
  *
  * All functions are called on the main thread.
  */
@@ -90,6 +93,7 @@ class ReceiptDetailViewModel(
     private val onLoadFailed: () -> Unit,
     /** Copies pages to the gallery, all or nothing ([io.github.xzifork.echinos.data.GallerySaver.save]). */
     saveToGallery: suspend (List<SharedPage>) -> GallerySaveResult,
+    reports: MistakeReports,
     /** What unread pages wait for ([io.github.xzifork.echinos.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
     /**
@@ -192,18 +196,34 @@ class ReceiptDetailViewModel(
     var writeFailure: WriteFailure? by mutableStateOf(null)
         private set
 
-    val sharing = ReceiptSharing(
+    val sharing: ReceiptSharing = ReceiptSharing(
         receiptId = receiptId,
         savedStateHandle = savedStateHandle,
         scope = viewModelScope,
-        receipt = { if (mode == DetailMode.ACTIVE) shownReceipt else null },
-        isScreenBusy = { isWriting || editor != null || isEditorOpening || isMoveToTrashDialogOpen },
+        receipt = ::activeReceipt,
+        isScreenBusy = { isChanging || reporting.isActive },
         checkPages = checkSharePages,
         zone = { clock.zone },
         saveToGallery = saveToGallery,
     )
 
+    val reporting: MistakeReporting = MistakeReporting(
+        savedStateHandle = savedStateHandle,
+        scope = viewModelScope,
+        receipt = ::activeReceipt,
+        row = { loaded.value },
+        isScreenBusy = { isChanging || sharing.isActive },
+        planPages = sharing::planOf,
+        zone = { clock.zone },
+        reports = reports,
+    )
+
+    private val isChanging: Boolean get() = isWriting || editor != null || isEditorOpening || isMoveToTrashDialogOpen
+
     private val shownReceipt: ReceiptDetail? get() = (content.value as? DetailContent.Loaded)?.receipt
+
+    /** The receipt, unless it is in the trash. */
+    private fun activeReceipt(): ReceiptDetail? = if (mode == DetailMode.ACTIVE) shownReceipt else null
 
     /** "Edit" was tapped and the editor opens as soon as the receipt is read. */
     private var editorOpening: Job? = null
@@ -233,7 +253,7 @@ class ReceiptDetailViewModel(
     }
 
     /** Nothing can change in the trash, nor while the receipt is being saved to the gallery or moved to the trash. */
-    private fun canEdit(): Boolean = mode == DetailMode.ACTIVE && !sharing.isSavingToGallery && !isWriting &&
+    private fun canEdit(): Boolean = mode == DetailMode.ACTIVE && !sharing.isSavingToGallery && !reporting.isActive && !isWriting &&
         !isMoveToTrashDialogOpen && editor == null && shownReceipt != null
 
     /** Today, the last day the calendar offers. */
@@ -360,7 +380,7 @@ class ReceiptDetailViewModel(
     }
 
     fun onMoveToTrashClick() {
-        if (mode != DetailMode.ACTIVE || isWriting || sharing.isSavingToGallery) return
+        if (mode != DetailMode.ACTIVE || isWriting || sharing.isSavingToGallery || reporting.isActive) return
         isMoveToTrashDialogOpen = true
     }
 
@@ -484,6 +504,8 @@ class ReceiptDetailViewModel(
             note = receipt.note,
             pages = shown,
             storedPageCount = stored.size,
+            canReport = mode == DetailMode.ACTIVE && isReadingFinished && receipt.values.mistakes().isNotEmpty() &&
+                shown.any { it.file != null },
         )
     }
 
@@ -534,6 +556,7 @@ class ReceiptDetailViewModel(
                     writeScope = container.appScope,
                     onLoadFailed = container::markDatabaseFailed,
                     saveToGallery = container.gallerySaver::save,
+                    reports = container.mistakeReports,
                     reading = container.pageRecognition.state,
                 ).also { viewModel ->
                     // Text recognition reads the open receipt first.

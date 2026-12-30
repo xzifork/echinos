@@ -168,11 +168,12 @@ class MainActivity : ComponentActivity() {
     /**
      * The app comes back to the screen: a text recognition run starts, so "Not read yet" ends once internet, an update of
      * Google Play services or a restart has helped. At the first start the run waits for the database
-     * ([AppContainer.openDatabase]).
+     * ([AppContainer.openDatabase]). The text file of an old report is deleted.
      */
     override fun onStart() {
         super.onStart()
         val container = (application as EchinosApp).container
+        container.deleteOldReport()
         if (container.databaseStatus.value == DatabaseStatus.Ready) container.requestRecognition()
         container.updater?.onStart(isOpening = opened == null && !wasRecreated)
         wasRecreated = false

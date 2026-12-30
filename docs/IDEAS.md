@@ -4,10 +4,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 ## To do (will probably be done)
 
-### Diagnostics button (not decided)
-
-- When the user finds a receipt with a wrong value, a button sends that receipt's data to the developer over the internet, like the usual diagnostics button. This would require changing the rule that the network is used only for updates (`docs/CONSTRAINTS.md`) at that time.
-
 ### Folders (not decided)
 
 - Folders the user sorts receipts into, for whatever they like, for example to keep personal receipts apart from those to be reimbursed. The app only offers the folders and sets no purpose.

@@ -96,14 +96,14 @@ The first needs the least code and the fewest permissions, and Android shows ope
 - **Installing closes the app**, hence "Install" is off during a save, export or import. One gap stays, as with an update by hand: someone leaves Android's question open, starts an export in the app and then confirms the question.
 - **Nothing runs unseen**: Android downloads, but only the app's screen checks the file and starts the installation. The tap on the notification only opens the screen; it opens no database in the background (rule 6).
 - **Database**: no change. The check and the card need no database.
-- **Nothing about receipts is sent**: GitHub sees the IP address and the name of the app. A network security configuration trusts only `github.com` and `githubusercontent.com` with all their subdomains, for the check and for the download. If GitHub's download host ever moves elsewhere, the download fails and a release can still be installed by hand from the release page.
+- **Nothing about receipts is sent**: GitHub sees the IP address, the name of the app and, with the download, the phone's model and Android version. A network security configuration trusts only `github.com` and `githubusercontent.com` with all their subdomains, for the check and for the download. If GitHub's download host ever moves elsewhere, the download fails and a release can still be installed by hand from the release page.
 
 ## Rules, docs and texts that change
 
 The rules, `CLAUDE.md` and the decisions are already changed on this branch.
 
 - `docs/CONSTRAINTS.md`, rules 1 and 2: `INTERNET` and `REQUEST_INSTALL_PACKAGES`, for updates only. `ACCESS_NETWORK_STATE` and every other permission stay forbidden. Rule 6 stays as it is.
-- `README.md`, the introduction and "Download and install", which say that the app checks by itself; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.
+- `README.md`, the introduction and "Download and install", which say that the app checks by itself; `PRIVACY.md`, which says what GitHub sees; `docs/DECISIONS.md`; `docs/IDEAS.md`: this idea goes, and other ideas that name the no-network rule are adjusted.
 - `ManifestPermissionsTest` and `scripts/check-apk.sh`.
 
 ## Tests

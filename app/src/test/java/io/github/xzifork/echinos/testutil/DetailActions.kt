@@ -4,6 +4,7 @@ import io.github.xzifork.echinos.data.ShownCurrency
 import io.github.xzifork.echinos.ui.detail.EditorActions
 import io.github.xzifork.echinos.ui.detail.EditorTab
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailActions
+import io.github.xzifork.echinos.ui.detail.ReportingActions
 import io.github.xzifork.echinos.ui.detail.SharingActions
 import io.github.xzifork.echinos.ui.detail.TrashActions
 
@@ -28,6 +29,13 @@ fun detailActions(
     onSaveConfirm: () -> Unit = {},
     onSaveDismiss: () -> Unit = {},
     onSaveNoSpaceOk: () -> Unit = {},
+    onReportClick: () -> Unit = {},
+    onWhoSeesItClick: () -> Unit = {},
+    onReportConfirm: () -> Unit = {},
+    onReportDismiss: () -> Unit = {},
+    onReportCancel: () -> Unit = {},
+    onNoMailAppOk: () -> Unit = {},
+    onNoSpaceOk: () -> Unit = {},
 ) = ReceiptDetailActions(
     onBack = onBack,
     onEditClick = onEditClick,
@@ -51,6 +59,15 @@ fun detailActions(
         onSaveConfirm = onSaveConfirm,
         onSaveDismiss = onSaveDismiss,
         onSaveNoSpaceOk = onSaveNoSpaceOk,
+    ),
+    reporting = ReportingActions(
+        onReportClick = onReportClick,
+        onWhoSeesItClick = onWhoSeesItClick,
+        onConfirm = onReportConfirm,
+        onDismiss = onReportDismiss,
+        onCancel = onReportCancel,
+        onNoMailAppOk = onNoMailAppOk,
+        onNoSpaceOk = onNoSpaceOk,
     ),
 )
 

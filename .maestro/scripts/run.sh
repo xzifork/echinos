@@ -2,19 +2,18 @@
 # run.sh PART OUT: drives the release app (./gradlew assembleRelease) in the running emulator like a user, with Maestro. OUT
 # gets Maestro's screenshots and logs. PART is one of
 #
-#   use, long, backup  the flows in ../tests with that tag; each starts with an empty app
-#   update             the flows in ../update: over the previous release, uninstalled with the data kept and installed again,
-#                      without Google Play services, to the other build
-#   self-update, self-update-problems
-#                      the flows in ../self-update: the app finds, downloads and installs an update by itself, and each way
-#                      that can go wrong (self_update.sh)
+#   use, long-and-report, backup       the flows in ../tests with that tag; each starts with an empty app
+#   update                             the flows in ../update: over the previous release, uninstalled with the data kept and
+#                                      installed again, without Google Play services, to the other build
+#   self-update, self-update-problems  the flows in ../self-update: the app finds, downloads and installs an update by itself,
+#                                      and each way that can go wrong (self_update.sh)
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Here is what Maestro cannot do: install
-# APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/end-to-end-tests.yml
+# APKs, put files on the phone, change Android's settings, and compare images and files. .github/workflows/end-to-end-tests.yml
 # starts the emulators and runs it.
 #
-# Needs adb, maestro and Python with pillow, pillow-heif and opencv-python-headless on the PATH, and for "update"
-# ANDROID_HOME, gh signed in and the release tags in the clone. Leaves in the emulator the app, the photos and airplane mode.
+# Needs ANDROID_HOME; adb, maestro, a JDK and Python with pillow, pillow-heif and opencv-python-headless on the PATH; and for
+# "update" gh signed in and the release tags in the clone. Leaves in the emulator the apps, the photos and airplane mode.
 set -euo pipefail
 
 PART="$1"
@@ -23,6 +22,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 APP=io.github.xzifork.echinos
 STANDARD=app/build/outputs/apk/standard/release/app-standard-release.apk
 NO_GOOGLE_PLAY=app/build/outputs/apk/noGooglePlay/release/app-noGooglePlay-release.apk
+BUILD_TOOLS="$ANDROID_HOME/build-tools/37.0.0"
 PHOTOS="$(mktemp -d)"
 
 # Android 11's emulator cannot run the ARM code of the bundled text recognition (its translation aborts), and its Google
@@ -46,6 +46,37 @@ put() {
   adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
 }
 
+# sign APK: with the public debug key, like this commit's APKs.
+sign() {
+  "$BUILD_TOOLS/apksigner" sign --ks app/debug.keystore --ks-pass pass:android "$1"
+}
+
+# Builds and installs the mail app of ../mail-app.
+install_mail_app() {
+  local WORK JAR="$ANDROID_HOME/platforms/android-37.2/android.jar"
+  WORK="$(mktemp -d)"
+  javac -d "$WORK" --release 17 -cp "$JAR" .maestro/mail-app/MailActivity.java
+  "$BUILD_TOOLS/d8" --min-api 30 --lib "$JAR" --output "$WORK" "$WORK"/com/example/testmail/*.class
+  "$BUILD_TOOLS/aapt2" link -I "$JAR" --manifest .maestro/mail-app/AndroidManifest.xml -o "$WORK/mail.apk"
+  zip -qj "$WORK/mail.apk" "$WORK/classes.dex"
+  "$BUILD_TOOLS/zipalign" 4 "$WORK/mail.apk" "$WORK/mail-aligned.apk"
+  sign "$WORK/mail-aligned.apk"
+  adb install "$WORK/mail-aligned.apk"
+}
+
+# The mail app got the photos, byte for byte, and in the text file every page to its last word.
+check_report() {
+  local MAIL="$OUT/mail"
+  adb pull /sdcard/Android/data/com.example.testmail/files "$MAIL"
+  cmp "$MAIL"/*.jpg "$PHOTOS/hardware.jpg"
+  cmp "$MAIL"/*.webp "$PHOTOS/florist.webp"
+  cmp "$MAIL"/*.heic "$PHOTOS/bakery.heic"
+  [ "$(grep -c '^YOU' "$MAIL"/*.txt)" = 3 ] || {
+    echo "report: the text file does not have the words of all three pages"
+    exit 1
+  }
+}
+
 update() {
   local TAG PREVIOUS="$PHOTOS/previous.apk"
   # The newest release this commit's history holds: a branch from before a later one has a lower versionCode, and Android
@@ -61,7 +92,7 @@ update() {
     git archive "$TAG" .maestro | tar -x -C "$PHOTOS"
   fi
   # A release has the real key. Signed like this commit's APKs, it can be updated by them.
-  "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks app/debug.keystore --ks-pass pass:android "$PREVIOUS"
+  sign "$PREVIOUS"
   adb install "$PREVIOUS"
   # The standard build reads nothing here: Google Play services would need internet for it.
   maestro_test -e READS=no "$PHOTOS/.maestro/update/previous_release.yaml"
@@ -93,10 +124,9 @@ adb shell cmd connectivity airplane-mode enable
 python3 .maestro/scripts/receipts.py "$PHOTOS"
 # Android says that it has started before the shared storage is there.
 timeout 60 adb shell 'until [ -d /sdcard/Pictures ]; do sleep 1; done'
-if [ "$PART" = long ]; then
+put Pictures "$PHOTOS"/{hardware.jpg,florist.webp,bakery.heic}
+if [ "$PART" = long-and-report ]; then
   put Pictures "$PHOTOS/long.jpg"
-else
-  put Pictures "$PHOTOS"/{hardware.jpg,florist.webp,bakery.heic}
 fi
 
 if [ "$PART" = update ]; then
@@ -119,7 +149,14 @@ else
     unzip -p "$OLD" receipts/670264d5-3d1d-49d1-bb05-4c27fbbda530/2.png > "$PHOTOS/cyan.png"
     unzip -p "$OLD" receipts/670264d5-3d1d-49d1-bb05-4c27fbbda530/3.webp > "$PHOTOS/yellow.webp"
   fi
+  # A mistake can be reported only where receipts are read.
+  if [ "$PART" = long-and-report ] && [ "$READS" = yes ]; then
+    install_mail_app
+  fi
   maestro_test -e "READS=$READS" --include-tags "$PART" .maestro
+  if [ "$PART" = long-and-report ] && [ "$READS" = yes ]; then
+    check_report
+  fi
   if [ "$PART" = use ]; then
     # The copy in the gallery is the photo, byte for byte.
     adb shell cat "/sdcard/Pictures/Echinos/*" | cmp - "$PHOTOS/bakery.heic"

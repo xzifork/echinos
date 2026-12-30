@@ -8,7 +8,7 @@ on:
     inputs:
       part:
         type: choice
-        options: [all, use, long, backup, update, self-update, self-update-problems]
+        options: [all, use, long-and-report, backup, update, self-update, self-update-problems]
         default: all
       android:
         type: choice
@@ -71,7 +71,7 @@ jobs:
       matrix:
         # The oldest and the newest supported: minSdk and targetSdk in app/build.gradle.kts.
         android: ${{ fromJSON((inputs.android || 'all') == 'all' && '["11", "17"]' || format('["{0}"]', inputs.android)) }}
-        part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long", "backup", "update", "self-update", "self-update-problems"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long-and-report", "backup", "update", "self-update", "self-update-problems"]' || format('["{0}"]', inputs.part)) }}
     env:
       MAESTRO_VERSION: 2.14.0
       MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500

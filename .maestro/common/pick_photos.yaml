@@ -1,0 +1,21 @@
+# Picks three photos at once through the system's photo picker, up to the app's question how many receipts they are.
+appId: io.github.xzifork.echinos
+---
+- runFlow: open_photo_picker.yaml
+- runFlow:
+    when:
+      visible: Recent images
+    commands:
+      - tapOn: More options
+      - tapOn: Select all
+      - takeScreenshot: photos-selected
+      - tapOn: Open|Select
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* 2:00.PM
+      - tapOn: Photo taken on .* 11:00.AM
+      - tapOn: Photo taken on .* 9:00.AM
+      - takeScreenshot: photos-selected
+      - tapOn: Add.*|Done

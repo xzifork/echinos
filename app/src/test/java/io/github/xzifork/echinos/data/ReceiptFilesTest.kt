@@ -7,6 +7,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.File
 import java.nio.file.Files
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -462,6 +463,23 @@ class ReceiptFilesTest {
         } finally {
             Files.delete(link.toPath())
             outside.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun theTextFileOfAReport_goesADayLater_notBefore() {
+        val now = 1_794_000_000_000
+        val file = files.newReportFile("receipt-2026-11-03-1910.txt").apply { writeText("x") }
+        assertTrue(File(context.cacheDir, "report").setLastModified(now))
+
+        files.deleteOldReport(now + Duration.ofDays(1).toMillis() - 1)
+        assertTrue(file.isFile)
+        files.deleteOldReport(now + Duration.ofDays(1).toMillis())
+        assertFalse(File(context.cacheDir, "report").exists())
+        files.deleteOldReport(now)
+
+        for (name in listOf("receipt-2026-11-03-1910.jpg", "../receipt-2026-11-03-1910.txt", "x.txt", "")) {
+            assertThrows(name, IllegalArgumentException::class.java) { files.newReportFile(name) }
         }
     }
 }

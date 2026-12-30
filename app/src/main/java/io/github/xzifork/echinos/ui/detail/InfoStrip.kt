@@ -69,8 +69,8 @@ import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
  *
  * It shows the whole note, takes at most [maxHeight] (about a third of the screen), and its text scrolls inside (fading
  * at an edge with more beyond it), while its buttons stay at the bottom, in thumb reach: "Edit", "To gallery" and
- * "Share" (the last two only with an image). In the trash ([trash] set) nothing can be edited: the red banner stands
- * first, and Restore takes the buttons' place.
+ * "Share" (the last two only with an image), and above them "Report mistake" ([ReceiptDetail.canReport]). In the trash
+ * ([trash] set) nothing can be edited: the red banner stands first, and Restore takes the buttons' place.
  *
  * The panel draws under the navigation bar and pads its content by it.
  */
@@ -159,6 +159,7 @@ internal fun InfoStrip(
                     .offset(x = (-12).dp),
             )
         } else {
+            if (receipt.canReport) ReportLine(actions.reporting.onReportClick)
             StripButtons(
                 edit = { EditButton(onClick = { actions.onEditClick(null) }) },
                 saveToGallery = {
@@ -220,8 +221,7 @@ private fun ValuesLine(values: ShownValues) {
 }
 
 /**
- * The date in lighter colour, and the one [link] at the end of its row (on its own row when it does not fit). Above a note
- * the row is only as high as its text; the link then reaches over the rows around it.
+ * The date in lighter colour, and the one [link] ([LinkRow]). Above a note the row is only as high as its text.
  */
 @Composable
 private fun DateLine(text: String, isUnsure: Boolean, link: EditorTab?, onLinkClick: (EditorTab) -> Unit, isAboveNote: Boolean) {
@@ -241,36 +241,76 @@ private fun DateLine(text: String, isUnsure: Boolean, link: EditorTab?, onLinkCl
         date(Modifier.padding(top = LineSpacing))
         return
     }
+    LinkRow(
+        text = { date(Modifier) },
+        link = stringResource(
+            when (link) {
+                EditorTab.TOTAL -> R.string.detail_check_total
+                EditorTab.DATE -> R.string.detail_check_date
+                else -> R.string.detail_add_note
+            },
+        ),
+        onLinkClick = { onLinkClick(link) },
+        linkTag = ReceiptDetailTestTags.LINK,
+        modifier = Modifier.padding(top = if (isAboveNote) LineSpacing else 0.dp),
+        isOnlyAsHighAsText = isAboveNote,
+    )
+}
+
+/** "Did the app get it wrong?" and "Report mistake". */
+@Composable
+private fun ReportLine(onReportClick: () -> Unit) {
+    LinkRow(
+        text = {
+            Text(
+                text = stringResource(R.string.report_line),
+                style = EchinosTheme.type.body,
+                color = EchinosTheme.colors.ink,
+            )
+        },
+        link = stringResource(R.string.report_action),
+        onLinkClick = onReportClick,
+        linkTag = ReceiptDetailTestTags.REPORT,
+        modifier = Modifier.testTag(ReceiptDetailTestTags.REPORT_LINE),
+    )
+}
+
+/**
+ * [text], and a [link] at the end of its row (on its own row, at the start, when it does not fit).
+ *
+ * @param isOnlyAsHighAsText the link then reaches over the rows around it.
+ */
+@Composable
+private fun LinkRow(
+    text: @Composable () -> Unit,
+    link: String,
+    onLinkClick: () -> Unit,
+    linkTag: String,
+    modifier: Modifier = Modifier,
+    isOnlyAsHighAsText: Boolean = false,
+) {
     FlowRow(
-        Modifier
-            .fillMaxWidth()
-            .padding(top = if (isAboveNote) LineSpacing else 0.dp),
+        modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        date(Modifier)
+        text()
         AppButton(
-            text = stringResource(
-                when (link) {
-                    EditorTab.TOTAL -> R.string.detail_check_total
-                    EditorTab.DATE -> R.string.detail_check_date
-                    else -> R.string.detail_add_note
-                },
-            ),
-            onClick = { onLinkClick(link) },
+            text = link,
+            onClick = onLinkClick,
             style = AppButtonStyle.AccentText,
             size = AppButtonSize.Small,
             modifier = Modifier
-                // Its label ends where the total ends, or starts where the date starts, beside the button's own padding.
+                // Its label ends where the total ends, or starts where the text starts, beside the button's own padding.
                 .layout { measurable, constraints ->
                     val padding = 12.dp.roundToPx()
                     val button = measurable.measure(constraints.copy(maxWidth = constraints.maxWidth + 2 * padding))
-                    val height = if (isAboveNote) minOf(button.height, 21.sp.roundToPx()) else button.height
+                    val height = if (isOnlyAsHighAsText) minOf(button.height, 21.sp.roundToPx()) else button.height
                     layout((button.width - 2 * padding).coerceAtLeast(0), height) {
                         button.placeRelative(-padding, (height - button.height) / 2)
                     }
                 }
-                .testTag(ReceiptDetailTestTags.LINK),
+                .testTag(linkTag),
         )
     }
 }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
@@ -129,11 +130,23 @@ object ReceiptDetailTestTags {
 
     const val SAVING_DIALOG = "detail_saving_dialog"
 
+    /** "Did the app get it wrong?" and its link "Report mistake". */
+    const val REPORT_LINE = "detail_report_line"
+    const val REPORT = "detail_report"
+    const val REPORT_QUESTION_DIALOG = "detail_report_question_dialog"
+    const val REPORT_WHO_SEES_IT = "detail_report_who_sees_it"
+    const val REPORT_CONFIRM = "detail_report_confirm"
+    const val REPORT_DISMISS = "detail_report_dismiss"
+    const val REPORT_PREPARING_DIALOG = "detail_report_preparing_dialog"
+    const val REPORT_CANCEL = "detail_report_cancel"
+    const val NO_MAIL_APP_DIALOG = "detail_no_mail_app_dialog"
+    const val NO_MAIL_APP_OK = "detail_no_mail_app_ok"
+
     const val SAVE_NO_SPACE_DIALOG = "gallery_save_no_space_dialog"
     const val SAVE_NO_SPACE_OK = "gallery_save_no_space_ok"
 }
 
-/** What the receipt screen's events do; see [ReceiptDetailViewModel] and [ReceiptSharing]. */
+/** What the receipt screen's events do; see [ReceiptDetailViewModel], [ReceiptSharing] and [MistakeReporting]. */
 class ReceiptDetailActions(
     val onBack: () -> Unit,
     /** "Edit" (null), or the link beside the date. */
@@ -144,6 +157,7 @@ class ReceiptDetailActions(
     val editor: EditorActions,
     val trash: TrashActions,
     val sharing: SharingActions,
+    val reporting: ReportingActions,
 )
 
 class TrashActions(
@@ -164,6 +178,19 @@ class SharingActions(
     val onSaveDismiss: () -> Unit,
     val onSaveNoSpaceOk: () -> Unit,
 )
+
+class ReportingActions(
+    val onReportClick: () -> Unit,
+    val onWhoSeesItClick: () -> Unit,
+    val onConfirm: () -> Unit,
+    val onDismiss: () -> Unit,
+    val onCancel: () -> Unit,
+    val onNoMailAppOk: () -> Unit,
+    val onNoSpaceOk: () -> Unit,
+)
+
+/** What "Report mistake" shows over the receipt: at most one of them. */
+enum class ReportingUi { QUESTION, PREPARING, NO_MAIL_APP, NO_SPACE }
 
 /** What Share and Save to gallery show over the receipt. */
 data class SharingUi(
@@ -205,6 +232,7 @@ fun ReceiptDetailScreen(
     showDeletePermanentlyDialog: Boolean = false,
     editor: EditorUi? = null,
     sharing: SharingUi = SharingUi(),
+    reporting: ReportingUi? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     initialPage: Int = 0,
 ) {
@@ -306,7 +334,28 @@ fun ReceiptDetailScreen(
         )
     }
     if (sharing.saveNoSpace != null && trash == null) {
-        GallerySaveNoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
+        NoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
+    }
+    if (trash == null && editorUi == null) {
+        when (reporting) {
+            ReportingUi.QUESTION -> ReportQuestionDialog(receipt, actions.reporting)
+            ReportingUi.PREPARING -> ProgressDialog(
+                title = stringResource(R.string.report_preparing),
+                modifier = Modifier.testTag(ReceiptDetailTestTags.REPORT_PREPARING_DIALOG),
+                cancelLabel = stringResource(R.string.report_cancel),
+                onCancel = actions.reporting.onCancel,
+                cancelTag = ReceiptDetailTestTags.REPORT_CANCEL,
+            )
+            ReportingUi.NO_MAIL_APP -> BlockingDialog(
+                title = stringResource(R.string.report_no_mail_app_title),
+                message = stringResource(R.string.report_no_mail_app_message),
+                onOk = actions.reporting.onNoMailAppOk,
+                modifier = Modifier.testTag(ReceiptDetailTestTags.NO_MAIL_APP_DIALOG),
+                okTag = ReceiptDetailTestTags.NO_MAIL_APP_OK,
+            )
+            ReportingUi.NO_SPACE -> NoSpaceDialog(bytesToFree = null, onOk = actions.reporting.onNoSpaceOk)
+            null -> Unit
+        }
     }
     if (editorUi != null && editorUi.showDiscardQuestion) {
         DiscardDialog(actions.editor.onDiscardConfirm, actions.editor.onDiscardKeepEditing)
@@ -443,7 +492,6 @@ private fun SaveQuestionDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val first = receipt.pages.firstOrNull { it.file != null } ?: receipt.pages.firstOrNull()
     ConfirmDialog(
         title = pluralStringResource(R.plurals.gallery_save_question_title, count, count),
         message = null,
@@ -453,21 +501,57 @@ private fun SaveQuestionDialog(
         onDismiss = onDismiss,
         // Nothing on the phone is removed: ink, not red.
         confirmStyle = ConfirmStyle.Ink,
-        thumbnail = {
-            ReceiptImage(file = first?.file ?: first?.storedFile, modifier = Modifier.fillMaxSize())
-        },
+        thumbnail = { ShownPageThumbnail(receipt) },
         modifier = Modifier.testTag(ReceiptDetailTestTags.SAVE_QUESTION_DIALOG),
         confirmTag = ReceiptDetailTestTags.SAVE_CONFIRM,
         dismissTag = ReceiptDetailTestTags.SAVE_CANCEL,
     )
 }
 
+/** The first page that can be shown, for a question about its pages. */
+@Composable
+private fun ShownPageThumbnail(receipt: ReceiptDetail) {
+    val first = receipt.pages.firstOrNull { it.file != null } ?: receipt.pages.firstOrNull()
+    ReceiptImage(file = first?.file ?: first?.storedFile, modifier = Modifier.fillMaxSize())
+}
+
+/** "Report this mistake?": what the mail holds, and the link to who sees it. */
+@Composable
+private fun ReportQuestionDialog(receipt: ReceiptDetail, actions: ReportingActions) {
+    val count = receipt.pages.count { it.file != null }
+    ConfirmDialog(
+        title = stringResource(R.string.report_question_title),
+        message = pluralStringResource(R.plurals.report_question_message, count, count),
+        confirmLabel = stringResource(R.string.report_confirm),
+        dismissLabel = stringResource(R.string.report_cancel),
+        onConfirm = actions.onConfirm,
+        onDismiss = actions.onDismiss,
+        confirmStyle = ConfirmStyle.Ink,
+        thumbnail = { ShownPageThumbnail(receipt) },
+        modifier = Modifier.testTag(ReceiptDetailTestTags.REPORT_QUESTION_DIALOG),
+        confirmTag = ReceiptDetailTestTags.REPORT_CONFIRM,
+        dismissTag = ReceiptDetailTestTags.REPORT_DISMISS,
+        link = {
+            AppButton(
+                text = stringResource(R.string.report_who_sees_it),
+                onClick = actions.onWhoSeesItClick,
+                style = AppButtonStyle.AccentText,
+                size = AppButtonSize.Small,
+                modifier = Modifier
+                    // Its label starts where the message starts.
+                    .offset(x = (-12).dp)
+                    .testTag(ReceiptDetailTestTags.REPORT_WHO_SEES_IT),
+            )
+        },
+    )
+}
+
 /**
- * "Not enough space" / "Free 12 MB, then try again." (how much more the pages need, when the free space is known;
- * otherwise the title alone) / OK.
+ * "Not enough space" / "Free 12 MB, then try again." (how much more is needed, when that is known; otherwise the
+ * title alone) / OK.
  */
 @Composable
-private fun GallerySaveNoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
+private fun NoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
     val context = LocalContext.current
     val message = bytesToFree?.let { stringResource(R.string.gallery_save_no_space_free, spaceToFree(context, it)) }
     BlockingDialog(
@@ -603,6 +687,7 @@ private fun ReceiptDetailScreenPreview() {
                 editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
                 trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
                 sharing = SharingActions({}, {}, {}, {}, {}, {}),
+                reporting = ReportingActions({}, {}, {}, {}, {}, {}, {}),
             ),
         )
     }
