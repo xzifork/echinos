@@ -1,3 +1,4 @@
+#!/system/bin/sh
 # trust.sh FILE: runs as root in the emulator. Puts the certificate authority FILE beside those Android comes with, in every
 # app started from now on, until the emulator restarts. Nothing on the system image changes.
 set -e

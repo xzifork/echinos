@@ -8,7 +8,7 @@ on:
     inputs:
       part:
         type: choice
-        options: [all, use, long, backup, update, self-update]
+        options: [all, use, long, backup, update, self-update, self-update-problems]
         default: all
       android:
         type: choice
@@ -33,7 +33,7 @@ jobs:
             version: 0.0.1
           - apk: noGooglePlay
             version: 0.0.1
-          # The standard build once more, as the update it finds in the self-update part.
+          # The standard build once more, as the update it finds in the self-update parts.
           - apk: update
             version: 0.0.2
     env:
@@ -71,7 +71,7 @@ jobs:
       matrix:
         # The oldest and the newest supported: minSdk and targetSdk in app/build.gradle.kts.
         android: ${{ fromJSON((inputs.android || 'all') == 'all' && '["11", "17"]' || format('["{0}"]', inputs.android)) }}
-        part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long", "backup", "update", "self-update"]' || format('["{0}"]', inputs.part)) }}
+        part: ${{ fromJSON((inputs.part || 'all') == 'all' && '["use", "long", "backup", "update", "self-update", "self-update-problems"]' || format('["{0}"]', inputs.part)) }}
     env:
       MAESTRO_VERSION: 2.14.0
       MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
@@ -96,7 +96,7 @@ jobs:
           path: app/build/outputs/apk/*/release/*.apk
           fail-on-cache-miss: true
       - name: Get the update
-        if: matrix.part == 'self-update'
+        if: startsWith(matrix.part, 'self-update')
         uses: actions/cache/restore@v6
         with:
           key: release-apk-${{ github.run_id }}-update
@@ -128,8 +128,8 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          # The action's own options; in the self-update part names are asked of .maestro/scripts/self_update.sh's GitHub.
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ matrix.part == 'self-update' && '-dns-server 203.0.113.1' || '' }}
+          # The action's own options; in the self-update parts names are asked of .maestro/scripts/self_update.sh's GitHub.
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim ${{ startsWith(matrix.part, 'self-update') && '-dns-server 203.0.113.1' || '' }}
           script: .maestro/scripts/run.sh "$PART" out
       - name: Upload screenshots and logs
         if: always()

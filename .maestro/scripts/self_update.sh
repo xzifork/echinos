@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# The self-update part of run.sh, which sources this file: the release app updates itself from version 0.0.1 to 0.0.2 (this
+# The self-update parts of run.sh, which sources this file: the release app updates itself from version 0.0.1 to 0.0.2 (this
 # commit built twice, by end-to-end-tests.yml) with GitHub played by github.py. Needs an emulator that asks GITHUB_ADDRESS for
 # names (-dns-server) and lets adb be root, and openssl, keytool and sudo on this machine.
 

@@ -116,8 +116,9 @@ The rules, `CLAUDE.md` and the decisions are already changed on this branch.
 - "Install": a damaged file is never offered; the newest, a newer and a withdrawn version; GitHub out of reach, slow or refusing to answer; the permission given, refused, and taken back later; off while saving, exporting and importing.
 - The database opens, from the screen and from a save, while the cleanup fails or hangs, and the next opening tries again. Receipts, database and `filesDir` are unchanged after every failure; a tap on the notification opens no database in the background.
 - Exactly the two new permissions; only GitHub's hosts are trusted.
+- End-to-end tests, the parts `self-update` and `self-update-problems`, on Android 11 and 17 with the release app and a made-up GitHub: the whole update, also with a restart of the phone before "Install"; the installer refused, left open, and its answer after Android ended the app; a file with another key and a damaged one; the internet gone with the app closed and open; the notification and its Cancel.
 - Screenshots, light and dark, also at 200 % font size: every state of the card, the menu, the dialogs, the empty list and the two screens without the list.
 
 ## Manual test on device
 
-None: the whole update ran with the release app in Android 11, 14 and 17 emulators.
+None: the end-to-end tests run the whole update with the release app.
