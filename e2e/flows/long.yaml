@@ -22,12 +22,14 @@ appId: ${APP}
           start: 50%, 70%
           end: 50%, 15%
           duration: 60
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: long-end
 - doubleTapOn:
     text: Page 1 of 1
     delay: 30
-- waitForAnimationToEnd
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: long-zoomed
 - assertVisible: Page 1 of 1
 - tapOn: Back
