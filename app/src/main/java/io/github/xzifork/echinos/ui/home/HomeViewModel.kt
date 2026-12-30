@@ -153,6 +153,8 @@ class HomeViewModel(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     /** How many saves run in [saveScope]. The app's own count, because a save outlives this view model. */
     private val savesInProgress: MutableStateFlow<Int> = MutableStateFlow(0),
+    /** The receipts now in view: text recognition reads them first. */
+    val onReceiptsShown: (receiptIds: List<Long>) -> Unit = {},
 ) : ViewModel() {
 
     private val scanHintVisible = MutableStateFlow(false)
@@ -545,6 +547,7 @@ class HomeViewModel(
                     reading = container.pageRecognition.state,
                     savedStateHandle = createSavedStateHandle(),
                     savesInProgress = container.savesInProgress,
+                    onReceiptsShown = { container.pageRecognition.listedReceipts = it },
                 )
             }
         }
