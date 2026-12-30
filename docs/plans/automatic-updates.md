@@ -72,7 +72,7 @@ The first needs the least code and the fewest permissions, and Android shows ope
 
 - **Android's download service**, in the source code of Android 11 and 16:
   - It needs only `INTERNET`, follows the app's network security configuration, and schedules downloads again after a restart. A visible download runs with the priority of a foreground service.
-  - The notification is its own and shows only while data arrives. After a server error the service waits and tries again by itself; it reports this apart from missing internet, and the card then stays at "Downloading update".
+  - The notification is its own and shows only while data arrives. When the connection breaks, or after a server error, the service waits and tries again by itself; it does not always say which of the two it was, so the card says "Waiting for internet" for both.
   - Without a chosen folder the file stays in the service's own cache, not in the shared storage. Android deletes it about a week after the download, or earlier when space is short; then the card offers **Update** again.
   - The app may read the finished file and pass this right on to Android's installer (`getUriForDownloadedFile`), also after a restart, so it needs neither a copy nor a provider of its own.
 - **Android's installer**, in the same source code: it copies the file before it asks, twice on Android 11 and once on Android 16. Android 11 closes the app when the permission is given, so the app remembers to start the download.

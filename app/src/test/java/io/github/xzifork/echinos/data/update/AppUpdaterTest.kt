@@ -856,7 +856,10 @@ class AppUpdaterTest {
             state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_FOR_NETWORK),
         )
         // A server error: the service tries again by itself.
-        assertEquals(running, state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_TO_RETRY))
+        assertEquals(
+            DownloadState.Running(5, isWaitingForInternet = true),
+            state(DownloadManager.STATUS_PAUSED, DownloadManager.PAUSED_WAITING_TO_RETRY),
+        )
         assertEquals(DownloadState.Done, state(DownloadManager.STATUS_SUCCESSFUL))
         assertEquals(DownloadState.Failed(false), state(DownloadManager.STATUS_FAILED, DownloadManager.ERROR_HTTP_DATA_ERROR))
         assertEquals(DownloadState.Failed(true), state(DownloadManager.STATUS_FAILED, DownloadManager.ERROR_INSUFFICIENT_SPACE))

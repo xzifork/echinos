@@ -121,8 +121,7 @@ internal fun downloadState(status: Int, reason: Int, bytes: Long): DownloadState
     DownloadManager.STATUS_FAILED -> DownloadState.Failed(isOutOfSpace = reason == DownloadManager.ERROR_INSUFFICIENT_SPACE)
     else -> DownloadState.Running(
         bytes = bytes,
-        // After an error of the server the service also pauses, but not for the internet.
-        isWaitingForInternet = status == DownloadManager.STATUS_PAUSED &&
-            (reason == DownloadManager.PAUSED_WAITING_FOR_NETWORK || reason == DownloadManager.PAUSED_QUEUED_FOR_WIFI),
+        // When the connection breaks, the service often says only that it will try again, as after an error of the server.
+        isWaitingForInternet = status == DownloadManager.STATUS_PAUSED,
     )
 }
