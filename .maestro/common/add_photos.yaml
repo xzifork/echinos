@@ -1,12 +1,7 @@
-# Adds three photos at once as three receipts through the system's photo picker (Android 11 has the document picker instead).
+# Adds three photos at once as three receipts through the system's photo picker.
 appId: io.github.xzifork.echinos
 ---
-- assertVisible: Photos
-- waitForAnimationToEnd
-- tapOn: Photos
-- extendedWaitUntil:
-    visible: Recent images|Collections
-    timeout: 30000
+- runFlow: open_photo_picker.yaml
 - runFlow:
     when:
       visible: Recent images
