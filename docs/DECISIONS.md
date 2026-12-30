@@ -2,6 +2,7 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
+- 2026-12-30: "Edit" on a receipt opens the first value marked "?", otherwise the note, because then the note is the only thing changed often; a missing value does not count, because some receipts simply have none. The keyboard's key only closes the keyboard and no longer goes to the next value or saves, because that is Android's default, the owner never noticed that it went on, and the tabs already show the "?" (owner decision).
 - 2026-12-30: "Report mistake" shows as long as a value differs from what the app read, also after it was reported, because that is simpler and a mail that was not sent can be tried again at once (owner decision).
 - 2026-12-30: The app says nothing about deleting reports, because that puts people off more than it helps. `PRIVACY.md` says truthfully that the mails are deleted, also on request, but that this may not cover everything, because what the AI has read stays in the records of its sessions, which the owner keeps (owner decision).
 - 2026-12-30: A value the user corrected can be reported from the receipt: the app fills in a mail with the stored pictures and what it read, and the user sends it from their own mail app, because that needs no server and no network permission (approved by the owner).

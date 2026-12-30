@@ -11,7 +11,9 @@ tags:
     text: .*, 1 page.*
     index: 0
 - tapOn: Edit
-- tapOn: Note
+- assertVisible:
+    text: Note
+    selected: true
 - inputText: Half typed
 - assertVisible: Half typed
 - pressKey: Home

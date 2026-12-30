@@ -50,7 +50,7 @@ Option 3 needs network access, which would require changing the rule that the ne
 
 ### Social preview image
 
-- A picture for the GitHub repository, so that links to it look good on LinkedIn and elsewhere. After the repository is renamed.
+- A picture for the GitHub repository, so that links to it look good when shared. After the repository is renamed.
 
 ## Backlog
 

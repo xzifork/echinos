@@ -3,6 +3,7 @@ package io.github.xzifork.echinos.ui.detail
 import android.os.SystemClock
 import android.text.format.DateUtils
 import android.view.MotionEvent
+import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +27,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -46,8 +48,10 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.SavedStateHandle
 import androidx.room.Room
@@ -96,6 +100,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowDialog
 
@@ -140,7 +145,6 @@ class ReceiptDetailScreenTest {
         onTabClick = { calls += "tab:$it" },
         onTextChange = { calls += "text:$it" },
         onSuggestionClick = { calls += "suggestion:$it" },
-        onKey = { calls += "key" },
         onSave = { calls += "save" },
         onCancel = { calls += "cancel" },
         onDiscardConfirm = { calls += "discard" },
@@ -895,7 +899,6 @@ class ReceiptDetailScreenTest {
                             onTabClick = { tab -> change { it.copy(tab = tab) } },
                             onTextChange = { text -> change { it.typed(text) } },
                             onSuggestionClick = { value -> change { it.suggestionTapped(value) } },
-                            onKey = { calls += "key" },
                             onSave = {
                                 calls += "save"
                                 ui = saved(ui)
@@ -1013,14 +1016,32 @@ class ReceiptDetailScreenTest {
     }
 
     @Test
-    fun theKeyboardsKey_isNextWhileAValueWaits_elseDone() {
-        // On Merchant the marked total is next.
-        setEditor(editorUi(EditorTab.MERCHANT))
-        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Next)).performImeAction()
+    fun theKeyboardsKey_onlyClosesTheKeyboard_untilATapOnTheFieldOrAnotherTab() {
+        val keyboard = shadowOf(composeRule.activity.getSystemService(InputMethodManager::class.java))
+        fun press() {
+            field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Done)).performImeAction()
+            composeRule.waitForIdle()
+            assertFalse(keyboard.isSoftInputVisible)
+        }
+        val ui = setEditor(editorUi(EditorTab.MERCHANT))
+        assertTrue("on opening", keyboard.isSoftInputVisible)
+        field.performTextReplacement("Typed")
+        press()
+        field.performClick()
+        composeRule.waitForIdle()
+        assertTrue("on a tap", keyboard.isSoftInputVisible)
+        press()
         tab(EditorTab.TOTAL).performClick()
         composeRule.waitForIdle()
-        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Done)).performImeAction()
-        assertEquals(listOf("key", "key"), calls)
+        assertTrue("on another tab", keyboard.isSoftInputVisible)
+        press()
+        // Nothing is saved or lost, and in the note the key makes a new line.
+        assertEquals(emptyList<String>(), calls)
+        assertEquals("Typed", ui().editor.merchant.text)
+        tab(EditorTab.NOTE).performClick()
+        composeRule.waitForIdle()
+        assertTrue("on the note", keyboard.isSoftInputVisible)
+        field.assert(SemanticsMatcher.expectValue(SemanticsProperties.ImeAction, ImeAction.Default))
     }
 
     @Test
@@ -1251,6 +1272,11 @@ class ReceiptDetailScreenTest {
     @Config(qualifiers = "en-rUS-w360dp-h640dp")
     fun theReceipt_staysInViewAboveTheEditor_onASmallPhone() = assertTheReceiptStaysInView()
 
+    /** Where the image of page [number] of 2 is. */
+    private fun pageBounds(number: Int) = composeRule
+        .onNode(hasContentDescription("Page $number of 2") and hasTestTag(ReceiptDetailTestTags.PAGE_LABEL).not(), useUnmergedTree = true)
+        .getUnclippedBoundsInRoot()
+
     @Test
     fun theReceipt_isShownWhereTheValueWasRead_onItsPage() {
         val image = fakeReceiptBitmap(width = 900, height = 5000)
@@ -1278,12 +1304,46 @@ class ReceiptDetailScreenTest {
             ui = ui.copy(editor = ui.editor.copy(tab = tab))
             composeRule.waitForIdle()
             val place = places[tab] ?: continue
-            val page = composeRule.onNode(hasContentDescription("Page ${place.page + 1} of 2") and hasTestTag(ReceiptDetailTestTags.PAGE_LABEL).not(), useUnmergedTree = true)
-                .getUnclippedBoundsInRoot()
+            val page = pageBounds(place.page + 1)
             val viewer = bounds(ReceiptDetailTestTags.PAGER)
             val row = page.top + (page.bottom - page.top) * place.fraction
             assertTrue("$tab at $row in $viewer (page $page)", row > viewer.top && row < viewer.bottom)
         }
+    }
+
+    @Test
+    fun theReceipt_staysWhereItWasLeft_whenTheNoteOpens() {
+        val image = fakeReceiptBitmap(width = 900, height = 5000)
+        val receipt = receipt(pages = 2).withImage(image)
+        var ui by mutableStateOf<EditorUi?>(null)
+        composeRule.setContent {
+            ThemeWithFakeImages(image) {
+                ReceiptDetailScreen(receipt = receipt, isWriting = false, editor = ui, actions = detailActions())
+            }
+        }
+        val pager = composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER)
+        pager.performTouchInput { swipeLeft() }
+        composeRule.waitForIdle()
+        pager.performTouchInput { swipeUp(startY = height * 0.8f, endY = height * 0.4f, durationMillis = 1_000) }
+        composeRule.waitForIdle()
+        pager.performTouchInput { doubleClick(center) }
+        composeRule.waitForIdle()
+
+        /** The top left corner of page 2 from the middle of the view: it tells the zoom and the place. */
+        fun place(): DpOffset {
+            val page = pageBounds(2)
+            val viewer = bounds(ReceiptDetailTestTags.PAGER)
+            return DpOffset(page.left - (viewer.left + viewer.right) / 2, page.top - (viewer.top + viewer.bottom) / 2)
+        }
+        val before = place()
+        assertTrue("zoomed: $before", pageBounds(2).left < bounds(ReceiptDetailTestTags.PAGER).left)
+
+        ui = editorUi(EditorTab.NOTE)
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGE_LABEL).assertContentDescriptionEquals("Page 2 of 2")
+        val now = place()
+        assertEquals(before.x.value, now.x.value, 1f)
+        assertEquals(before.y.value, now.y.value, 1f)
     }
 
     @Test

@@ -119,8 +119,7 @@ internal class ZoomState {
     val visiblePart: Float get() = (containerSize.height / contentSize.height).coerceIn(0f, 1f)
 
     val transformableState = TransformableState { centroid, zoomChange, panChange, _ ->
-        shown = null
-        zoom = ZoomMath.transform(zoom, centroid, zoomChange, panChange, contentSize, containerSize)
+        move(ZoomMath.transform(zoom, centroid, zoomChange, panChange, contentSize, containerSize))
     }
 
     /** The scrolling of a long page at 1×, and the glide of a zoomed one ([glide]). */
@@ -129,9 +128,14 @@ internal class ZoomState {
     /** Moves the page by [delta] pixels; returns how far it moved. */
     private fun moveBy(delta: Offset): Offset {
         val before = zoom.offset
-        shown = null
-        zoom = ZoomMath.transform(zoom, Offset.Unspecified, 1f, delta, contentSize, containerSize)
+        move(ZoomMath.transform(zoom, Offset.Unspecified, 1f, delta, contentSize, containerSize))
         return zoom.offset - before
+    }
+
+    /** The user moved the page to [to]. One that is whole again starts at its top if it becomes too long for the view. */
+    private fun move(to: Zoom) {
+        zoom = to
+        shown = if (to.isZoomed || scrolls) null else 0f
     }
 
     /** A zoomed page glides on as [fling] lets it scroll at 1×, in each direction until its edge. */
@@ -147,22 +151,28 @@ internal class ZoomState {
     }
 
     fun onContainerSize(size: Size) {
+        val before = contentSize
         containerSize = size
-        settle()
+        settle(before)
     }
 
     fun onImageSize(size: Size) {
+        val before = contentSize
         imageSize = size
-        settle()
+        settle(before)
     }
 
-    /** The sizes changed: the page keeps showing what it showed, inside its new limits. */
-    private fun settle() {
+    /**
+     * The sizes changed, the page's from [before]: it keeps showing what it showed, inside its new limits. What is in the
+     * middle of the view stays there, as the offset follows the page's size.
+     */
+    private fun settle(before: Size = contentSize) {
         val part = shown
         zoom = if (part != null) {
             Zoom(ZoomMath.MIN_SCALE, ZoomMath.offsetShowing(part, contentSize, containerSize))
         } else {
-            zoom.copy(offset = ZoomMath.clampOffset(zoom.offset, zoom.scale, contentSize, containerSize))
+            val change = if (before.height > 0f) contentSize.height / before.height else 1f
+            zoom.copy(offset = ZoomMath.clampOffset(zoom.offset * change, zoom.scale, contentSize, containerSize))
         }
     }
 

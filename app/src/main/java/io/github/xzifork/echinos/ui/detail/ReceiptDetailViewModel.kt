@@ -230,7 +230,7 @@ class ReceiptDetailViewModel(
     private val isEditorOpening: Boolean get() = editorOpening?.isActive == true
 
     /**
-     * "Edit" ([tab] null: the first missing value, else the first marked one, else the total), or the link beside the date:
+     * "Edit" ([tab] null: the first marked value, else the note), or the link beside the date:
      * opens the editor on the values the database holds now. The shown ones may still be those from before the last Save,
      * and another Save would write them back. It opens with everything it offers, so nothing in it moves later; right after
      * the receipt opened it may wait for that ([editable]), and for that of a newer row when one comes meanwhile.
@@ -275,13 +275,6 @@ class ReceiptDetailViewModel(
     fun onEditorTextChange(text: String) = edit { it.typed(text) }
 
     fun onSuggestionClick(value: String) = edit { it.suggestionTapped(value) }
-
-    /** The keyboard's key: the current value is right; goes to the next missing or marked value, else saves. */
-    fun onEditorKey() {
-        edit { it.checked() }
-        val next = editor?.nextTab
-        if (next != null) edit { it.copy(tab = next) } else onEditSave()
-    }
 
     fun onCurrencyListOpen() {
         if (editor != null && !isEditSaving) isCurrencyListOpen = true

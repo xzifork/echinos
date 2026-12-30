@@ -684,7 +684,7 @@ private fun ReceiptDetailScreenPreview() {
             isWriting = false,
             actions = ReceiptDetailActions(
                 {}, {}, {}, {}, {},
-                editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+                editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
                 trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
                 sharing = SharingActions({}, {}, {}, {}, {}, {}),
                 reporting = ReportingActions({}, {}, {}, {}, {}, {}, {}),

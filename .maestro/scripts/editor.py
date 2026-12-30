@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""editor.py OUT: fails unless in every screenshot in OUT named "editor-…", taken right after "Edit", the editor stands directly
+"""editor.py OUT: fails unless in every screenshot in OUT named "editor-…" the editor stands directly
 above the keyboard and the receipt starts below the status bar.
 
 Maestro cannot compare positions, so they are read from the light theme's colours.

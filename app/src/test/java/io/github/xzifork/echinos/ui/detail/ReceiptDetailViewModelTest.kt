@@ -463,15 +463,16 @@ class ReceiptDetailViewModelTest {
         viewModel(id, savedStateHandle = SavedStateHandle(handle.keys().associateWith { handle.get<Any>(it) }))
 
     @Test
-    fun edit_opensTheFirstMissingValue_thenTheFirstMarkedOne_elseTheTotal() {
+    fun edit_opensTheFirstMarkedValue_elseTheNote() {
         fun tabFor(values: ReceiptValues) = viewModel(savedWith(values).first).open().tab
-        assertEquals(EditorTab.MERCHANT, tabFor(ReceiptValues()))
-        assertEquals(EditorTab.DATE, tabFor(found.copy(extractedDate = null, extractedTotalUnsure = true)))
         assertEquals(EditorTab.TOTAL, tabFor(found.copy(extractedTotalUnsure = true, extractedDateUnsure = true)))
         assertEquals(EditorTab.DATE, tabFor(found.copy(extractedDateUnsure = true)))
-        assertEquals(EditorTab.TOTAL, tabFor(found))
+        assertEquals(EditorTab.NOTE, tabFor(found))
+        // A missing value does not count: some receipts have none.
+        assertEquals(EditorTab.NOTE, tabFor(ReceiptValues()))
+        assertEquals(EditorTab.TOTAL, tabFor(found.copy(extractedMerchant = null, extractedTotalUnsure = true)))
         // A link opens its own tab.
-        assertEquals(EditorTab.NOTE, viewModel(savedWith(ReceiptValues()).first).open(EditorTab.NOTE).tab)
+        assertEquals(EditorTab.DATE, viewModel(savedWith(ReceiptValues()).first).open(EditorTab.DATE).tab)
     }
 
     @Test
@@ -538,7 +539,7 @@ class ReceiptDetailViewModelTest {
             }
         }
         val vm = viewModel(id, repository(dao))
-        assertEquals(EditorTab.MERCHANT, vm.open().tab)
+        vm.open(EditorTab.MERCHANT)
         vm.onEditorTextChange("City Hardware")
         vm.onEditorTabClick(EditorTab.TOTAL)
         vm.onEditorTextChange("45.00")
@@ -548,7 +549,7 @@ class ReceiptDetailViewModelTest {
         assertNull(vm.awaitLoaded().values.merchant)
         assertEquals("City Hardware", again.merchant.text)
         assertEquals("45.00", again.total.text)
-        assertEquals(EditorTab.TOTAL, again.tab)
+        assertEquals(EditorTab.NOTE, again.tab)
         // Another Save writes nothing back.
         vm.onEditSave()
         assertNull(vm.editor)
@@ -583,11 +584,6 @@ class ReceiptDetailViewModelTest {
         assertEquals(listOf("", "", ""), listOf(values.manualMerchant, values.manualDate, values.manualTotal))
         assertEquals(listOf(null, null, null), listOf(values.merchant, values.date, values.total))
         assertEquals(CorrectedDate(null), vm.correctedDate)
-
-        // Emptied is not missing: Edit opens the total, and the key saves.
-        vm.awaitContent { (it as? DetailContent.Loaded)?.receipt?.values?.merchant == null }
-        assertEquals(EditorTab.TOTAL, vm.open().tab)
-        assertNull(vm.editor!!.nextTab)
     }
 
     @Test
@@ -601,24 +597,6 @@ class ReceiptDetailViewModelTest {
         assertEquals(CorrectedDate(LocalDate.of(2026, 11, 2)), vm.correctedDate)
         vm.onDateCorrectionReported()
         assertNull(vm.correctedDate)
-    }
-
-    @Test
-    fun theKeyboardsKey_checksAndGoesOn_thenSaves() {
-        val (id, uuid) = savedWith(found.copy(extractedTotalUnsure = true, extractedDate = null))
-        val vm = viewModel(id)
-        vm.open(EditorTab.MERCHANT)
-        assertEquals(EditorTab.TOTAL, vm.editor!!.nextTab)
-        vm.onEditorKey()
-        assertEquals(EditorTab.TOTAL, vm.editor!!.tab)
-        vm.onEditorKey()
-        assertEquals(EditorTab.DATE, vm.editor!!.tab)
-        vm.onEditorTextChange("2026-11-21")
-        vm.onEditorKey()
-        awaitTrue("the editor closes") { vm.editor == null }
-        val values = row(uuid).values
-        // The merchant was right and had no "?": nothing of it is stored.
-        assertEquals(listOf(null, "42.85", "2026-11-21"), listOf(values.manualMerchant, values.manualTotal, values.manualDate))
     }
 
     @Test
@@ -650,7 +628,7 @@ class ReceiptDetailViewModelTest {
     fun aPickedCurrency_isStoredWithTheTotal_andTheReceiptsOwnGoesBack() {
         val (id, uuid) = savedWith(found)
         val vm = viewModel(id)
-        vm.open()
+        vm.open(EditorTab.TOTAL)
         vm.onCurrencyListOpen()
         assertTrue(vm.isCurrencyListOpen)
         vm.onCurrencyPicked(ShownCurrency.Code("CAD"))
@@ -660,7 +638,7 @@ class ReceiptDetailViewModelTest {
         assertEquals("42.85", row(uuid).values.manualTotal)
 
         vm.awaitContent { (it as? DetailContent.Loaded)?.receipt?.values?.total == "CA$42.85" }
-        vm.open()
+        vm.open(EditorTab.TOTAL)
         assertEquals("$", vm.editor!!.printedSign)
         vm.onCurrencyPicked(ShownCurrency.Printed("$"))
         vm.saveAndWait()
@@ -672,7 +650,7 @@ class ReceiptDetailViewModelTest {
     fun aCurrencyPickedWithoutAnAmount_neverEmptiesATotalFoundMeanwhile() {
         val (id, uuid) = savedWith(found.copy(extractedTotal = null, extractedSign = null, assumedCurrency = "USD"))
         val vm = viewModel(id)
-        vm.open()
+        vm.open(EditorTab.TOTAL)
         vm.onCurrencyPicked(ShownCurrency.Code("JPY"))
         storeFound(uuid, found)
         vm.saveAndWait()
@@ -856,7 +834,6 @@ class ReceiptDetailViewModelTest {
         vm.onEditorTabClick(EditorTab.TOTAL)
         vm.onSuggestionClick("1.00")
         vm.onCurrencyPicked(ShownCurrency.Code("EUR"))
-        vm.onEditorKey()
         vm.onEditSave()
         assertEquals(saving, vm.editor)
         assertFalse(vm.isDiscardDialogOpen)

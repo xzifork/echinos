@@ -39,6 +39,26 @@ tags:
 - tapOn: Date
 - waitForAnimationToEnd
 - takeScreenshot: edit-date
+# The keyboard's key only closes the keyboard, which another tab brings back.
+- tapOn: Merchant
+- extendedWaitUntil:
+    visible:
+      id: com\.google\.android\.inputmethod\..*
+    timeout: 20000
+- pressKey: Enter
+- extendedWaitUntil:
+    notVisible:
+      id: com\.google\.android\.inputmethod\..*
+    timeout: 20000
+- assertVisible: Save
+- tapOn: Total
+- extendedWaitUntil:
+    visible:
+      id: com\.google\.android\.inputmethod\..*
+    timeout: 20000
+# scripts/editor.py checks it: with its row of suggestions the total is the tallest above the keyboard.
+- waitForAnimationToEnd
+- takeScreenshot: editor-total
 - tapOn: Cancel
 - tapOn: Back
 - tapOn: End search
