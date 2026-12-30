@@ -32,7 +32,7 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 Ways to view receipts on a computer:
 
 1. A static web viewer for exported archives (relies on step ④'s documented archive format: every field is described in the archive's own `README.txt`, from `app/src/main/assets/archive/README.txt`).
-2. Automatic export to a synced folder. It would need a persistable folder grant (step ④ takes none) and scheduled work (④ runs only while the app is open).
+2. The owner's idea: the receipts live in a folder the user picks, like a repository, instead of in the app, which stays the default. The folder can be one that a service such as Google Drive syncs, so other devices see the receipts too. They are then not protected by the app's private storage.
 3. A self-hosted Docker server paired with the phone via QR code, LAN by default.
 
 ### Let AI assistants work with the receipts (not decided)
