@@ -40,7 +40,7 @@ Nothing is kept only in conversation memory.
 ## Required checks for every change
 
 ```bash
-./gradlew assembleDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
+./gradlew lintStandardDebug assembleStandardDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
 ```
 
 - Business logic: JUnit + Robolectric tests.
@@ -57,7 +57,7 @@ Nothing is kept only in conversation memory.
 - Push with `git push origin HEAD:refs/heads/<branch>`. If the push is rejected, `git fetch origin`, rebase onto `origin/<branch>` and push again. Nobody force-pushes any branch, with one exception: if content that must not be in the repository gets committed, the coordinator rewrites the branch history (amend or rebuild, then `git push --force-with-lease`) instead of adding a fix commit on top, and only while no subagent is working on that branch.
 - Never record the owner's personal details (where they live, which receipts they have, etc.) anywhere in the repository: code, docs, commit messages or PR text.
 - Rare edge cases and failure details: the `implementer` handles them with the simplest behaviour that cannot lose data, the `reviewer` checks them, and the coordinator settles disagreements; they are not owner questions and are not written into docs. Small UI details follow best practice. The owner is asked only about what clearly changes how the app is used, scope, changing one of their decisions, and anything that could lose data.
-- Agents delete branches only through a workflow (they cannot delete them directly; the owner can): merged PR branches automatically; other branches through its manual run on branches the coordinator names, which first keeps unmerged work as an `archive/<branch>` tag.
+- GitHub deletes the branches of merged PRs. Agents delete other branches only through a workflow (they cannot delete them directly; the owner can), started by hand on branches the coordinator names, which first keeps unmerged work as an `archive/<branch>` tag.
 
 ## Orchestration (main session)
 
@@ -66,7 +66,7 @@ This section applies to the coordinator only.
 The main session is the coordinator: feature code is written by the `implementer` in its worktree. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
 
 1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; when the UX is affected, the `ux-reviewer` reviews it before the owner chooses a design; the owner approves.
-2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the UX when it is affected (start CI with `gh workflow run android-ci.yml --ref <branch>` and give it the run).
+2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the UX when it is affected (run `gh workflow run screenshot-tests.yml --ref <branch>` and give it the run).
 3. **Deliver**: every PR, step or not, is opened, delivered and merged through the `pr` skill.
 4. **Release**: the `release` skill, only when the owner asks for a release.
 

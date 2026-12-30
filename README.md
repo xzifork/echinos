@@ -17,7 +17,7 @@ Every pull request is built by GitHub Actions into the test app "Echinos Debug":
 ## Development
 
 ```bash
-./gradlew assembleDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
+./gradlew lintStandardDebug assembleStandardDebug assembleRelease testStandardDebugUnitTest testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
 ```
 
 Local builds are signed with the public debug key and cannot update an app installed from GitHub, so never uninstall the phone's copy to install a local build.

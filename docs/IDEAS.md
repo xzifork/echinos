@@ -52,6 +52,14 @@ Option 3 needs network access, which would require lifting the no-network rule (
 - (c) The owner's idea: the app offers an API and shows a random token; an AI agent, a script or another program that is given the token calls the API locally (a cloud AI through commands its agent runs on the owner's device). An API over HTTP needs the `INTERNET` permission even for calls on the same phone, which would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
 - With an AI app, whichever way, the data goes to an outside AI app, which may send it to its cloud, so the owner decides the scope then.
 
+### Smaller parts of the end-to-end tests (not decided)
+
+- The emulators take the longest in CI. Smaller parts make it faster, and a single part started by hand too.
+
+### Social preview image
+
+- A picture for the GitHub repository, so that links to it look good on LinkedIn and elsewhere. After the repository is renamed.
+
 ## Backlog
 
 ### Page editing and version history (not decided)
@@ -80,7 +88,3 @@ Option 3 needs network access, which would require lifting the no-network rule (
 ### Lasting rules and implementation notes in CONSTRAINTS (not decided)
 
 - `docs/CONSTRAINTS.md` mixes lasting rules with temporary implementation notes; tell them apart and sort them out later.
-
-## Social preview image
-
-- A picture for the GitHub repository, so that links to it look good on LinkedIn and elsewhere. After the repository is renamed.
