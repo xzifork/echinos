@@ -439,7 +439,6 @@ private fun ImportErrorContent(
                 AppButton(
                     text = stringResource(R.string.update_update),
                     onClick = onUpdate,
-                    enabled = !update.isChecking,
                     modifier = Modifier.testTag(UpdateTestTags.BUTTON),
                 )
             }
@@ -453,7 +452,7 @@ private fun ImportErrorContent(
         tone = JobTone.Problem,
         button = stringResource(R.string.ok),
         onButton = onOk,
-        buttonStyle = if (isNewer) AppButtonStyle.Tonal else AppButtonStyle.Accent,
+        buttonStyle = if (updateButton != null) AppButtonStyle.Tonal else AppButtonStyle.Accent,
         actionButton = updateButton,
         modifier = Modifier.tapGuard(guardOnAppear = false, guardOnChange = (release != null) to update?.isChecking),
     ) {

@@ -321,7 +321,11 @@
         <item quantity="other">Couldn\'t delete %d receipts. Try again.</item>
     </plurals>
 
-    <!-- Export and import of a ZIP file. Sizes such as "1.2 GB" come from the phone's own formatter. -->
+    <!-- The size of a file, on one line. -->
+    <string name="size_megabytes">%1$.1f\u00A0MB</string>
+    <string name="size_gigabytes">%1$.1f\u00A0GB</string>
+
+    <!-- Export and import of a ZIP file. -->
     <!-- The name the save screen suggests; %1$s is the local date and time, for example "2026-12-02-1403". -->
     <string name="export_file_name" translatable="false">echinos-backup-%1$s.zip</string>
     <!-- No app can show Android's save or open screen: a dialog with OK. -->
@@ -343,7 +347,7 @@
         <item quantity="one">%1$d of %2$d receipt</item>
         <item quantity="other">%1$d of %2$d receipts</item>
     </plurals>
-    <!-- For example "120 MB of 1.2 GB". -->
+    <!-- For example "120.0 MB of 1.2 GB". -->
     <string name="backup_progress_size">%1$s of %2$s</string>
     <string name="backup_keep_open">Keep the app open. Leaving may stop it.</string>
     <string name="backup_cancel">Cancel</string>
@@ -425,7 +429,7 @@
     <string name="do_not_uninstall_reason">That deletes all receipts.</string>
 
     <!-- Updates of the app: the card above the list, the last entry of its menu, the dialogs, and the lines on the
-         screens that only an update helps. Versions look like "0.5.0", sizes like "33 MB". -->
+         screens that only an update helps. Versions look like "0.5.0", sizes like "5.6 MB". -->
     <string name="update_check">Check for updates</string>
     <string name="update_available">Update available</string>
     <string name="update_version_detail">Version %1$s · %2$s</string>
@@ -435,7 +439,7 @@
     <string name="update_update">Update</string>
     <string name="update_downloading">Downloading update</string>
     <string name="update_waiting">Waiting for internet</string>
-    <!-- %1$s: one of the two above; %2$s: "12 MB of 33 MB". -->
+    <!-- %1$s: one of the two above; %2$s: "1.2 MB of 5.6 MB". -->
     <string name="update_progress_line">%1$s: %2$s</string>
     <string name="update_cancel">Cancel</string>
     <string name="update_ready">Ready to install</string>
@@ -457,8 +461,8 @@
     <string name="update_check_failed">Couldn\'t check for updates</string>
     <!-- %1$s: the app's name. -->
     <string name="update_permission_title">Let %1$s install updates</string>
-    <!-- Android's settings have a switch there, since Android 17 "Always allow". -->
-    <string name="update_permission_message">Allow it in Android\'s settings, then come back.</string>
+    <!-- Android's settings have either a switch or, since a later update of Android 17, two choices with "Ask every time" set. -->
+    <string name="update_permission_message">In Android\'s settings, turn on the switch or choose \"Always allow\", then come back.</string>
     <string name="update_permission_not_now">Not now</string>
     <string name="update_permission_settings">Open settings</string>
 

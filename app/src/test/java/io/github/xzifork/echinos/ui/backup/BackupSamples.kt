@@ -17,14 +17,14 @@ object BackupSamples {
     val exportProgress = BackupDialogState.Progress(
         phase = ArchivePhase.WRITING,
         fraction = 0.4f,
-        sizeDone = "165${NBSP}MB",
-        sizeTotal = "412${NBSP}MB",
+        sizeDone = "165.3${NBSP}MB",
+        sizeTotal = "412.3${NBSP}MB",
     )
 
     val exportCancelling = exportProgress.copy(cancelling = true)
 
     /** Every row: receipts with some in the trash, pages, both kinds left out, the size. */
-    val exportDone = BackupDialogState.ExportSaved(214, 3, 391, "412${NBSP}MB", unreadablePages = 2, skippedReceipts = 1)
+    val exportDone = BackupDialogState.ExportSaved(214, 3, 391, "412.3${NBSP}MB", unreadablePages = 2, skippedReceipts = 1)
 
     /** Not saved, with its problem code. */
     val exportFailed = BackupDialogState.ExportNotSaved(code = "export-write")
@@ -50,8 +50,8 @@ object BackupSamples {
     val importChecking = BackupDialogState.Progress(
         phase = ArchivePhase.CHECKING,
         fraction = 0.5f,
-        sizeDone = "205${NBSP}MB",
-        sizeTotal = "409${NBSP}MB",
+        sizeDone = "205.3${NBSP}MB",
+        sizeTotal = "409.3${NBSP}MB",
     )
 
     val importProgress = BackupDialogState.Progress(ArchivePhase.ADDING, fraction = 0.27f, done = 57, total = 214)

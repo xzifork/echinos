@@ -108,9 +108,9 @@ class UpdateCardTest {
     @Test
     fun theCard_inEveryState() {
         show()
-        assertCard(UpdateStatus.Available(release), "Update available", "Version 0.5.0 · 33\u00A0MB", "Update", "update")
+        assertCard(UpdateStatus.Available(release), "Update available", "Version 0.5.0 · 33.0\u00A0MB", "Update", "update")
         assertCard(UpdateStatus.Downloading(release), "Downloading update", null, "Cancel", "cancel", hasDismiss = false)
-        val progress = "12\u00A0MB of 33\u00A0MB"
+        val progress = "12.0\u00A0MB of 33.0\u00A0MB"
         val downloading = UpdateStatus.Downloading(release, 12_000_000)
         assertCard(downloading, "Downloading update", progress, "Cancel", "cancel", hasDismiss = false)
         val bar = composeRule.onNodeWithTag(ListCardTestTags.PROGRESS).fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo]
@@ -225,15 +225,15 @@ class UpdateCardTest {
     fun theMenuEntry_inEveryState() {
         show()
         assertEntry(UpdateStatus.None, "Check for updates", call = "check")
-        assertEntry(UpdateStatus.Available(release), "Update", "0.5.0 · 33\u00A0MB", call = "update")
+        assertEntry(UpdateStatus.Available(release), "Update", "0.5.0 · 33.0\u00A0MB", call = "update")
         assertEntry(UpdateStatus.Downloading(release), "Downloading update", call = null)
-        assertEntry(UpdateStatus.Downloading(release, 12_000_000), "Downloading update", "12\u00A0MB of 33\u00A0MB", call = null)
+        assertEntry(UpdateStatus.Downloading(release, 12_000_000), "Downloading update", "12.0\u00A0MB of 33.0\u00A0MB", call = null)
         assertEntry(
             UpdateStatus.Downloading(release, 12_000_000, isWaitingForInternet = true),
-            "Waiting for internet", "12\u00A0MB of 33\u00A0MB", call = null,
+            "Waiting for internet", "12.0\u00A0MB of 33.0\u00A0MB", call = null,
         )
-        assertEntry(failed(UpdateFailure.Service), "Update", "0.5.0 · 33\u00A0MB", call = "update")
-        assertEntry(failed(UpdateFailure.NoSpace(1)), "Update", "0.5.0 · 33\u00A0MB", call = "update")
+        assertEntry(failed(UpdateFailure.Service), "Update", "0.5.0 · 33.0\u00A0MB", call = "update")
+        assertEntry(failed(UpdateFailure.NoSpace(1)), "Update", "0.5.0 · 33.0\u00A0MB", call = "update")
         assertEntry(UpdateStatus.Ready(release), "Install update", "0.5.0", call = "install")
         assertEntry(UpdateStatus.NotUpdated(release), "Install update", "0.5.0", call = "install")
     }

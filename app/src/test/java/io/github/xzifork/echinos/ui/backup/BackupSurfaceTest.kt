@@ -235,11 +235,11 @@ class BackupSurfaceTest {
 
     @Test
     fun importProgress_checkingShowsTheSizes() {
-        show(BackupDialogState.Progress(ArchivePhase.CHECKING, 0.5f, sizeDone = "205 MB", sizeTotal = "409 MB"))
+        show(BackupDialogState.Progress(ArchivePhase.CHECKING, 0.5f, sizeDone = "205.3 MB", sizeTotal = "409.3 MB"))
 
         composeRule.onNodeWithTag(BackupTestTags.PHASE)
             .assertTextContains("Checking the file")
-            .assertTextContains("205 MB of 409 MB")
+            .assertTextContains("205.3 MB of 409.3 MB")
         assertText("Adding receipts")
     }
 
@@ -528,7 +528,7 @@ class BackupSurfaceTest {
 
         appUpdate = UpdateState(UpdateStatus.Available(appRelease("0.5.0")))
         composeRule.waitForIdle()
-        assertText("The file was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
+        assertText("The file was made by a newer version. Update to 0.5.0 (33.0\u00A0MB), then import again.")
         button().assertTextEquals("Update").performClick()
         assertEquals(1, updates)
 

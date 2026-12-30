@@ -5,7 +5,7 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 ## What changes for the owner
 
 - **Checking**: when the app comes to the screen and the last successful check is at least 6 hours old, it asks GitHub by itself whether a newer release exists; no question, no setting. Without internet, or when nothing is new, nothing shows.
-- **The card (01)** stands above the list, also an empty one: "Update available", "Version 0.5.0 · 33 MB", **Update**, **×**. It is there at every opening, from the list's first moment, until the update or ×; after × on "Update available" it does not come back for that version. × on any later state lasts until the next opening. During a search the card is hidden. While the Google Play services card shows, an update that is only available has just the dot and the menu entry, except after a tap on "Check for updates"; a download the user started, and its result, always show their card.
+- **The card (01)** stands above the list, also an empty one: "Update available", "Version 0.5.0 · 33.0 MB", **Update**, **×**. It is there at every opening, from the list's first moment, until the update or ×; after × on "Update available" it does not come back for that version. × on any later state lasts until the next opening. During a search the card is hidden. While the Google Play services card shows, an update that is only available has just the dot and the menu entry, except after a tap on "Check for updates"; a download the user started, and its result, always show their card.
 - **An opening** is when the user opens the app or comes back to it, not when they return from something the app itself opened: the scanner, Photos, the save and open screens, the share sheet, a web page, Android's settings or its installer. If a check finds an update later than that, only the dot and the menu entry appear, and the card comes at the next opening, so nothing moves under a finger. If Android closed the app meanwhile, the list is new anyway, and the card is there.
 - **The dot on ⋮ (02)** goes once the menu was opened and comes back only for a newer version. TalkBack reads "More options, update available".
 - **The last entry in ⋮ (03, 04)** always follows the card, and brings a closed one back:
@@ -13,17 +13,17 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 | State | Entry | Tap |
 |---|---|---|
 | Nothing known | Check for updates | checks |
-| Found, download failed, or not enough space | **Update** / 0.5.0 · 33 MB, in the accent colour | downloads |
-| Downloading, or waiting | Downloading update, or Waiting for internet / 12 MB of 33 MB, in a readable grey | off |
+| Found, download failed, or not enough space | **Update** / 0.5.0 · 33.0 MB, in the accent colour | downloads |
+| Downloading, or waiting | Downloading update, or Waiting for internet / 12.0 MB of 33.0 MB, in a readable grey | off |
 | Ready, or not updated | **Install update** / 0.5.0, in the accent colour | installs |
 
 - **Checking by hand (05)** ends with the card, "You have the newest version", or "Couldn't check for updates".
-- **First update (06)**: a question leads to Android's settings, "Allow it in Android's settings, then come back." (a switch there, since Android 17 "Always allow"). Back with it allowed, the download starts; otherwise the question is still there.
+- **First update (06)**: a question leads to Android's settings, "In Android's settings, turn on the switch or choose "Always allow", then come back." Newer versions of Android 17 have the choice, where "Ask every time" is set, the others the switch. Back with it allowed, the download starts; otherwise the question is still there.
 - **Download (07)**: Android downloads the update, not the app, so the phone can be put away at once. It goes on when the app is closed or removed from Recents and after a restart.
-  - The card says "Downloading update" with the progress, or "Waiting for internet" while there is none, and has **Cancel** instead of ×. Until the first bytes arrive it shows no numbers; at the end it stays full until the file is checked, a moment.
+  - The card says "Downloading update" with the progress, or "Waiting for internet" while there is none, and has **Cancel** instead of ×. Amounts always have one decimal. Until the first bytes arrive it shows no numbers; at the end it stays full until the file is checked, a moment.
   - While data arrives, Android shows its own notification, also with **Cancel**; a tap on it opens the app. After either **Cancel** the card says "Update available".
   - When it is done, the card says "Ready to install", with **Install** and **×**; if the app was closed, at the next opening.
-- **Install (08, 09)**: only after a tap on **Install**, today or another day. The app first asks GitHub for a few seconds whether this is still the newest version; meanwhile the button is off and the card's line moves. If a newer one exists, the card offers that one; if the version was withdrawn, the card goes and the app says "You have the newest version". Then Android asks "Do you want to update this app?" and ends with "App installed." and **Open** (other words on some versions). **Install**, also in ⋮, is off while a receipt is being saved or an export or import runs, because installing closes the app.
+- **Install (08, 09)**: only after a tap on **Install**, today or another day. The app first asks GitHub for a few seconds whether this is still the newest version; meanwhile the button is off and the card's line moves; if anything covers the app, also the photo picker, the installer does not open. If a newer one exists, the card offers that one; if the version was withdrawn, the card goes and the app says "You have the newest version". Then Android asks "Do you want to update this app?" and ends with "App installed." and **Open** (other words on some versions). **Install**, also in ⋮, is off while a receipt is being saved or an export or import runs, because installing closes the app.
 - **Failures** show in the card and change nothing. At the next opening a failed download is "Update available" again, and "Not updated" is "Ready to install" again.
 
 | What happened | Card |
@@ -34,15 +34,15 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 | Wrong file (11) | "Couldn't download the update": "Try again later. If it keeps happening, report code update-file.", × |
 | Not enough space (11) | "Not enough space": "Free 40 MB, then try again.", **Try again**, × |
 
-- **"Receipts can't be opened" (12) and an import refused because the file is newer (13)** check by themselves; meanwhile the button is off and says "Checking for updates…", or "Checking…" beside **OK**. If that check fails, the screen stays at "Not checked"; if a check by hand fails, the dialog "Couldn't check for updates" says so. On the first, download and installation run on the same screen, with the same texts and buttons as the card, and the wait after **Install** as a spinner in the button; on the second, **Update** closes the result, shows the list and starts the download in the card.
+- **"Receipts can't be opened" (12) and an import refused because the file is newer (13)** check by themselves; meanwhile **Check for updates** is off and says "Checking for updates…", or "Checking…" beside **OK**; an update already known can be tapped at once. If that check fails, the screen stays at "Not checked"; if a check by hand fails, the dialog "Couldn't check for updates" says so. On the first, download and installation run on the same screen, with the same texts and buttons as the card, **Try again** also after a GitHub problem or a wrong file, because this screen has no menu, and the wait after **Install** as a spinner in the button; on the second, **Update** closes the result, shows the list and starts the download in the card.
 
 | | Receipts can't be opened | Import failed, newer file |
 |---|---|---|
 | Not checked | "Update the app. If that doesn't help, report code db-unusable." **Check for updates** | "The file was made by a newer version. Update the app, then import again." **OK** · **Check for updates** |
-| Update found | "Version 0.5.0 (33 MB) may fix it. If it doesn't, report code db-unusable." **Update** | "The file was made by a newer version. Update to 0.5.0 (33 MB), then import again." **OK** · **Update** |
-| Nothing newer | "You have the newest version. Report code db-unusable." | "The file was made by a newer version. No update is available yet." **OK** |
+| Update found | "Version 0.5.0 (33.0 MB) may fix it. If it doesn't, report code db-unusable." **Update** | "The file was made by a newer version. Update to 0.5.0 (33.0 MB), then import again." **OK** · **Update** |
+| Nothing newer | "You have the newest version. Report code db-unusable." | "The file was made by a newer version. No update is available yet." **OK**, in the accent colour |
 
-- **"Close and reopen the app…"** changes only once an update is found: "Close and reopen the app. If that doesn't help, update to 0.5.0 (33 MB)." From then on **Close app** stays on the right in every state, and the update's button is on the left: **Update**, **Cancel**, **Try again** or **Install**. The accent colour is on **Close app**, and on **Install** once the update is ready or was not installed. "Free 15 MB, then close and reopen the app." stays as it is.
+- **"Close and reopen the app…"** changes only once an update is found: "Close and reopen the app. If that doesn't help, update to 0.5.0 (33.0 MB)." From then on **Close app** stays on the right in every state, and the update's button is on the left: **Update**, **Cancel**, **Try again** or **Install**. The accent colour is on **Close app**, and on **Install** once the update is ready or was not installed. "Free 15 MB, then close and reopen the app." stays as it is.
 - **Taps are ignored for a moment** after each change of the card, also on the list when it moves, as in the app's dialogs.
 - **Largest font (01, 03, 10, 11)**: the button goes below the text and the icon stands at the top, also in the Google Play services card, which gets the same layout. TalkBack reads × as "Dismiss" and announces "Ready to install", "Not updated" and every failure.
 - **The scan hint (14)** loses "Echinos stays offline."

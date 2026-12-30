@@ -166,11 +166,13 @@ class UpdateScreenshotTest {
             "ready_checking" to ready.copy(isChecking = true),
             "not_updated" to available.copy(status = UpdateStatus.NotUpdated(release)),
             "failed" to failed(UpdateFailure.NoInternet),
+            "failed_later" to failed(UpdateFailure.Service),
+            "failed_wrong_file" to failed(UpdateFailure.WrongFile),
         )
         val copyFailed = DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_IO)
         return states.map { (name, update) ->
             "receipts_$name" to @Composable { DatabaseErrorScreen(updateActions(), update = update) }
-        } + states.filter { it.first in setOf("found", "downloading", "ready", "ready_checking", "failed") }.map { (name, update) ->
+        } + states.filter { it.first in setOf("found", "downloading", "ready", "ready_checking", "failed", "failed_later") }.map { (name, update) ->
             "close_and_reopen_$name" to @Composable { DatabaseErrorScreen(updateActions(), failure = copyFailed, update = update) }
         } + states.take(4).map { (name, update) ->
             "import_$name" to @Composable {

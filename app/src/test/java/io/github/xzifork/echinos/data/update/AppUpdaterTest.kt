@@ -274,6 +274,19 @@ class AppUpdaterTest {
         assertEquals(4, questions)
     }
 
+    /** "Update" stays on meanwhile, because it asks GitHub itself. */
+    @Test
+    fun aScreenThatOnlyAnUpdateHelps_keepsAKnownUpdateReady_whileItChecks() {
+        openWithTheCard()
+        val asked = questions
+        updater.checkForScreen()
+        assertFalse(state.isChecking)
+        updater.update()
+        settle()
+        assertEquals("The tap's takes the place of the check's", asked + 1, questions)
+        assertEquals(UpdateStatus.Downloading(appRelease("0.5.0")), state.status)
+    }
+
     @Test
     fun aFailedCheckOfAScreen_saysNothing_andOneByHandDoes() {
         published = ReleaseAnswer.Unreachable

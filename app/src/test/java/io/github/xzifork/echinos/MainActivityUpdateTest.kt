@@ -190,7 +190,7 @@ class MainActivityUpdateTest {
         tapButton("Update")
         composeRule.waitUntil(10_000) { app.downloads.started == listOf(release) }
         app.downloads.state = DownloadState.Running(12_000_000, isWaitingForInternet = false)
-        awaitText("12\u00A0MB of 33\u00A0MB")
+        awaitText("12.0\u00A0MB of 33.0\u00A0MB")
         app.downloads.finish(release.sha256)
         tapButton("Install")
         awaitTheInstaller()
@@ -365,7 +365,7 @@ class MainActivityUpdateTest {
         open()
         composeRule.awaitTheList()
         importAFileFromANewerVersion()
-        awaitText("The file was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
+        awaitText("The file was made by a newer version. Update to 0.5.0 (33.0\u00A0MB), then import again.")
         assertEquals(1, app.questions.get())
         tapButton("Update")
         composeRule.onAllNodesWithTag(BackupTestTags.SURFACE).assertCountEquals(0)

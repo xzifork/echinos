@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.ui.theme.EchinosShapes
+import io.github.xzifork.echinos.ui.theme.EchinosSizes
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
 
 object ListCardTestTags {
@@ -77,9 +78,10 @@ fun ListCard(
     ) {
         Row(
             // × brings its own space around it.
-            Modifier.padding(start = 12.dp, end = if (onDismiss != null) 4.dp else 12.dp),
+            Modifier.padding(start = 12.dp, end = if (onDismiss != null) 0.dp else 12.dp),
             verticalAlignment = if (large) Alignment.Top else Alignment.CenterVertically,
         ) {
+            // At the top the icon and × are centred on the title's first line.
             val iconSpace = if (large) with(LocalDensity.current) { titleStyle.lineHeight.toDp() } else 24.dp
             Box(
                 Modifier
@@ -110,10 +112,15 @@ fun ListCard(
                         modifier = Modifier.testTag(ListCardTestTags.MESSAGE),
                     )
                 }
-                if (large) button?.invoke()
+                if (button != null && large) {
+                    Box(Modifier.padding(top = 8.dp)) { button() }
+                }
             }
             if (button != null && !large) {
-                Box(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp)) { button() }
+                // Away from ×, so a slip does not close the card.
+                Box(Modifier.padding(start = 8.dp, top = 12.dp, end = if (onDismiss != null) 8.dp else 0.dp, bottom = 12.dp)) {
+                    button()
+                }
             }
             if (onDismiss != null) {
                 AppIconButton(
@@ -121,7 +128,7 @@ fun ListCard(
                     contentDescription = stringResource(R.string.snackbar_dismiss),
                     onClick = onDismiss,
                     modifier = Modifier
-                        .padding(top = if (large) 12.dp else 0.dp)
+                        .padding(top = if (large) maxOf(0.dp, 12.dp + (iconSpace - EchinosSizes.touchTarget) / 2) else 0.dp)
                         .testTag(ListCardTestTags.DISMISS),
                 )
             }

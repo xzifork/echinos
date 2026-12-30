@@ -110,17 +110,18 @@ class DatabaseErrorScreenTest {
         assertStep(UpdateState(), notChecked, "Check for updates", "check")
         assertStep(UpdateState(isChecking = true), notChecked, "Checking for updates…")
         assertStep(UpdateState(isNewest = true), "You have the newest version. Report code db-unusable.")
-        val found = "Version 0.5.0 (33\u00A0MB) may fix it. If it doesn't, report code db-unusable."
+        val found = "Version 0.5.0 (33.0\u00A0MB) may fix it. If it doesn't, report code db-unusable."
         assertStep(UpdateState(UpdateStatus.Available(release)), found, "Update", "update")
-        assertStep(UpdateState(UpdateStatus.Available(release), isChecking = true), found, "Update")
+        // The screen checks by itself, and "Update" asks GitHub, too.
+        assertStep(UpdateState(UpdateStatus.Available(release), isChecking = true), found, "Update", "update")
         assertStep(UpdateState(UpdateStatus.Downloading(release)), "Downloading update", "Cancel", "cancel")
         assertStep(
             UpdateState(UpdateStatus.Downloading(release, 12_000_000)),
-            "Downloading update: 12\u00A0MB of 33\u00A0MB", "Cancel", "cancel",
+            "Downloading update: 12.0\u00A0MB of 33.0\u00A0MB", "Cancel", "cancel",
         )
         assertStep(
             UpdateState(UpdateStatus.Downloading(release, 12_000_000, isWaitingForInternet = true)),
-            "Waiting for internet: 12\u00A0MB of 33\u00A0MB", "Cancel", "cancel",
+            "Waiting for internet: 12.0\u00A0MB of 33.0\u00A0MB", "Cancel", "cancel",
         )
         assertStep(UpdateState(UpdateStatus.Ready(release)), "Version 0.5.0 is ready to install.", "Install", "install")
         assertStep(UpdateState(UpdateStatus.Ready(release), isChecking = true), "Version 0.5.0 is ready to install.", "Install")
@@ -131,10 +132,11 @@ class DatabaseErrorScreenTest {
             failed(UpdateFailure.NoInternet),
             "Couldn't download the update. Check the internet connection, then try again.", "Try again", "update",
         )
-        assertStep(failed(UpdateFailure.Service), "Couldn't download the update. Try again later.")
+        assertStep(failed(UpdateFailure.Service), "Couldn't download the update. Try again later.", "Try again", "update")
         assertStep(
             failed(UpdateFailure.WrongFile),
             "Couldn't download the update. Try again later. If it keeps happening, report code update-file.",
+            "Try again", "update",
         )
         assertStep(
             failed(UpdateFailure.NoSpace(39_500_000)),
@@ -152,9 +154,10 @@ class DatabaseErrorScreenTest {
         assertStep(UpdateState(isNewest = true), code)
         val states = listOf(
             Triple(UpdateState(UpdateStatus.Available(release)), "Update", "update") to
-                "Close and reopen the app. If that doesn't help, update to 0.5.0 (33\u00A0MB).",
+                "Close and reopen the app. If that doesn't help, update to 0.5.0 (33.0\u00A0MB).",
             Triple(UpdateState(UpdateStatus.Downloading(release)), "Cancel", "cancel") to "Downloading update",
             Triple(UpdateState(UpdateStatus.Ready(release)), "Install", "install") to "Version 0.5.0 is ready to install.",
+            Triple(failed(UpdateFailure.Service), "Try again", "update") to "Couldn't download the update. Try again later.",
         )
         states.forEach { (state, line) ->
             assertStep(state.first, line, state.second, state.third)
@@ -193,7 +196,7 @@ class DatabaseErrorScreenTest {
         canInstall = false
         setScreen(failure = null)
         assertStep(UpdateState(UpdateStatus.Ready(release)), "Version 0.5.0 is ready to install.", "Install")
-        assertStep(UpdateState(UpdateStatus.Available(release)), "Version 0.5.0 (33\u00A0MB) may fix it. If it doesn't, report code db-unusable.", "Update", "update")
+        assertStep(UpdateState(UpdateStatus.Available(release)), "Version 0.5.0 (33.0\u00A0MB) may fix it. If it doesn't, report code db-unusable.", "Update", "update")
     }
 
     @Test

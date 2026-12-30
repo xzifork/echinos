@@ -78,17 +78,13 @@ val UpdateStatus.button: UpdateButton?
         UpdateStatus.None -> null
         is UpdateStatus.Available -> UpdateButton.UPDATE
         is UpdateStatus.Downloading -> UpdateButton.CANCEL
-        is UpdateStatus.Failed -> when (reason) {
-            UpdateFailure.NoInternet, is UpdateFailure.NoSpace -> UpdateButton.TRY_AGAIN
-            // Trying again at once would not help.
-            UpdateFailure.Service, UpdateFailure.WrongFile -> null
-        }
+        is UpdateStatus.Failed -> UpdateButton.TRY_AGAIN
         is UpdateStatus.Ready, is UpdateStatus.NotUpdated -> UpdateButton.INSTALL
     }
 
 /** @param canInstall false while a receipt is being saved or an export or import runs: installing closes the app. */
 fun UpdateState.isButtonEnabled(canInstall: Boolean): Boolean =
-    !isChecking && (canInstall || status.button != UpdateButton.INSTALL)
+    !isAskedBeforeInstall && (canInstall || status.button != UpdateButton.INSTALL)
 
 /** GitHub is asked after a tap on "Install", for a few seconds. */
 val UpdateState.isAskedBeforeInstall: Boolean
@@ -133,13 +129,13 @@ fun updateAdvice(reason: UpdateFailure): String = when (reason) {
     is UpdateFailure.NoSpace -> stringResource(R.string.update_no_space, spaceToFree(LocalContext.current, reason.bytesToFree))
 }
 
-/** "12 MB of 33 MB", or null until the first bytes arrive. */
+/** "1.2 MB of 5.6 MB", or null until the first bytes arrive. */
 @Composable
 fun updateProgress(status: UpdateStatus.Downloading): String? = status.bytes?.let {
     stringResource(R.string.backup_progress_size, fileSize(LocalContext.current, it), releaseSize(status.release))
 }
 
-/** "0.5.0 (33 MB)". */
+/** "0.5.0 (5.6 MB)". */
 @Composable
 fun versionAndSize(release: AppRelease): String =
     stringResource(R.string.update_version_size, release.version, releaseSize(release))
@@ -214,6 +210,9 @@ fun UpdateCard(state: UpdateState, canInstall: Boolean, actions: UpdateActions, 
         progress = downloading?.let { CardProgress(it.bytes?.toFloat()?.div(it.release.bytes)) }
             ?: CardProgress(null).takeIf { state.isAskedBeforeInstall },
         onDismiss = actions.onCloseCard.takeIf { downloading == null },
-        button = updateButton(state, canInstall, actions, size = AppButtonSize.Small),
+        // Trying again at once would not help after these; later the menu's "Update" does.
+        button = updateButton(state, canInstall, actions, size = AppButtonSize.Small).takeUnless {
+            status is UpdateStatus.Failed && (status.reason == UpdateFailure.Service || status.reason == UpdateFailure.WrongFile)
+        },
     )
 }

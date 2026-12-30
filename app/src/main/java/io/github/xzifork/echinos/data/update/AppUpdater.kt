@@ -26,8 +26,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * it to Android's installer (docs/CONSTRAINTS.md, rules 1 and 2).
  *
  * - It starts nothing by itself: [MainActivity][io.github.xzifork.echinos.MainActivity] calls [onStart], [onResume],
- *   [onPause] and [onStop], so without the app's screen only Android's download goes on. It needs no database, and opening the receipts
- *   never waits for it.
+ *   [onPause] and [onStop], so without the app's screen only Android's download goes on. It needs no database, and
+ *   opening the receipts never waits for it.
  * - Every download and every installation starts with a tap, and both ask GitHub first, so a withdrawn version is never
  *   knowingly installed. Any answer that names another version drops the file.
  * - Only a file with the SHA-256 GitHub states is ever offered for installation.
@@ -146,12 +146,15 @@ class AppUpdater(
         }
     }
 
-    /** One of the two screens on which only an update helps came up: it checks by itself, however old the last check is. */
+    /**
+     * One of the two screens on which only an update helps came up: it checks by itself, however old the last check is. An
+     * update already known can be tapped meanwhile, because [update] asks GitHub itself.
+     */
     fun checkForScreen() {
         if (status !is UpdateStatus.None && status !is UpdateStatus.Available) return
         val isBusy = task?.isActive == true
         if (isBusy && taskKind != TaskKind.AUTOMATIC_CHECK) return
-        _state.update { it.copy(isChecking = true, isNewest = false) }
+        _state.update { it.copy(isChecking = status is UpdateStatus.None, isNewest = false) }
         if (!isBusy) checkAutomatically()
     }
 

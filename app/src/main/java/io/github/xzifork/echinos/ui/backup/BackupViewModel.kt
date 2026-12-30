@@ -21,6 +21,7 @@ import io.github.xzifork.echinos.data.archive.ImportRefusal
 import io.github.xzifork.echinos.data.archive.ImportSummary
 import io.github.xzifork.echinos.ui.fileSize
 import io.github.xzifork.echinos.ui.savedState
+import io.github.xzifork.echinos.ui.spaceToFree
 import java.time.Clock
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,6 +104,7 @@ class BackupViewModel(
     private val jobs: ArchiveJobs,
     private val clock: Clock,
     private val formatSize: (Long) -> String,
+    private val formatSpaceToFree: (Long) -> String,
     /** The export time of a file for the preview, for example "5 Dec 2026, 14:03", in the phone's zone. */
     private val formatDate: (Long) -> String,
     savedStateHandle: SavedStateHandle = SavedStateHandle(),
@@ -196,7 +198,7 @@ class BackupViewModel(
         is ArchiveJobState.ImportFinished -> BackupDialogState.ImportDone(state.summary)
         is ArchiveJobState.ImportRefused -> BackupDialogState.ImportError(
             reason = state.reason,
-            amountToFree = if (state.reason == ImportRefusal.NO_SPACE) formatSize(state.bytesToFree) else null,
+            amountToFree = if (state.reason == ImportRefusal.NO_SPACE) formatSpaceToFree(state.bytesToFree) else null,
         )
     }
 
@@ -231,6 +233,7 @@ class BackupViewModel(
                         jobs = container.archiveJobs,
                         clock = container.clock,
                         formatSize = { bytes -> fileSize(appContext, bytes) },
+                        formatSpaceToFree = { bytes -> spaceToFree(appContext, bytes) },
                         // "5 Dec 2026, 14:03" in the phone's zone, locale and 12/24-hour setting.
                         formatDate = { millis ->
                             DateUtils.formatDateTime(
