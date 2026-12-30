@@ -35,7 +35,7 @@ val useCiSigningKey = ciKeystoreFile != null && ciKeyAlias != null && ciPassword
 // build. Local builds: 1 and "dev".
 // Release app: versionCode comes from app/release.properties, which scripts/prepare-release.sh raises by 1 for each
 // release; versionName is the release tag without the "v" (tag v0.1.0 -> "0.1.0"), passed by release.yml through
-// VERSION_RELEASE_TAG. Release builds without a tag (local builds, end-to-end-tests.yml) get "dev".
+// VERSION_RELEASE_TAG; end-to-end-tests.yml passes made-up ones. Release builds without a tag (local builds) get "dev".
 val versionReleaseTag = nonBlankEnv("VERSION_RELEASE_TAG")
 // 2100000000 is Google Play's upper limit for versionCode.
 fun parseVersionCode(value: String, source: String): Int =

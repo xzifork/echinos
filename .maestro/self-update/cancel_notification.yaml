@@ -1,0 +1,26 @@
+# Cancel in Android's notification stops the download.
+appId: io.github.xzifork.echinos
+---
+- extendedWaitUntil:
+    visible: .*Echinos ${VERSION}.*
+    timeout: 30000
+- runFlow:
+    when:
+      notVisible: (?i)Cancel
+    commands:
+      - tapOn: .*Echinos ${VERSION}.*
+- waitForAnimationToEnd
+- takeScreenshot: notification
+# Android 17 sometimes misses the tap.
+- repeat:
+    times: 5
+    while:
+      visible: (?i)Cancel
+    commands:
+      - tapOn: (?i)Cancel
+      - waitForAnimationToEnd
+- pressKey: Back
+- extendedWaitUntil:
+    visible: Update available
+    timeout: 30000
+- takeScreenshot: cancelled

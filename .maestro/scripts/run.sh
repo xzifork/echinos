@@ -5,6 +5,7 @@
 #   use, long, backup  the flows in ../tests with that tag; each starts with an empty app
 #   update             the flows in ../update: over the previous release, uninstalled with the data kept and installed again,
 #                      without Google Play services, to the other build
+#   self-update        the flows in ../self-update: the app finds, downloads and installs an update by itself (self_update.sh)
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Here is what Maestro cannot do: install
 # APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/end-to-end-tests.yml
@@ -98,6 +99,9 @@ fi
 
 if [ "$PART" = update ]; then
   update
+elif [ "$PART" = self-update ]; then
+  . .maestro/scripts/self_update.sh
+  self_update first restart refuse wrong_file internet cancel
 else
   adb install "$APK"
   OLD=app/src/test/resources/archives/receipt-vault-0.3.0.zip

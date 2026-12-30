@@ -1,0 +1,7 @@
+# The internet goes during the download, the user leaves, and Android ends the app.
+appId: io.github.xzifork.echinos
+---
+- runFlow: slow_download.yaml
+- runFlow: lose_internet.yaml
+- pressKey: Home
+- killApp

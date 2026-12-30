@@ -1,0 +1,10 @@
+# The user says no to the installer, and later leaves while it asks; Android ends the app.
+appId: io.github.xzifork.echinos
+---
+- runFlow: download.yaml
+- runFlow: ready.yaml
+- runFlow: install.yaml
+- runFlow: cancel_installer.yaml
+- runFlow: install.yaml
+- pressKey: Home
+- killApp

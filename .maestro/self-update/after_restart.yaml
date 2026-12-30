@@ -1,0 +1,6 @@
+# After a restart of the phone it is still ready.
+appId: io.github.xzifork.echinos
+---
+- launchApp
+- runFlow: ready.yaml
+- runFlow: install.yaml
