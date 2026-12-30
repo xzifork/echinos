@@ -13,8 +13,8 @@ plugins {
 
 // Fixed signing key for CI APKs and releases.
 // Android only installs an update over an app signed with the same key; a different key forces an
-// uninstall, which deletes all receipts. CI therefore signs every APK with one fixed key that it
-// receives from GitHub Secrets through these three environment variables. The key itself is never
+// uninstall, which deletes all receipts. CI therefore signs every APK it publishes with one fixed
+// key that it receives from GitHub Secrets through these three environment variables. The key itself is never
 // committed. Local builds and tests do not set them and fall back to the committed, public
 // app/debug.keystore. Blank values count as unset, because GitHub Actions expands a missing secret
 // to an empty string; CI then fails its certificate check instead of publishing a debug-signed APK.
