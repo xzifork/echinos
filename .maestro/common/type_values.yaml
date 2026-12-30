@@ -4,7 +4,10 @@ appId: io.github.xzifork.echinos
 - tapOn:
     text: .*, 1 page.*
     index: 0
-- tapOn: Edit
+- runFlow:
+    file: open_editor.yaml
+    env:
+      SCREENSHOT: first
 - tapOn: Merchant
 - eraseText
 - inputText: Shop A
@@ -13,7 +16,10 @@ appId: io.github.xzifork.echinos
 - tapOn:
     text: (?!Shop A).*, 1 page.*
     index: 0
-- tapOn: Edit
+- runFlow:
+    file: open_editor.yaml
+    env:
+      SCREENSHOT: second
 - tapOn: Merchant
 - eraseText
 - inputText: Shop B
