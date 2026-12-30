@@ -19,7 +19,7 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/set-up-build
       - name: Run the tests
-        run: ./gradlew testStandardDebugUnitTest --tests '*ScreenshotTest' --build-cache --stacktrace
+        run: ./gradlew testStandardDebugUnitTest --tests '*ScreenshotTest' --stacktrace
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v7

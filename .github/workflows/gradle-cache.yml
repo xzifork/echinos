@@ -1,7 +1,7 @@
 name: Gradle cache
 
-# Builds what the workflows of ci.yml build and downloads what they need, so that pull requests start from it. Tests nothing:
-# the pull request did. Only this workflow writes the cache.
+# Downloads and unpacks the libraries and tools that the workflows of ci.yml need, by building what they build, so that pull
+# requests start from them. Tests nothing: the pull request did. Only this workflow writes the cache.
 on:
   push:
     branches: [main]
@@ -30,4 +30,4 @@ jobs:
         run: >-
           ./gradlew assembleStandardDebug assembleRelease lintStandardDebug
           testStandardDebugUnitTest --tests '*ManifestPermissionsTest'
-          testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest' --build-cache --stacktrace
+          testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest' --stacktrace
