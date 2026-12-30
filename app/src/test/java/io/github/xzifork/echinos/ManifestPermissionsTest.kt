@@ -36,6 +36,7 @@ class ManifestPermissionsTest {
      */
     @Test
     fun requestsOnlyAllowlistedPermissions() {
+        assertTrue(context.packageName.isNotEmpty())
         val allowed = setOf("${context.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION")
         val unexpected = requestedPermissions().filterNot { it in allowed }
         assertTrue(

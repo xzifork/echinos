@@ -35,3 +35,8 @@ runs:
         "$SDKMANAGER" "platforms;android-37.2" "build-tools;$BUILD_TOOLS" > /dev/null
         # For scripts/check-apk.sh.
         echo "$ANDROID_HOME/build-tools/$BUILD_TOOLS" >> "$GITHUB_PATH"
+    - name: Block every host with dependencies
+      shell: bash
+      run: |
+        for H in repo.maven.apache.org repo1.maven.org dl.google.com maven.google.com plugins.gradle.org plugins-artifacts.gradle.org services.gradle.org downloads.gradle.org jcenter.bintray.com; do echo "127.0.0.1 $H"; done | sudo tee -a /etc/hosts
+        ! curl -sSf -m 5 https://repo.maven.apache.org/maven2/ > /dev/null
