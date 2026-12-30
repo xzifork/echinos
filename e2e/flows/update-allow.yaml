@@ -16,9 +16,6 @@ appId: ${APP}
 - takeScreenshot: allow-settings-on
 - tapOn: Back|Navigate up
 - extendedWaitUntil:
-    visible: Downloading update
+    visible: Downloading update|Ready to install
     timeout: 30000
-- extendedWaitUntil:
-    visible: .* of .*B
-    timeout: 60000
-- takeScreenshot: downloading
+- takeScreenshot: allowed

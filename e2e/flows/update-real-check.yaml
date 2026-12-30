@@ -3,7 +3,7 @@ appId: ${APP}
 ---
 - launchApp
 - waitForAnimationToEnd
-- tapOn: More options
+- tapOn: More options.*
 - tapOn: Check for updates
 - extendedWaitUntil:
     visible: Couldn't check for updates

@@ -217,9 +217,8 @@ start_github() {
 trust_github() {
   local NAME
   NAME="$(openssl x509 -subject_hash_old -noout -in "$UPDATES/ca.pem").0"
-  adb root
-  sleep 2
-  timeout 60 adb wait-for-device
+  # adb loses the emulator while it starts anew as root.
+  timeout 90 bash -c 'until adb root && sleep 2 && [ "$(adb shell id -u)" = 0 ]; do sleep 1; done' 2> /dev/null
   adb push "$UPDATES/ca.pem" "/data/local/tmp/$NAME"
   adb push "$HERE/trust.sh" /data/local/tmp/trust.sh
   adb shell sh /data/local/tmp/trust.sh "/data/local/tmp/$NAME"
@@ -277,7 +276,7 @@ first() {
 
 # The next update, with a restart of the phone before it, and Android ends the app while the installer asks.
 restart() {
-  flow update-by-hand VERSION=0.5.0
+  flow update-get VERSION=0.5.0
   flow update-ready STEP=restart
   adb logcat -d > "$OUT/logcat-before-restart.txt"
   adb reboot
@@ -298,7 +297,7 @@ restart() {
 internet() {
   local LINES
   github rate=40000
-  flow update-by-hand VERSION=0.5.0
+  flow update-get VERSION=0.5.0
   flow update-no-internet
   flow update-leave
   if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
@@ -320,14 +319,14 @@ internet() {
 # Cancel in Android's notification.
 cancel() {
   github rate=50000
-  flow update-by-hand VERSION=0.5.0
+  flow update-get VERSION=0.5.0
   adb shell cmd statusbar expand-notifications
   flow update-notification-cancel VERSION=0.5.0
 }
 
 # The user says no to the installer, and later leaves while it asks.
 refuse() {
-  flow update-by-hand VERSION=0.5.0
+  flow update-get VERSION=0.5.0
   flow update-ready STEP=refuse
   flow update-install STEP=refuse
   flow update-refuse
@@ -344,7 +343,7 @@ refuse() {
 # A file with another key, and one that is not what GitHub says.
 wrong() {
   github file=other-key.apk
-  flow update-by-hand VERSION=0.5.0
+  flow update-get VERSION=0.5.0
   flow update-ready STEP=other-key
   flow update-other-key
   github file=Echinos-0.5.0.apk damaged=1
@@ -364,7 +363,7 @@ real() {
   flow update-real-check
   github real=github.com,release-assets.githubusercontent.com version=0.7.0 "file=$FILE" \
     "url=https://github.com/$GITHUB_REPOSITORY/releases/download/v0.3.0/$FILE"
-  flow update-by-hand VERSION=0.7.0
+  flow update-get VERSION=0.7.0
   flow update-ready STEP=real
 }
 

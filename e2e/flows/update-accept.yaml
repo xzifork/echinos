@@ -1,16 +1,12 @@
-# Yes to the installer, and Open (Android 17 opens the app by itself): the new version has the receipts, and the card is gone.
+# Yes to the installer, and Open: the new version has the receipts, and the card is gone.
 appId: ${APP}
 ---
 - tapOn: (?i)Install|Update
 - extendedWaitUntil:
-    visible: App installed.*|Shop A, .*, 1 page.*
+    visible: App (installed|updated).*
     timeout: 90000
 - takeScreenshot: installed-${STEP}
-- runFlow:
-    when:
-      visible: App installed.*
-    commands:
-      - tapOn: (?i)Open
+- tapOn: (?i)Open
 - extendedWaitUntil:
     visible: Shop A, .*, 1 page.*
     timeout: 60000

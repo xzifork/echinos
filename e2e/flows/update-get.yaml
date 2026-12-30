@@ -1,0 +1,13 @@
+# The app finds the update, and Update in the menu downloads it.
+appId: ${APP}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: More options, update available
+    timeout: 60000
+- tapOn: More options.*
+- assertVisible: ${VERSION}.*
+- tapOn: Update
+- extendedWaitUntil:
+    visible: Downloading update|Ready to install
+    timeout: 30000
