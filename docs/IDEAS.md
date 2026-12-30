@@ -58,7 +58,6 @@ Option 3 needs network access, which would require changing the rule that the ne
 
 - Formerly step ④d, removed from the roadmap on 2026-12-02: add, delete and reorder the pages of a saved receipt.
 - A full version history, so any edit can be rolled back.
-- Open question: once pages can be added to a saved receipt, a receipt can mix scanned and imported pages added at different times; how should the receipt screen show source and times (for example per page)? Today both are receipt-level.
 - Constraint should it ever be planned: a page file never changes for its page id (an edited or replaced page gets a new id), because ④'s leftover rule depends on it (the repair rule was removed with the add-only import, 2026-12-05).
 
 ### Scanning without Google services (not decided)
