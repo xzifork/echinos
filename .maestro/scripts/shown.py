@@ -14,7 +14,7 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 
 # By the end of the screenshot's name: how large the photo is shown, and from where in the photo on.
-VIEWS = {"scrolled": (1, 0.5), "zoomed": (2.5, 0.5), "shared": (0.709, 0)}
+VIEWS = {"scrolled": (1, 0.5), "zoomed": (2.5, 0.5), "shared": (0.75, 0)}
 
 
 def difference(screenshot, photo, zoom, start):

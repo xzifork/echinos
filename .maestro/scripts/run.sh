@@ -67,9 +67,10 @@ update() {
   maestro_test .maestro/common/check_receipts.yaml
 
   adb shell pm disable-user --user 0 com.google.android.gms
-  # Without Chrome's welcome screens, which hide the page's address.
+  # Without Chrome's welcome screens and its question about notifications (not on Android 11), which hide the page's address.
   adb shell am set-debug-app --persistent com.android.chrome
   adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line'
+  adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS || true
   maestro_test .maestro/update/without_play_services.yaml
   adb shell pm enable com.google.android.gms
   if [ "$READS" = yes ]; then
