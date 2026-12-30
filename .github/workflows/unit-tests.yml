@@ -1,0 +1,34 @@
+name: Unit tests
+
+# Every test but the screenshot tests, for the standard build; for noGooglePlay only what its manifest asks for.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+      - name: Set up the build
+        uses: ./.github/actions/set-up-build
+      - name: Run the tests
+        run: >-
+          ./gradlew testStandardDebugUnitTest
+          testNoGooglePlayDebugUnitTest --tests '*ManifestPermissionsTest'
+          -PwithoutScreenshotTests --build-cache --stacktrace
+      - name: Upload the reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-test-reports
+          path: |
+            app/build/reports/tests/
+            app/build/test-results/
+          retention-days: 5

@@ -45,10 +45,7 @@ If the SDK cannot be installed, rely on GitHub Actions results and confirm CI is
 
 ## Running a part of CI
 
-While working on a change, run on GitHub's machines only what it needs:
-
-- end-to-end tests: `gh workflow run end-to-end.yml --ref <branch> -f part=update -f android=11` (without a choice: everything)
-- debug app with its unit and screenshot tests: `gh workflow run debug-app.yml --ref <branch>`
+Each part of CI also runs alone on GitHub's machines, for example `gh workflow run unit-tests.yml --ref <branch>`; `screenshot-tests.yml`, `debug-app.yml` (the APK for the phone) and `end-to-end-tests.yml` start the same way. The last one also takes a part and an Android, for example `-f part=update -f android=11` (without them: everything). GitHub starts a new workflow file by hand only once it is on `main`.
 
 ## Testing how receipts are read
 
