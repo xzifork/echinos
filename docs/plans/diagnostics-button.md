@@ -84,7 +84,8 @@ After `feat/no-hidden-receipt-details`:
 - **AgentMail** (terms, documentation): the clauses above; forwarding can be set for a single mailbox but not for certain mails only; it keeps text and attachments, needs a confirmed address, and leaves a copy as a sent mail; no size limit is stated for incoming or forwarded mail; the free plan has 3 GB; deleting is permanent, with nothing said about backups.
 - **Article 13** (read): instead of a period, the criteria for it are enough, and recipients can be named by category. "Can stay longer" is weak, but a promise would depend on you clearing your mailbox.
 - **Mail limits**: only Gmail's 25 MB is from its own help page. A mail makes pictures about a third larger.
-- **Not checked**: any mail app on a phone, the mailbox and the forwarding themselves, and the legal side by a lawyer.
+- **The hand-over** (tried in emulators with Android 11, 14 and 17): a small mail app with the filters of a real one gets the address, the subject, the text and every file, byte for byte, and can still read them when the app no longer runs. Gmail opens too, but without an account it shows only its welcome page.
+- **Not checked**: a mail app with an account on a phone, the mailbox and the forwarding themselves, and the legal side by a lawyer.
 
 ## Tests
 

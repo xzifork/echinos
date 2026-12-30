@@ -1,9 +1,0 @@
-appId: ${APP}
----
-- tapOn: Report mistake
-- tapOn: Open mail app
-- extendedWaitUntil:
-    notVisible: Report mistake|Preparing report…
-    timeout: 90000
-- waitForAnimationToEnd
-- takeScreenshot: ${NAME}

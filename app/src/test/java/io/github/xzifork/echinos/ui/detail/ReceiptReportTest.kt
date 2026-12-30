@@ -35,6 +35,7 @@ import io.github.xzifork.echinos.data.ReceiptRepository
 import io.github.xzifork.echinos.data.ReceiptSource
 import io.github.xzifork.echinos.data.ReceiptStager
 import io.github.xzifork.echinos.data.ReceiptWithPages
+import io.github.xzifork.echinos.data.TrashedRef
 import io.github.xzifork.echinos.data.extraction.ReceiptRules
 import io.github.xzifork.echinos.testutil.clearFileProviderRootCache
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
@@ -167,8 +168,13 @@ class ReceiptReportTest {
     }
 
     /** An app with the filters real mail apps have: a mail address without a type, and files of every type. */
-    private fun installMailApp(name: String = "mail", takesAddress: Boolean = true, takesFiles: Boolean = true) {
-        val component = ComponentName("com.example.$name", "com.example.$name.Compose")
+    private fun installMailApp(
+        name: String = "mail",
+        takesAddress: Boolean = true,
+        takesFiles: Boolean = true,
+        activity: String = "Compose",
+    ) {
+        val component = ComponentName("com.example.$name", "com.example.$name.$activity")
         fun filter(action: String, data: IntentFilter.() -> Unit) = shadowOf(context.packageManager).addIntentFilterForActivity(
             component,
             IntentFilter(action).apply {
@@ -232,6 +238,7 @@ class ReceiptReportTest {
 
     @Test
     fun theMail_opensTheOneMailApp_withTheTextTheStoredPicturesAndTheFile() {
+        installMailApp(takesAddress = false, activity = "AttachToChat")
         installMailApp()
         installMailApp("notes", takesAddress = false)
         val saved = save(pages = 2)
@@ -240,7 +247,7 @@ class ReceiptReportTest {
         val mail = openMailApp()
 
         assertEquals(Intent.ACTION_SEND_MULTIPLE, mail.action)
-        assertEquals("com.example.mail", mail.`package`)
+        assertEquals(ComponentName("com.example.mail", "com.example.mail.Compose"), mail.component)
         assertOpensAndLendsItsFiles(mail)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
         assertEquals("Misread receipt, Echinos Debug $version", mail.getStringExtra(Intent.EXTRA_SUBJECT))
@@ -280,6 +287,18 @@ class ReceiptReportTest {
             assertOpensAndLendsItsFiles(mail)
             assertEquals(2, mail.streams().size)
         }
+    }
+
+    @Test
+    fun aMailApp_thatTakesFilesInAnotherActivity_isOpenedToo() {
+        installMailApp(takesFiles = false)
+        installMailApp(takesAddress = false, activity = "Attach")
+        show(viewModel(save().id))
+
+        val mail = openMailApp()
+
+        assertEquals("com.example.mail", mail.`package`)
+        assertEquals("com.example.mail.Attach", mail.resolveActivity(context.packageManager)!!.className)
     }
 
     @Test
@@ -347,6 +366,25 @@ class ReceiptReportTest {
 
         assertTrue(isShown(ReceiptDetailTestTags.REPORT_LINE))
         assertFalse(viewModel.reporting.isActive)
+    }
+
+    @Test
+    fun aReportedReceipt_thatWasDeletedAndComesBackFromABackup_isNotOfferedAgain() {
+        val saved = save()
+        AppPreferences(context).setReported(saved.uuid, true)
+        runBlocking {
+            repository.moveToTrash(saved.id)
+            val deletedAt = database.findReceiptByUuid(saved.uuid)!!.deletedAt!!
+            repository.deletePermanently(listOf(TrashedRef(saved.id, deletedAt)))
+        }
+        assertNull(database.findReceiptByUuid(saved.uuid))
+        val back = save()
+        assertTrue(files.receiptDir(back.uuid).renameTo(files.receiptDir(saved.uuid)))
+        database.openHelper.writableDatabase.execSQL("UPDATE receipts SET uuid = '${saved.uuid}' WHERE id = ${back.id}")
+
+        show(viewModel(back.id))
+
+        assertFalse(isShown(ReceiptDetailTestTags.REPORT_LINE))
     }
 
     @Test

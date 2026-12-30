@@ -1,6 +1,0 @@
-appId: ${APP}
----
-- launchApp:
-    stopApp: false
-- waitForAnimationToEnd
-- takeScreenshot: ${NAME}
