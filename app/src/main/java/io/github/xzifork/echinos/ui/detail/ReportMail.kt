@@ -1,5 +1,6 @@
 package io.github.xzifork.echinos.ui.detail
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -21,28 +22,48 @@ object ReportMailRequest {
 
     const val ADDRESS = "echinos@agentmail.to"
 
-    /** What only mail apps answer to. */
-    private fun mailApps(): Intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
-
-    fun hasMailApp(context: Context): Boolean =
-        context.packageManager.queryIntentActivities(mailApps(), PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()
+    /** Whether the user has a mail app that [intent] can open. */
+    fun hasMailApp(context: Context): Boolean = toMailApps(context, sendIntent()).isNotEmpty()
 
     /**
-     * `ACTION_SEND_MULTIPLE`, because `ACTION_SENDTO` has no attachments; its selector offers it to mail apps only. The
-     * pictures go as with Share ([ShareRequest]), and the text file the same way, both read only.
+     * Opens the user's mail app, or Android's list of them when there are several. The pictures go as with Share
+     * ([ShareRequest]), and the text file the same way, both read only.
+     *
+     * @throws ActivityNotFoundException when there is no mail app any more.
      */
     fun intent(context: Context, mail: ReportMail): Intent {
         val file = FileProvider.getUriForFile(context, ReportFileProvider.authority(context), mail.file)
-        return Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-            selector = mailApps()
-            type = "*/*"
+        val uris = ShareRequest.pageUris(context, mail.pages) + file
+        val send = sendIntent().apply {
             putExtra(Intent.EXTRA_EMAIL, arrayOf(ADDRESS))
             putExtra(Intent.EXTRA_SUBJECT, subject(context))
             putExtra(Intent.EXTRA_TEXT, text(context, mail.mistakes))
-            val uris = ShareRequest.pageUris(context, mail.pages) + file
             putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
             ShareRequest.lend(this, uris, mail.pages.map { it.mimeType } + ReportFileProvider.MIME_TYPE)
         }
+        val toApps = toMailApps(context, send)
+        val first = toApps.firstOrNull() ?: throw ActivityNotFoundException("No mail app takes attachments")
+        if (toApps.size == 1) return first
+        // Not EXTRA_INITIAL_INTENTS, of which Android shows only two.
+        return Intent.createChooser(first, null).putExtra(Intent.EXTRA_ALTERNATE_INTENTS, toApps.drop(1).toTypedArray())
+    }
+
+    /** With a type, because mail apps answer to it only then. */
+    private fun sendIntent(): Intent = Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*")
+
+    /**
+     * [send], addressed to each mail app that takes it: `ACTION_SENDTO` finds the mail apps, but carries no attachments;
+     * `ACTION_SEND_MULTIPLE` carries them, but other apps answer to it, too. Both in one intent, one as the other's
+     * selector, find no app: Android then compares the mail filter with the type as well.
+     */
+    private fun toMailApps(context: Context, send: Intent): List<Intent> {
+        val packageManager = context.packageManager
+        return packageManager
+            .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), PackageManager.MATCH_DEFAULT_ONLY)
+            .map { it.activityInfo.packageName }
+            .distinct()
+            .map { Intent(send).setPackage(it) }
+            .filter { it.resolveActivity(packageManager) != null }
     }
 
     private fun subject(context: Context): String = context.getString(

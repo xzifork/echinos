@@ -166,18 +166,19 @@ class ReceiptReportTest {
         return viewModel
     }
 
-    private fun installMailApp() {
-        val component = ComponentName("com.example.mail", "com.example.mail.Compose")
-        shadowOf(context.packageManager).apply {
-            addActivityIfNotPresent(component)
-            addIntentFilterForActivity(
-                component,
-                IntentFilter(Intent.ACTION_SENDTO).apply {
-                    addCategory(Intent.CATEGORY_DEFAULT)
-                    addDataScheme("mailto")
-                },
-            )
-        }
+    /** An app with the filters real mail apps have: a mail address without a type, and files of every type. */
+    private fun installMailApp(name: String = "mail", takesAddress: Boolean = true, takesFiles: Boolean = true) {
+        val component = ComponentName("com.example.$name", "com.example.$name.Compose")
+        fun filter(action: String, data: IntentFilter.() -> Unit) = shadowOf(context.packageManager).addIntentFilterForActivity(
+            component,
+            IntentFilter(action).apply {
+                addCategory(Intent.CATEGORY_DEFAULT)
+                data()
+            },
+        )
+        shadowOf(context.packageManager).addActivityIfNotPresent(component)
+        if (takesAddress) filter(Intent.ACTION_SENDTO) { addDataScheme("mailto") }
+        if (takesFiles) filter(Intent.ACTION_SEND_MULTIPLE) { addDataType("*/*") }
     }
 
     private fun waitFor(tag: String) = composeRule.waitUntilExactlyOneExists(hasTestTag(tag), timeoutMillis = 10_000)
@@ -221,26 +222,32 @@ class ReceiptReportTest {
 
     // --- What the mail app gets ---
 
+    private fun assertOpensAndLendsItsFiles(mail: Intent) {
+        assertNotNull("Android finds the app", mail.resolveActivity(context.packageManager))
+        assertEquals(listOf("echinos@agentmail.to"), mail.getStringArrayExtra(Intent.EXTRA_EMAIL)!!.toList())
+        assertEquals("Read only", Intent.FLAG_GRANT_READ_URI_PERMISSION, mail.flags)
+        val lent = mail.clipData!!
+        assertEquals("Every URI is lent", mail.streams(), (0 until lent.itemCount).map { lent.getItemAt(it).uri })
+    }
+
     @Test
-    fun theMail_goesToMailAppsOnly_withTheTextTheStoredPicturesAndTheFile() {
+    fun theMail_opensTheOneMailApp_withTheTextTheStoredPicturesAndTheFile() {
         installMailApp()
+        installMailApp("notes", takesAddress = false)
         val saved = save(pages = 2)
         show(viewModel(saved.id))
 
         val mail = openMailApp()
 
         assertEquals(Intent.ACTION_SEND_MULTIPLE, mail.action)
-        assertEquals(Intent.ACTION_SENDTO, mail.selector!!.action)
-        assertEquals(Uri.parse("mailto:"), mail.selector!!.data)
-        assertEquals("Read only", Intent.FLAG_GRANT_READ_URI_PERMISSION, mail.flags)
-        assertEquals(listOf("echinos@agentmail.to"), mail.getStringArrayExtra(Intent.EXTRA_EMAIL)!!.toList())
+        assertEquals("com.example.mail", mail.`package`)
+        assertOpensAndLendsItsFiles(mail)
         val version = context.packageManager.getPackageInfo(context.packageName, 0).versionName
         assertEquals("Misread receipt, Echinos Debug $version", mail.getStringExtra(Intent.EXTRA_SUBJECT))
         val text = mail.getStringExtra(Intent.EXTRA_TEXT)!!
         assertTrue(text, text.startsWith("Total: 171.02? → 182.64\n\nYou can add a message here:\n"))
 
         val streams = mail.streams()
-        assertEquals("Every URI is lent", streams, (0 until mail.clipData!!.itemCount).map { mail.clipData!!.getItemAt(it).uri })
         assertEquals(
             listOf("receipt-2026-11-03-1910-page-1-of-2.jpg", "receipt-2026-11-03-1910-page-2-of-2.jpg", "receipt-2026-11-03-1910.txt"),
             streams.map(::nameOf),
@@ -251,6 +258,28 @@ class ReceiptReportTest {
         assertTrue(file, "#V app 40 60 0\nMilk0\u00012.0 2.0 22.0 2.0 22.0 8.0 2.0 8.0\u00010.5\n" in file && "Milk1" in file)
         assertFalse("The note stays on the phone", "secret" in file + text)
         assertFalse("No internal numbers", saved.uuid in file)
+    }
+
+    @Test
+    fun severalMailApps_areOfferedInAndroidsList_andOnlyThey() {
+        installMailApp("one")
+        installMailApp("two")
+        installMailApp("three")
+        installMailApp("notes", takesAddress = false)
+        installMailApp("addresses", takesFiles = false)
+        show(viewModel(save().id))
+
+        val list = openMailApp()
+
+        assertEquals(Intent.ACTION_CHOOSER, list.action)
+        val mails = listOf(list.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!) +
+            list.getParcelableArrayExtra(Intent.EXTRA_ALTERNATE_INTENTS, Intent::class.java)!!
+        assertEquals(setOf("com.example.one", "com.example.two", "com.example.three"), mails.map { it.`package` }.toSet())
+        assertEquals(3, mails.size)
+        mails.forEach { mail ->
+            assertOpensAndLendsItsFiles(mail)
+            assertEquals(2, mail.streams().size)
+        }
     }
 
     @Test
@@ -340,7 +369,9 @@ class ReceiptReportTest {
     // --- When it can't be done ---
 
     @Test
-    fun withoutAMailApp_theTapSaysSo_andAsksNothing() {
+    fun withoutAMailAppThatTakesFiles_theTapSaysSo_andAsksNothing() {
+        installMailApp(takesFiles = false)
+        installMailApp("notes", takesAddress = false)
         show(viewModel(save().id))
 
         tap(ReceiptDetailTestTags.REPORT)

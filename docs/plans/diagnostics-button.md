@@ -11,8 +11,8 @@ Numbers in brackets are the drawings in `diagnostics-button/`, light and dark; 0
 - **Not offered** when a shop name differs only in capitals, spaces or punctuation, when only the currency changed, in the trash, or until the app has finished reading the receipt.
 - **The question (03)** says what is sent, with the number of pages if there are several. **Who sees it** opens a web page; the question is still open when the user comes back.
 - **"Open mail app"** first shows "Preparing report…" with Cancel, the same small window as when an import file is read, because the app reads the pages once more to get the place of every word. On the lab's slow emulator that took less than 6 seconds for half of the photos and more than 16 for one in ten; not measured on a phone.
-- **The mail (04; every mail app looks different)** goes to `echinos@agentmail.to`: a subject that starts with "Misread receipt", a short text, the pictures and one text file. The user can read, change or remove everything before sending. Afterwards the app says nothing.
-- **When it can't be done**: on a phone without a mail app, the tap on "Report mistake" says so instead of asking (05). Otherwise: "Couldn't open the mail app." Without a browser: "No app can open web pages."
+- **The mail (04; every mail app looks different)** goes to `echinos@agentmail.to`: a subject that starts with "Misread receipt", a short text, the pictures and one text file. The user can read, change or remove everything before sending. Afterwards the app says nothing. With several mail apps, Android's own list asks which one.
+- **When it can't be done**: on a phone without a mail app that takes attachments, the tap on "Report mistake" says so instead of asking (05). Otherwise: "Couldn't open the mail app." Without a browser: "No app can open web pages."
 
 | In the mail | Not in the mail |
 |---|---|
@@ -71,7 +71,7 @@ A new page in the root of the repository, linked from the README. The app opens 
 
 After `feat/no-hidden-receipt-details`:
 
-1. **The hand-over**, then the owner's only phone test, because mail apps differ in what they accept. It offers mail apps only; the manifest names them so that the app can see whether there is one, which is no permission. **Fallback**: Android's share sheet, as FairScan does, where the user picks the mail app; other apps then show up too.
+1. **The hand-over**, then the owner's only phone test, because mail apps differ in what they accept. It offers mail apps only: the app looks for the apps that answer to a mail address and addresses the mail with its attachments to those that take it. One opens directly; several are offered in Android's own list. The manifest names mail apps so that the app can see them, which is no permission. **Fallback**: Android's share sheet, as FairScan does, where the user picks the mail app; other apps then show up too.
 2. **The mailbox, once**: `echinos@agentmail.to` exists. Forwarding is set up through AgentMail's API, because the connector has no tool for it. Then the coordinator tries it with test mails: one near 20 MB is forwarded, spam and unverified mail can be seen (a missing permission gives no error), an attachment can be read, a mail deleted. These come from another address, because AgentMail does not forward what the owner's own mailbox sent.
 3. The rest. `lab/Bench.kt` learns several pages in one file and the day of the scan. Before release: whether AgentMail and Anthropic are certified for the EU, for `PRIVACY.md`. `docs/DECISIONS.md`, `docs/IDEAS.md` and `README.md` are updated.
 
@@ -80,7 +80,7 @@ After `feat/no-hidden-receipt-details`:
 - **Why the words**: `LineReconstruction` uses each word's corners and drops them; the database holds only the finished rows. We can't easily make them again from the picture: the lab's emulator runs on public GitHub machines, where reports must never go.
 - **The file** is plain text: the versions, the database rows as JSON, then each page in the lab's `.words` format, so `lab/run.sh` can run it. Tried: with a small change to `lab/Bench.kt`, one file with two pages gives the same rows as today's two files, and today's files give the same result as before. In 869 lab photos the words of a page mostly take 6 KB, at most 32 KB.
 - **The picture is needed**: many of the 495 wrong totals in `lab/RESULTS.md` come from print that was misread or not read at all.
-- **Others** (code read): FairScan, NewPipe and the library ACRA hand reports to the mail app too.
+- **Others** (code read): FairScan, NewPipe and the library ACRA hand reports to the mail app too. The hand-over follows ACRA's: one intent that carries the attachments and is limited to mail apps by a selector finds none, because Android then compares the mail apps' address filter with the type of the attachments.
 - **AgentMail** (terms, documentation): the clauses above; forwarding can be set for a single mailbox but not for certain mails only; it keeps text and attachments, needs a confirmed address, and leaves a copy as a sent mail; no size limit is stated for incoming or forwarded mail; the free plan has 3 GB; deleting is permanent, with nothing said about backups.
 - **Article 13** (read): instead of a period, the criteria for it are enough, and recipients can be named by category. "Can stay longer" is weak, but a promise would depend on you clearing your mailbox.
 - **Mail limits**: only Gmail's 25 MB is from its own help page. A mail makes pictures about a third larger.
