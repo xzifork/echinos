@@ -43,7 +43,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      actions: read
+      checks: read
     outputs:
       apk: ${{ steps.apk.outputs.name }}
       apk-sha256: ${{ steps.apk.outputs.sha256 }}
@@ -72,19 +72,20 @@ jobs:
           fi
           echo "Releasing main's head $GITHUB_SHA"
 
-      # All tests, the end-to-end tests with the shrunk app included, run only there. The newest run counts; one that is
-      # still running has no conclusion yet.
+      # All tests, the end-to-end tests with the shrunk app included, run only there. The check is the one the ruleset of main
+      # requires of a pull request; the newest one counts.
       - name: Check CI passed on this commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          CI=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow android-ci.yml --commit "$GITHUB_SHA" --limit 1 \
-            --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')
-          echo "${CI:-No CI run}"
-          if [[ "$CI" != "completed success "* ]]; then
-            echo "::error::CI has not passed on $GITHUB_SHA (${CI:-no run}). Release once it is green."
+          CI=$(gh api --method GET "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs" \
+            -f check_name="Build + unit tests + screenshot tests" -f filter=all \
+            --jq '.check_runs | max_by(.id) | "\(.conclusion) \(.html_url)"')
+          echo "$CI"
+          if [[ "$CI" != "success "* ]]; then
+            echo "::error::CI has not passed on $GITHUB_SHA ($CI). Release once it is green."
             exit 1
           fi
 

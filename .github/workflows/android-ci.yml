@@ -10,9 +10,20 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    # Either one leaves out everything else, the debug app and its tests included. Such a run is not a passed CI: it has no
+    # check with the name of the job "passed".
+    inputs:
+      part:
+        description: "Only this part of the end-to-end tests: use, long, backup or update"
+        type: string
+      api-level:
+        description: "End-to-end tests only on this Android: 30 or 37.2"
+        type: string
+
+run-name: ${{ (inputs.part || inputs.api-level) && format('Only end-to-end tests {0} {1}', inputs.part, inputs.api-level) || '' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.part }}-${{ inputs.api-level }}
   cancel-in-progress: true
 
 permissions:
@@ -28,11 +39,12 @@ env:
   EXPECTED_CERT_SHA256: "49:F0:7E:71:6E:D2:01:96:ED:91:A9:66:40:19:3E:64:ED:1A:66:F3:56:19:7E:52:B3:70:80:93:12:5B:69:07"
 
 jobs:
-  # The ruleset of main requires the check with this name, so this job stands for all the others.
+  # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. GitHub
+  # counts a skipped check as passed, so a run of only some end-to-end tests skips it under another name.
   passed:
-    name: Build + unit tests + screenshot tests
+    name: ${{ (inputs.part || inputs.api-level) && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
     needs: [build, release-apks, end-to-end]
-    if: always()
+    if: always() && !(inputs.part || inputs.api-level)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -45,6 +57,7 @@ jobs:
 
   build:
     name: Debug app, unit and screenshot tests
+    if: ${{ !(inputs.part || inputs.api-level) }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -276,8 +289,9 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;${BUILD_TOOLS}" > /dev/null
+      # With the build cache, what an earlier run built from the same sources is not built again.
       - name: Build release APKs
-        run: ./gradlew assembleRelease --stacktrace
+        run: ./gradlew assembleRelease --build-cache --stacktrace
       # Not an artifact: nobody may install an APK without the fixed key.
       - name: Hand the release APKs to the end-to-end tests
         uses: actions/cache/save@v6
@@ -294,8 +308,8 @@ jobs:
       fail-fast: false
       matrix:
         # minSdk and targetSdk in app/build.gradle.kts.
-        api-level: ["30", "37.2"]
-        part: [use, long, backup, update]
+        api-level: ${{ fromJSON(inputs.api-level && format('["{0}"]', inputs.api-level) || '["30", "37.2"]') }}
+        part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["use", "long", "backup", "update"]') }}
     env:
       MAESTRO_VERSION: 2.14.0
       MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
@@ -331,6 +345,7 @@ jobs:
         env:
           # Only to read the releases.
           GH_TOKEN: ${{ github.token }}
+          PART: ${{ matrix.part }}
         with:
           api-level: ${{ matrix.api-level }}
           target: google_apis
@@ -338,7 +353,7 @@ jobs:
           profile: pixel_6
           cores: 4
           ram-size: 4096M
-          script: .maestro/scripts/run.sh ${{ matrix.part }} out
+          script: .maestro/scripts/run.sh "$PART" out
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7
