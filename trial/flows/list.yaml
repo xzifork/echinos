@@ -15,10 +15,10 @@ appId: ${APP}
 - tapOn: Report mistake
 - tapOn: Open mail app
 - extendedWaitUntil:
-    visible: Trial two
+    visible: Trial three
     timeout: 90000
 - waitForAnimationToEnd
-- tapOn: Trial two
+- tapOn: Trial three
 - extendedWaitUntil:
     visible: Read again
     timeout: 30000

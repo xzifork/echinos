@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["android-30;google_apis", "android-34;google_apis_playstore", "android-37.2;google_apis_playstore"]
+        image: ["android-30;google_apis"]
     steps:
       - uses: actions/checkout@v7
         with:

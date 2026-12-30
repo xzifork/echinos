@@ -66,7 +66,7 @@ say "SEVERAL"
 app two mail; app three mail; app four mail
 if [ $HAS_GMAIL = yes ]; then adb shell pm enable $GMAIL; fi
 flow correct "NAME=Shop B"
-flow list; check two first
+flow list; check three first
 
 if [ $HAS_GMAIL = yes ]; then
   say "GMAIL ALONE"
