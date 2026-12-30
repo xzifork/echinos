@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - tapOn: Photos
 - extendedWaitUntil:
     visible: Recent images|Collections

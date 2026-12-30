@@ -2,8 +2,9 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - tapOn: Search receipts
-- inputText: shop b
+- inputText: typed note
 - assertVisible: Shop B, .*
 - assertNotVisible: Shop A, .*
 - takeScreenshot: search
@@ -23,7 +24,7 @@ appId: ${APP}
 - tapOn: Total
 - tapOn: Currency.*
 - tapOn: More…
-- assertVisible: Euro
+- assertVisible: US Dollar
 - takeScreenshot: currencies
 - tapOn: Back
 - tapOn: Date

@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - assertVisible: Shop A, .*, 1 page.*
 - assertVisible: 'Shop B, .*, 1 page, note: Typed note.*'
 - assertNotVisible: (?!Shop [AB]).*, 1 page.*

@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - assertVisible: No receipts yet
 - tapOn: More options
 - tapOn: Import

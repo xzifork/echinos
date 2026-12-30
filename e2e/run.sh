@@ -121,10 +121,12 @@ move() {
 scan() {
   install "$APKS/standard.apk"
   flow scan || true
-  for i in $(seq 1 8); do
+  for i in $(seq 1 3); do
     adb exec-out screencap -p > "$OUT/scan-$i.png"; adb shell uiautomator dump /sdcard/w.xml > /dev/null 2>&1; adb pull /sdcard/w.xml "$OUT/scan-$i.xml" > /dev/null 2>&1 || true
-    sleep 20
+    sleep 5
   done
+  flow add
+  flow read
 }
 
 # Android 11's emulator cannot run the ARM code of text recognition (its translation aborts), so there the standard build

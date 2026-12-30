@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - tapOn: Shop A, .*
 - tapOn: Share
 - waitForAnimationToEnd

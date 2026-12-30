@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - tapOn:
     text: .*, 1 page.*
     index: 0

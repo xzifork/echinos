@@ -2,6 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
+- waitForAnimationToEnd
 - tapOn: More options
 - tapOn: Export
 - waitForAnimationToEnd
