@@ -74,6 +74,10 @@ class MainActivityUpdateTest {
         @Volatile
         var answer: ReleaseAnswer = ReleaseAnswer.Published(appRelease("0.5.0"))
 
+        /** Runs before GitHub answers, to hold that up. */
+        @Volatile
+        var beforeAnswer: () -> Unit = {}
+
         override fun createContainer(): AppContainer {
             shadowOf(packageManager).getInternalMutablePackageInfo(packageName).versionName = "0.4.0"
             shadowOf(packageManager).setCanRequestPackageInstalls(true)
@@ -82,6 +86,7 @@ class MainActivityUpdateTest {
                 archiveDocuments = docs.documents,
                 askGitHub = {
                     questions.incrementAndGet()
+                    beforeAnswer()
                     answer
                 },
                 updateDownloads = downloads,
@@ -210,6 +215,28 @@ class MainActivityUpdateTest {
         scenario.moveToState(Lifecycle.State.STARTED)
         scenario.moveToState(Lifecycle.State.RESUMED)
         awaitText("Not updated")
+    }
+
+    /** The photo picker slides over the app without stopping it. */
+    @Test
+    fun aTapOnInstall_opensNothing_onceSomethingElseCoversTheApp() {
+        knowTheUpdate()
+        memory.downloadId = app.downloads.start(release)
+        app.downloads.finish(release.sha256)
+        app.beforeAnswer = { held.await() }
+        open()
+        composeRule.awaitTheList()
+        tapButton("Install")
+        composeRule.waitUntil(10_000) { app.questions.get() == 1 }
+        scenario.moveToState(Lifecycle.State.STARTED)
+        held.countDown()
+        composeRule.waitForIdle()
+        assertFalse(app.container.updater!!.state.value.isChecking)
+        assertNull(nextStarted())
+
+        scenario.moveToState(Lifecycle.State.RESUMED)
+        tapButton("Install")
+        awaitTheInstaller()
     }
 
     @Test

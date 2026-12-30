@@ -25,8 +25,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * Looks for a newer version of the app on GitHub, has Android download it ([UpdateDownloads]), checks the file and hands
  * it to Android's installer (docs/CONSTRAINTS.md, rules 1 and 2).
  *
- * - It starts nothing by itself: [MainActivity][io.github.xzifork.echinos.MainActivity] calls [onStart], [onResume] and
- *   [onStop], so without the app's screen only Android's download goes on. It needs no database, and opening the receipts
+ * - It starts nothing by itself: [MainActivity][io.github.xzifork.echinos.MainActivity] calls [onStart], [onResume],
+ *   [onPause] and [onStop], so without the app's screen only Android's download goes on. It needs no database, and opening the receipts
  *   never waits for it.
  * - Every download and every installation starts with a tap, and both ask GitHub first, so a withdrawn version is never
  *   knowingly installed. Any answer that names another version drops the file.
@@ -119,11 +119,12 @@ class AppUpdater(
         showCard()
     }
 
+    /** The installer never opens over anything else, also not over the photo picker, which covers the app without stopping it. */
+    fun onPause() = cancelInstallation()
+
     fun onStop() {
         isStarted = false
         following?.cancel()
-        // The installer never opens over another app.
-        cancelInstallation()
     }
 
     // --- Checking ---

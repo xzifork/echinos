@@ -748,10 +748,10 @@ class AppUpdaterTest {
     }
 
     @Test
-    fun install_neverOpensOverAnotherApp() {
+    fun install_neverOpensOverAnythingElse() {
         openReady()
         updater.install()
-        updater.onStop()
+        updater.onPause()
         settle()
         assertNull(state.fileToInstall)
         assertFalse(state.isChecking)

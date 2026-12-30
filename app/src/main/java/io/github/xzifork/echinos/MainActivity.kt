@@ -187,6 +187,11 @@ class MainActivity : ComponentActivity() {
         updater?.onResume()
     }
 
+    override fun onPause() {
+        super.onPause()
+        (application as EchinosApp).container.updater?.onPause()
+    }
+
     override fun onStop() {
         super.onStop()
         (application as EchinosApp).container.updater?.onStop()
