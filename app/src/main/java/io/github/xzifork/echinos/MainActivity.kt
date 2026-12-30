@@ -147,7 +147,9 @@ class MainActivity : ComponentActivity() {
         val intent = Intent(Intent.ACTION_INSTALL_PACKAGE)
             .setDataAndType(file, UpdateDownloads.APK_MIME_TYPE)
             // A task of its own: in the app's, "Open" on the installer's last screen takes the app for open and closes both.
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            // It replaces a question left open before.
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         try {
             startActivity(intent)
             opened = Opened.INSTALLER

@@ -164,7 +164,8 @@ class MainActivityUpdateTest {
         assertEquals("application/vnd.android.package-archive", started.type)
         assertEquals(app.downloads.uri, started.data)
         assertTrue(started.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
-        assertTrue("Open would not open the new version", started.flags and Intent.FLAG_ACTIVITY_NEW_TASK != 0)
+        val ownTask = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
+        assertEquals("Open would not open the new version", ownTask, started.flags and ownTask)
     }
 
     @Test
