@@ -2,7 +2,7 @@
 appId: ${APP}
 ---
 - launchApp
-- tapOn: CITY HARDWARE, .*
+- tapOn: Shop A, .*
 - tapOn: Share
 - waitForAnimationToEnd
 - takeScreenshot: share

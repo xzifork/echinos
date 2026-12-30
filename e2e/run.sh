@@ -10,6 +10,7 @@ APKS="$3"
 OUT="$(mkdir -p "$4" && cd "$4" && pwd)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"
+PHOTOS="$WORK/photos"
 APP=io.github.xzifork.echinos
 PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$WORK/maestro/bin:$PATH"
 export MAESTRO_CLI_NO_ANALYTICS=1 ANDROID_AVD_HOME="$WORK/avd"
@@ -60,37 +61,43 @@ install() {
   return 1
 }
 
-add_photos() {
-  python3 "$HERE/receipts.py" "$WORK/photos"
-  adb push "$WORK/photos/." /sdcard/Pictures/ > /dev/null
+# add_photo NAME…: puts these made-up receipts among the phone's photos.
+add_photo() {
+  local NAME
+  for NAME in "$@"; do adb push "$PHOTOS/$NAME.jpg" /sdcard/Pictures/; done
   adb shell content call --method scan_volume --uri content://media --arg external_primary > /dev/null
 }
 
-# What the user does with the app, with text recognition: the no-google-play build.
+# What the user does with the app.
 use() {
-  install "$APKS/no-google-play.apk"
+  install "$APKS/$BUILD.apk"
   flow add
+  if [ "$READS" = yes ]; then flow read; fi
+  flow type
   flow screens
   flow share
-  adb shell cat "/sdcard/Pictures/Echinos/*" | cmp - "$WORK/photos/hardware.jpg"
+  adb shell cat "/sdcard/Pictures/Echinos/*" > "$WORK/saved.jpg"
+  cmp "$WORK/saved.jpg" "$PHOTOS/hardware.jpg" || cmp "$WORK/saved.jpg" "$PHOTOS/bakery.jpg" || cmp "$WORK/saved.jpg" "$PHOTOS/florist.jpg"
   flow draft
   adb shell am kill "$APP"
   if adb shell pidof "$APP"; then echo "::error::Android did not end the process"; return 1; fi
   flow draft-back
-  flow long
+  add_photo long
+  flow long "READS=$READS"
 }
 
 # The receipts move: from Receipt Vault, into an empty app, over an uninstall and through updates.
 move() {
-  local OLD=com.receiptvault.app STEP
-  gh release download v0.3.0 -p ReceiptVault-0.3.0-no-google-play.apk -O "$WORK/receipt-vault.apk"
+  local OLD=com.receiptvault.app OLD_APK=ReceiptVault-0.3.0.apk
+  if [ "$BUILD" = no-google-play ]; then OLD_APK=ReceiptVault-0.3.0-no-google-play.apk; fi
+  gh release download v0.3.0 -p "$OLD_APK" -O "$WORK/receipt-vault.apk"
   install "$WORK/receipt-vault.apk"
   flow add APP=$OLD
-  flow change APP=$OLD
+  flow type APP=$OLD
   flow export APP=$OLD
   adb uninstall "$OLD"
 
-  install "$APKS/no-google-play.apk"
+  install "$APKS/$BUILD.apk"
   flow import 'FILE=receipt-vault-backup-.*'
   flow check STEP=receipt-vault
   flow export
@@ -103,12 +110,19 @@ move() {
   if adb shell pm path "$APP"; then echo "::error::The app is still installed"; return 1; fi
   install "$APKS/standard.apk"
   flow check STEP=standard
-  install "$APKS/no-google-play.apk"
-  flow check STEP=no-google-play
+  if [ "$READS" = yes ]; then
+    install "$APKS/no-google-play.apk"
+    flow check STEP=no-google-play
+  fi
 }
+
+# Android 11's emulator cannot run the ARM code of text recognition (its translation aborts), so there the standard build
+# is used, whose text recognition its Google Play services are too old for.
+if [ "$1" = "android-30;google_apis" ]; then BUILD=standard READS=no; else BUILD=no-google-play READS=yes; fi
 
 say "start"
 start_emulator
 install_maestro
-add_photos
+python3 "$HERE/receipts.py" "$PHOTOS"
+add_photo hardware bakery florist
 "$PART"

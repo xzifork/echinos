@@ -1,28 +1,21 @@
-# The receipts of add.yaml and change.yaml are all there, with their images, the typed values and the trash.
+# The receipts of add.yaml and type.yaml are all there, with their images and the typed values, one of them in the trash.
 appId: ${APP}
 ---
 - launchApp
-- extendedWaitUntil:
-    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
-    timeout: 120000
-- extendedWaitUntil:
-    visible: 'Typed Bakery, \$9\.29, .*Oct 3, 2026, 1 page, note: Typed note.*'
-    timeout: 120000
-- assertNotVisible: GREEN FLORIST.*
-- tapOn: CITY HARDWARE, .*
+- assertVisible: Shop A, .*, 1 page.*
+- assertVisible: 'Shop B, .*, 1 page, note: Typed note.*'
+- assertNotVisible: (?!Shop [AB]).*, 1 page.*
+- tapOn: Shop A, .*
 - assertVisible: Page 1 of 1
-- takeScreenshot: ${STEP}-hardware
+- takeScreenshot: ${STEP}-a
 - tapOn: Back
-- tapOn: Typed Bakery, .*
+- tapOn: Shop B, .*
 - assertVisible: Page 1 of 1
-- takeScreenshot: ${STEP}-bakery
+- takeScreenshot: ${STEP}-b
 - tapOn: Back
 - tapOn: More options
 - tapOn: Trash
 - assertVisible: 1 receipt\. .*
-- extendedWaitUntil:
-    visible: Restore GREEN FLORIST
-    timeout: 120000
-- tapOn: Oct 17, 2026|.*, Oct 17, 2026
+- tapOn: .* days left
 - assertVisible: Page 1 of 1
-- takeScreenshot: ${STEP}-florist
+- takeScreenshot: ${STEP}-trash

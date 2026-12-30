@@ -3,16 +3,22 @@ appId: ${APP}
 ---
 - launchApp
 - tapOn: Photos
-- waitForAnimationToEnd
+- extendedWaitUntil:
+    visible: Recent images|Collections
+    timeout: 30000
 - tapOn: long.jpg, .*|Photo taken on .* 6:00.PM
 - waitForAnimationToEnd
 - tapOn:
     text: Add.*|Done
     optional: true
-- extendedWaitUntil:
-    visible: VALLEY MARKET, \$944\.70, .*Sep 12, 2026, 1 page.*
-    timeout: 180000
-- tapOn: VALLEY MARKET, .*
+- runFlow:
+    when:
+      true: ${READS == "yes"}
+    commands:
+      - extendedWaitUntil:
+          visible: VALLEY MARKET, \$944\.70, .*Sep 12, 2026, 1 page.*
+          timeout: 180000
+- tapOn: (?!Shop [AB]).*, 1 page.*
 - assertVisible: Page 1 of 1
 - takeScreenshot: long-top
 - repeat:

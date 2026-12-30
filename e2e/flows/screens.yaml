@@ -3,32 +3,31 @@ appId: ${APP}
 ---
 - launchApp
 - tapOn: Search receipts
-- inputText: hammer
-- assertVisible: Found in the text
+- inputText: shop b
+- assertVisible: Shop B, .*
+- assertNotVisible: Shop A, .*
 - takeScreenshot: search
 - tapOn: Date
-- assertVisible: All of 2026
+- assertVisible: All of 20..
 - takeScreenshot: search-date
-- tapOn: Oct.*
-- assertVisible: No receipts found
-- tapOn: Remove filter
+- pressKey: Back
 - tapOn: Total
+- assertVisible: From
 - takeScreenshot: search-total
-- inputText: "40"
-- pressKey: Enter
-- takeScreenshot: search-total-2
-- tapOn: CITY HARDWARE, .*
+- pressKey: Back
+- tapOn: Shop B, .*
+- tapOn: Typed note
+- assertVisible: Added
+- takeScreenshot: details
 - tapOn: Edit
 - tapOn: Total
-- takeScreenshot: edit-total
 - tapOn: Currency, .*
 - tapOn: More…
-- assertVisible: On the receipt
+- assertVisible: Euro
 - takeScreenshot: currencies
 - tapOn: Back
 - tapOn: Date
+- waitForAnimationToEnd
 - takeScreenshot: edit-date
 - tapOn: Cancel
-- tapOn: 'Sat, Nov 28, 2026'
-- assertVisible: Added
-- takeScreenshot: details
+- assertVisible: Edit
