@@ -1,24 +1,23 @@
 #!/usr/bin/env bash
-# run.sh IMAGE PART APKS OUT: starts an emulator with the system image IMAGE ("android-30;google_apis") and drives the
-# release app in it like a user, with Maestro. APKS is app/build/outputs/apk with the release APKs of both builds, OUT gets
-# screenshots and logs. PART is one of
+# run.sh IMAGE PART OUT: starts an emulator with the system image IMAGE ("android-30;google_apis") and drives the
+# release app (./gradlew assembleRelease) in it like a user, with Maestro. OUT gets screenshots and logs. PART is one of
 #
 #   use     add photos, have them read, type values, open every screen, share, save to the gallery, come back after Android
 #           ended the process
 #   long    a very long receipt
 #   backup  a backup of Receipt Vault, a backup of Echinos into an empty app
-#   update  over the previous release, uninstalled with the data kept and installed again, to the other build, without
-#           Google Play services
+#   update  over the previous release, uninstalled with the data kept and installed again, without Google Play services, to
+#           the other build
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Run by .github/workflows/android-ci.yml.
 set -euo pipefail
 
 IMAGE="$1"
 PART="$2"
-STANDARD="$3/standard/release/app-standard-release.apk"
-NO_GOOGLE_PLAY="$3/noGooglePlay/release/app-noGooglePlay-release.apk"
-OUT="$(mkdir -p "$4" && cd "$4" && pwd)"
+OUT="$(mkdir -p "$3" && cd "$3" && pwd)"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+STANDARD="$HERE/../app/build/outputs/apk/standard/release/app-standard-release.apk"
+NO_GOOGLE_PLAY="$HERE/../app/build/outputs/apk/noGooglePlay/release/app-noGooglePlay-release.apk"
 WORK="$(mktemp -d)"
 PHOTOS="$WORK/photos"
 APP=io.github.xzifork.echinos
@@ -52,7 +51,7 @@ finish() {
 start_emulator() {
   local PACKAGE="system-images;$IMAGE;x86_64"
   yes | sdkmanager --licenses > /dev/null || true
-  sdkmanager platform-tools emulator "$PACKAGE" > /dev/null
+  sdkmanager platform-tools emulator "build-tools;37.0.0" "$PACKAGE" > /dev/null
   mkdir -p "$ANDROID_AVD_HOME"
   echo no | avdmanager create avd -n e2e -d pixel_6 -k "$PACKAGE" > /dev/null
   emulator -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
@@ -173,14 +172,14 @@ update() {
   install "$STANDARD"
   check reinstalled
 
-  if [ "$READS" = yes ]; then
-    install "$NO_GOOGLE_PLAY"
-    check other-build
-    install "$STANDARD"
-  fi
   adb shell pm disable-user --user 0 com.google.android.gms
   flow without-play-services
   adb shell dumpsys activity activities | grep ResumedActivity | grep chrome
+  adb shell pm enable com.google.android.gms
+  if [ "$READS" = yes ]; then
+    install "$NO_GOOGLE_PLAY"
+    check other-build
+  fi
 }
 
 say "start"

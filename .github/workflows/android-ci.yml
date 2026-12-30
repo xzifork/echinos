@@ -278,13 +278,12 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;${BUILD_TOOLS}" > /dev/null
       - name: Build release APKs
         run: ./gradlew assembleRelease --stacktrace
-      - name: Upload the release APKs for the end-to-end tests
-        uses: actions/upload-artifact@v7
+      # Not an artifact: nobody may install an APK without the fixed key.
+      - name: Hand the release APKs to the end-to-end tests
+        uses: actions/cache/save@v6
         with:
-          name: end-to-end-apks
+          key: release-apks-${{ github.run_id }}
           path: app/build/outputs/apk/*/release/*.apk
-          if-no-files-found: error
-          retention-days: 1
 
   end-to-end:
     name: End-to-end tests (${{ matrix.part }}, ${{ matrix.image }})
@@ -302,11 +301,12 @@ jobs:
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Download the release APKs
-        uses: actions/download-artifact@v8
+      - name: Get the release APKs
+        uses: actions/cache/restore@v6
         with:
-          name: end-to-end-apks
-          path: apks
+          key: release-apks-${{ github.run_id }}
+          path: app/build/outputs/apk/*/release/*.apk
+          fail-on-cache-miss: true
       - name: Let the emulator use hardware acceleration
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
@@ -319,7 +319,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: |
           pip install -q pillow==13.0.0 pillow-heif==1.9.0
-          e2e/run.sh "$IMAGE" "$PART" apks out
+          e2e/run.sh "$IMAGE" "$PART" out
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7
