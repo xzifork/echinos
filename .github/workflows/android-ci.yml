@@ -42,7 +42,7 @@ env:
 jobs:
   # Stands for all the others: the ruleset of main requires the check with this name.
   passed:
-    name: CI passed
+    name: All checks passed
     needs: [build, release-apks, end-to-end]
     if: always() && !inputs.end-to-end
     runs-on: ubuntu-latest
