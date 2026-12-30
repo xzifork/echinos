@@ -34,7 +34,9 @@ Reports are never published. E-mail is not encrypted from end to end.
 
 ## How long it is kept
 
-Reports, and the records of the AI that read them, are kept as long as they are useful for improving the app.
+The mail is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer.
+
+If you want your report deleted, write to [echinos@agentmail.to](mailto:echinos@agentmail.to). Both mails are then deleted at once. It may not all be possible, though: what the AI has read stays in the records of the developer's AI sessions, which are kept, and AgentMail does not say how long its backups last.
 
 ## Transfer to the USA
 
@@ -42,4 +44,4 @@ AgentMail and Anthropic process the data in the USA and may do so in other count
 
 ## Your rights
 
-People in the EU have the rights that the GDPR gives them and can write to [echinos@agentmail.to](mailto:echinos@agentmail.to).
+You can ask to see your data, to have it corrected, to have it deleted as described under "How long it is kept", to have its use restricted, and to get a copy of it to take elsewhere. You can also object to its use. A mail to [echinos@agentmail.to](mailto:echinos@agentmail.to) is enough. And you can complain to a data protection authority.
