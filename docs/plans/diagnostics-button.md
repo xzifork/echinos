@@ -1,3 +1,5 @@
+Draft — not approved
+
 # Diagnostics button
 
 A user who corrected a wrong value can report it by e-mail. The app fills in the mail; the user sends it from their own mail app. No server, no new permission, and the app itself still sends nothing, so the network rule stays as it is.
@@ -63,7 +65,7 @@ A new page in the root of the repository, linked from the README. The app opens 
 
 - AgentMail's terms (8b) forbid payment card and protected health information. Our reading: the last four digits identify no card, and a receipt that a user sends on their own is not protected health information.
 - AgentMail may stop without notice (section 3). An app update then changes the address; versions without it write to nowhere.
-- A reply to a forwarded mail goes to the sender from the owner's own address, so answers are sent from the report mailbox.
+- A reply to a forwarded mail goes to the sender from the owner's own address, so answers are sent from the AgentMail mailbox.
 - Spam, unverified mail and anything above 100 mails a day is not forwarded and is seen only when a session looks.
 - A mail app without an account counts as a mail app. Whoever opens the mail app and does not send no longer sees the line, until they correct a value again.
 
