@@ -1,0 +1,5 @@
+# The rest of the download at full speed.
+appId: io.github.xzifork.echinos
+---
+- evalScript: ${http.get('http://127.0.0.1:8000/')}
+- runFlow: ready.yaml

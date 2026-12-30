@@ -4,10 +4,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 ## To do (will probably be done)
 
-### Automatic updates (not decided)
-
-- The app checks whether a new version exists and, if so, shows an update button, the way apps usually do it.
-
 ### Folders (not decided)
 
 - Folders the user sorts receipts into, for whatever they like, for example to keep personal receipts apart from those to be reimbursed. The app only offers the folders and sets no purpose.
@@ -39,13 +35,13 @@ Ways to view receipts on a computer:
 2. Automatic export to a synced folder. It would need a persistable folder grant (step ④ takes none) and scheduled work (④ runs only while the app is open).
 3. A self-hosted Docker server paired with the phone via QR code, LAN by default.
 
-Option 3 needs network access, which would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+Option 3 needs network access, which would require changing the rule that the network is used only for updates (`docs/CONSTRAINTS.md`) at that time.
 
 ### Let AI assistants work with the receipts (not decided)
 
 - The owner's idea: ask an assistant app (such as the Claude app) in natural language to export receipts for analysis. Revisit after V1 (⑦).
 - Three ways: (a) Android AppFunctions: the app declares functions that an on-device assistant can call. As of 2026 it is an experimental preview, so not usable under the stable-releases-only rule; Gemini is the shown caller, and no source was found on whether the Claude Android app can call AppFunctions. (b) After ⑥ extracts merchant, date and total, export a CSV or JSON summary and share it through the share sheet to any AI app.
-- (c) The owner's idea: the app offers an API and shows a random token; an AI agent, a script or another program that is given the token calls the API locally (a cloud AI through commands its agent runs on the owner's device). An API over HTTP needs the `INTERNET` permission even for calls on the same phone, which would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+- (c) The owner's idea: the app offers an API and shows a random token; an AI agent, a script or another program that is given the token calls the API locally (a cloud AI through commands its agent runs on the owner's device). An API over HTTP uses the network even for calls on the same phone, which would require changing the rule that the network is used only for updates (`docs/CONSTRAINTS.md`) at that time.
 - With an AI app, whichever way, the data goes to an outside AI app, which may send it to its cloud, so the owner decides the scope then.
 
 ### Smaller parts of the end-to-end tests (not decided)
@@ -71,7 +67,7 @@ Option 3 needs network access, which would require lifting the no-network rule (
 
 ### Reading with an AI through the user's own API key (not decided)
 
-- The user can enter an API key of their own, and an AI reads their receipts for better results. For users with unused API credit; a Claude Max plan, for example, includes some. This would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
+- The user can enter an API key of their own, and an AI reads their receipts for better results. For users with unused API credit; a Claude Max plan, for example, includes some. This would require changing the rule that the network is used only for updates (`docs/CONSTRAINTS.md`) at that time.
 
 ### Reusing a corrected shop name (not decided)
 

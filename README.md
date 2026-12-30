@@ -1,15 +1,15 @@
 # Echinos
 
-A fully offline Android receipt vault: scan or import receipt photos and keep the images on the phone, in app-private storage; a copy goes to the gallery only when you ask for one. The text is read on the phone: shop name, date and total are filled in by rules and can be corrected. Receipts can be searched by shop name, note, total and any word in the text, and filtered by date and total. Receipts and your corrections can be exported to a ZIP file and imported back.
+An Android receipt vault that works offline: scan or import receipt photos and keep the images on the phone, in app-private storage; a copy goes to the gallery only when you ask for one. The text is read on the phone: shop name, date and total are filled in by rules and can be corrected. Receipts can be searched by shop name, note, total and any word in the text, and filtered by date and total. Receipts and your corrections can be exported to a ZIP file and imported back.
 
-- No network access (the app requests no network permission), no account, no cloud sync
+- No account, no cloud sync; the app itself goes online only for its own updates, and nothing about your receipts is sent: [what GitHub sees](PRIVACY.md)
 - A value the app read wrong can be reported by e-mail, which you send from your own mail app: [who sees it](PRIVACY.md)
 - Requires Android 11 (API 30) or later
 - Progress: see the [roadmap](docs/ROADMAP.md)
 
 ## Download and install
 
-Releases are published on this repository's **Releases** page as `Echinos-<version>.apk`, and as `Echinos-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every Echinos release is signed with the same key, so a newer release installs over the older one and keeps your receipts. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
+Releases are published on this repository's **Releases** page as `Echinos-<version>.apk`, and as `Echinos-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every Echinos release is signed with the same key, so a newer release installs over the older one and keeps your receipts. The app itself checks for a newer release when it is opened, at most every 6 hours, and downloads and installs it only when you tap **Update** and then **Install**; the first time, allow Echinos to install updates in Android's settings. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
 
 ## Test builds
 

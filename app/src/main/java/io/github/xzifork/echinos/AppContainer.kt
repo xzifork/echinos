@@ -1,6 +1,7 @@
 package io.github.xzifork.echinos
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.util.Log
 import io.github.xzifork.echinos.data.AppPreferences
@@ -28,6 +29,11 @@ import io.github.xzifork.echinos.data.archive.ArchiveJobState
 import io.github.xzifork.echinos.data.archive.ArchiveJobs
 import io.github.xzifork.echinos.data.regionCurrency
 import io.github.xzifork.echinos.data.systemVersions
+import io.github.xzifork.echinos.data.update.AppUpdater
+import io.github.xzifork.echinos.data.update.GitHubReleases
+import io.github.xzifork.echinos.data.update.ReleaseAnswer
+import io.github.xzifork.echinos.data.update.UpdateDownloads
+import io.github.xzifork.echinos.data.update.UpdateMemory
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -76,11 +82,23 @@ class AppContainer(
     ensureRecognizerModel: (suspend () -> ReadingState)? = null,
     /** Starts a text recognition run ([RecognitionWorker.enqueue]); replaceable only so tests can watch or fail it. */
     private val enqueueRecognition: (Context) -> Unit = RecognitionWorker::enqueue,
+    /**
+     * What GitHub answers about the newest version; null in the debug app, a separate app that no release can update
+     * (BuildConfig.DEBUG is false there, too: it is built like the release). Replaceable only so tests never ask the real
+     * one.
+     */
+    askGitHub: (() -> ReleaseAnswer)? =
+        if (BuildConfig.BUILD_TYPE == "debug") null else GitHubReleases(isNoGooglePlay = BuildConfig.FLAVOR == "noGooglePlay")::newest,
+    /** Android's download service for updates; replaceable only so tests can play it. */
+    updateDownloads: UpdateDownloads? = null,
 ) {
     private val appContext: Context = context.applicationContext
 
     /** Application-scoped work that must outlive screens, such as saving or deleting a receipt or writing a note. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /** How many saves of receipts run in [appScope]; they outlive the screen that started them. */
+    val savesInProgress = MutableStateFlow(0)
 
     val receiptFiles: ReceiptFiles = ReceiptFiles(appContext.filesDir, appContext.cacheDir).also { it.wipeStaging() }
 
@@ -131,18 +149,19 @@ class AppContainer(
      */
     val gallerySaver: GallerySaver = gallerySaver ?: GallerySaver(appContext)
 
+    private val version: PackageInfo? = try {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read the app version", e)
+        null
+    }
+
     /**
      * Backup export and import: one job at a time, in [appScope], so it keeps running when the activity is recreated.
      * No service, no wake lock: it runs while the app is open.
      */
     val archiveJobs: ArchiveJobs = run {
         val documents = archiveDocuments ?: ArchiveDocuments.of(appContext.contentResolver)
-        val version = try {
-            appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not read the app version for backups", e)
-            null
-        }
         ArchiveJobs(
             scope = appScope,
             exporter = ArchiveExporter(
@@ -164,6 +183,26 @@ class AppContainer(
             ),
             onRecognitionStuck = { preferences.recognitionStuck = true },
         )
+    }
+
+    /**
+     * The app's own updates. Created with the app's screen ([MainActivity]), never in a process without it, and independent
+     * of the database: a phone whose receipts cannot be opened still finds its update. Null in an app that nothing updates;
+     * the screens then offer no update.
+     */
+    val updater: AppUpdater? by lazy(LazyThreadSafetyMode.NONE) {
+        askGitHub?.let {
+            AppUpdater(
+                installed = version?.versionName.orEmpty(),
+                memory = UpdateMemory(appContext),
+                downloads = updateDownloads ?: UpdateDownloads(appContext),
+                askGitHub = it,
+                mayInstall = appContext.packageManager::canRequestPackageInstalls,
+                hasList = { !isDatabaseFailed() },
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            )
+        }
     }
 
     private val textReader = MlKitTextReader()

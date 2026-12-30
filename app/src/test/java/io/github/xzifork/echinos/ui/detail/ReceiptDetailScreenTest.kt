@@ -697,7 +697,7 @@ class ReceiptDetailScreenTest {
         setScreen(saveNoSpace = SaveNoSpace(12_000_000L))
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_NO_SPACE_DIALOG).assertIsDisplayed()
         composeRule.onNodeWithText("Not enough space").assertIsDisplayed()
-        composeRule.onNodeWithText("Free 12 MB, then try again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Free 12\u00A0MB, then try again.").assertIsDisplayed()
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_NO_SPACE_OK).performClick()
         composeRule.waitForIdle()
         assertEquals(listOf("saveNoSpaceOk"), calls)

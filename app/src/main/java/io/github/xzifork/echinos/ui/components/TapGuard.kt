@@ -18,6 +18,7 @@ import androidx.compose.ui.node.ModifierNodeElement
 import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.InspectorInfo
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -32,6 +33,7 @@ const val TAP_GUARD_MILLIS = 350L
  *   touches it is ignored (all its pointer events, from its down until it lifts, are consumed before anything inside
  *   sees them), so the second tap of the double tap that opened it does nothing instead of pressing one of its buttons.
  *   Taps after that work as usual.
+ * - [guardOnChange]: the same after each change of this value, for buttons that change in place or move.
  * - [blocked] true consumes every pointer event, for as long as it is true (a sheet sliding away, a screen that is not
  *   on top), and a finger that touches it meanwhile stays ignored until it lifts.
  *
@@ -39,8 +41,8 @@ const val TAP_GUARD_MILLIS = 350L
  * events' own times, so a paused test clock drives it. While the guard is on it waits for frames, so a test that waits
  * for idle also waits it out. TalkBack and keyboard actions are not pointer events and are not affected.
  */
-fun Modifier.tapGuard(blocked: Boolean = false, guardOnAppear: Boolean = true): Modifier =
-    this then TapGuardElement(blocked, guardOnAppear)
+fun Modifier.tapGuard(blocked: Boolean = false, guardOnAppear: Boolean = true, guardOnChange: Any? = null): Modifier =
+    this then TapGuardElement(blocked, guardOnAppear, guardOnChange)
 
 /**
  * True inside a screen that no longer takes input: one being covered by the screen opened over it, or one sliding away
@@ -74,23 +76,30 @@ private suspend fun awaitFrameAt(time: Long) {
 private data class TapGuardElement(
     val blocked: Boolean,
     val guardOnAppear: Boolean,
+    val guardOnChange: Any?,
 ) : ModifierNodeElement<TapGuardNode>() {
-    override fun create() = TapGuardNode(blocked, guardOnAppear)
+    override fun create() = TapGuardNode(blocked, guardOnAppear, guardOnChange)
 
     override fun update(node: TapGuardNode) {
         node.blocked = blocked
+        if (node.guardOnChange != guardOnChange) {
+            node.guardOnChange = guardOnChange
+            node.guard()
+        }
     }
 
     override fun InspectorInfo.inspectableProperties() {
         name = "tapGuard"
         properties["blocked"] = blocked
         properties["guardOnAppear"] = guardOnAppear
+        properties["guardOnChange"] = guardOnChange
     }
 }
 
 private class TapGuardNode(
     var blocked: Boolean,
     private val guardOnAppear: Boolean,
+    var guardOnChange: Any?,
 ) : Modifier.Node(), PointerInputModifierNode {
     /** Events up to (not including) this uptime are consumed; [Long.MAX_VALUE] until the guard's first frame. */
     private var guardedUntil = Long.MIN_VALUE
@@ -98,10 +107,16 @@ private class TapGuardNode(
     /** The fingers that touched down while the guard was on (or while [blocked]): ignored until they lift. */
     private val ignoredPointers = mutableSetOf<PointerId>()
 
+    private var guarding: Job? = null
+
     override fun onAttach() {
-        if (!guardOnAppear) return
+        if (guardOnAppear) guard()
+    }
+
+    fun guard() {
+        guarding?.cancel()
         guardedUntil = Long.MAX_VALUE
-        coroutineScope.launch {
+        guarding = coroutineScope.launch {
             guardedUntil = withFrameMillis { it } + TAP_GUARD_MILLIS
             awaitFrameAt(guardedUntil)
             guardedUntil = Long.MIN_VALUE

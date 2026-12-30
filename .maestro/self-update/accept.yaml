@@ -1,0 +1,14 @@
+# Yes to the installer, and Open: the new version offers no update.
+appId: io.github.xzifork.echinos
+---
+- tapOn: (?i)Install|Update
+- extendedWaitUntil:
+    visible: App (installed|updated).*
+    timeout: 90000
+- takeScreenshot: installed
+- tapOn: (?i)Open
+- extendedWaitUntil:
+    visible: More options
+    timeout: 60000
+- assertNotVisible: Update available|Ready to install|Not updated
+- takeScreenshot: opened

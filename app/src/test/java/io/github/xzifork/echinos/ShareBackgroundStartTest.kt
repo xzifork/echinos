@@ -18,10 +18,12 @@ import io.github.xzifork.echinos.data.ReceiptFiles
 import io.github.xzifork.echinos.data.RecognitionWorker
 import io.github.xzifork.echinos.data.TrashedRef
 import io.github.xzifork.echinos.testutil.DelegatingReceiptDao
+import io.github.xzifork.echinos.testutil.TestApp
 import io.github.xzifork.echinos.testutil.allPages
 import io.github.xzifork.echinos.testutil.clearFileProviderRootCache
 import io.github.xzifork.echinos.testutil.installV1Fixture
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.noGitHub
 import java.io.File
 import java.time.Clock
 import java.time.Duration
@@ -92,6 +94,7 @@ class ShareBackgroundStartTest {
             },
             ensureRecognizerModel = { ReadingState.READING },
             enqueueRecognition = { recognitionRequests.incrementAndGet() },
+            askGitHub = noGitHub,
         )
     }
 
@@ -223,7 +226,7 @@ class ShareBackgroundStartTest {
 class ShareBackgroundStartUpgradeTest {
 
     /** Installs a version-1 database (made by the version-1 code) before its container is created. */
-    class OldDatabaseApp : EchinosApp() {
+    class OldDatabaseApp : TestApp() {
         override fun onCreate() {
             clearFileProviderRootCache()
             installV1Fixture(this, ReceiptDatabase.FILE_NAME)

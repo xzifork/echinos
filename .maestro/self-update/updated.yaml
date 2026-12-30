@@ -1,0 +1,17 @@
+# The downloaded update is installed by a tap. The receipt is still there, and the app says that it is the newest version.
+appId: io.github.xzifork.echinos
+---
+- runFlow: install.yaml
+- runFlow: accept.yaml
+- tapOn: .*, 1 page.*
+- assertVisible: Page 1 of 1
+- waitForAnimationToEnd
+- takeScreenshot: hardware
+- tapOn: Back
+- tapOn: More options
+- tapOn: Check for updates
+- extendedWaitUntil:
+    visible: You have the newest version
+    timeout: 30000
+- takeScreenshot: newest
+- tapOn: OK

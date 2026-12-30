@@ -5,6 +5,7 @@ import io.github.xzifork.echinos.ui.home.HomeActions
 import io.github.xzifork.echinos.ui.home.HomeMenuActions
 import io.github.xzifork.echinos.ui.home.Search
 import io.github.xzifork.echinos.ui.home.SearchActions
+import io.github.xzifork.echinos.ui.update.UpdateActions
 
 /** The list screen's events, of which a test names only those it needs. */
 fun homeActions(
@@ -26,6 +27,7 @@ fun homeActions(
     onSearchOpen: () -> Unit = {},
     onSearchChange: ((Search) -> Search) -> Unit = {},
     onSearchClose: () -> Unit = {},
+    update: UpdateActions = updateActions(),
 ) = HomeActions(
     onReceiptClick = onReceiptClick,
     onReceiptsShown = onReceiptsShown,
@@ -43,4 +45,15 @@ fun homeActions(
     ),
     menu = HomeMenuActions(onExportClick = onExportClick, onImportClick = onImportBackupClick, onTrashClick = onTrashClick),
     search = SearchActions(onOpen = onSearchOpen, onChange = onSearchChange, onClose = onSearchClose),
+    update = update,
 )
+
+/** What the update's buttons do, of which a test names only those it needs. */
+fun updateActions(
+    onCheck: () -> Unit = {},
+    onUpdate: () -> Unit = {},
+    onCancelDownload: () -> Unit = {},
+    onInstall: () -> Unit = {},
+    onCloseCard: () -> Unit = {},
+    onMenuOpened: () -> Unit = {},
+) = UpdateActions(onCheck, onUpdate, onCancelDownload, onInstall, onCloseCard, onMenuOpened)

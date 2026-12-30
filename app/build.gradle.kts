@@ -35,7 +35,7 @@ val useCiSigningKey = ciKeystoreFile != null && ciKeyAlias != null && ciPassword
 // build. Local builds: 1 and "dev".
 // Release app: versionCode comes from app/release.properties, which scripts/prepare-release.sh raises by 1 for each
 // release; versionName is the release tag without the "v" (tag v0.1.0 -> "0.1.0"), passed by release.yml through
-// VERSION_RELEASE_TAG. Release builds without a tag (local builds, end-to-end-tests.yml) get "dev".
+// VERSION_RELEASE_TAG; end-to-end-tests.yml passes made-up ones. Release builds without a tag (local builds) get "dev".
 val versionReleaseTag = nonBlankEnv("VERSION_RELEASE_TAG")
 // 2100000000 is Google Play's upper limit for versionCode.
 fun parseVersionCode(value: String, source: String): Int =
@@ -143,6 +143,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BUILD_TYPE and FLAVOR say which APK updates this one, if any.
+        buildConfig = true
     }
 
     sourceSets {
@@ -173,6 +175,10 @@ android {
                 // ReleaseScriptsTest runs the release scripts, so changing one reruns the unit tests.
                 it.inputs.dir(layout.projectDirectory.dir("../scripts"))
                     .withPropertyName("releaseScripts")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                // UpdateFileNamesTest reads the names release.yml gives the APKs.
+                it.inputs.dir(layout.projectDirectory.dir("../.github/workflows"))
+                    .withPropertyName("workflows")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
             }
         }
@@ -217,7 +223,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.play.services)
     "noGooglePlayImplementation"(libs.mlkit.text.recognition.bundled)
     implementation(libs.androidx.work.runtime)
-    // Only coil-compose: never add coil-network-*, which needs the INTERNET permission.
+    // Only coil-compose: never add coil-network-*; the network is for updates only.
     implementation(libs.coil.compose)
     // Reads an imported photo's capture time (EXIF); already a runtime dependency of Coil.
     implementation(libs.androidx.exifinterface)

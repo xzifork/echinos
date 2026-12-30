@@ -3,8 +3,9 @@
 #
 #   scripts/check-apk.sh standard|noGooglePlay debug|release <versionCode> <versionName> fixed|public
 #
-# - It asks for no network permission (fully offline), and for none of those WorkManager's manifest adds (wake lock, boot,
-#   foreground service), which app/src/main/AndroidManifest.xml removes.
+# - It asks for exactly the two permissions of the app's updates and androidx.core's private one (docs/CONSTRAINTS.md, rules
+#   1 and 2). Libraries add others, which app/src/main/AndroidManifest.xml removes. The debug app, which offers no updates,
+#   has the same manifest.
 # - Only the build without Google Play services holds a text recognition model (scripts/check-recognizer-wiring.sh).
 # - It has the app's id and launcher label and the given version, and is not debuggable.
 # - It is signed with the given key only: the fixed one, which every published APK needs, because another cannot update the
@@ -38,13 +39,9 @@ fail() {
 
 PERMISSIONS=$(aapt2 dump permissions "$APK")
 echo "$PERMISSIONS"
-grep -q '^package:' <<< "$PERMISSIONS" || fail "shows no permissions list"
-if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" <<< "$PERMISSIONS"; then
-  fail "requests a network permission, which violates the fully-offline constraint"
-fi
-if grep -E "android.permission.(WAKE_LOCK|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE)" <<< "$PERMISSIONS"; then
-  fail "requests a wake lock, boot or foreground service permission"
-fi
+REQUESTED=$(sed -nE "s/^uses-permission.*name='([^']*)'.*$/\1/p" <<< "$PERMISSIONS" | sort | paste -sd ' ' -)
+ALLOWED="android.permission.INTERNET android.permission.REQUEST_INSTALL_PACKAGES $ID.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+[ "$REQUESTED" = "$ALLOWED" ] || fail "requests '$REQUESTED' instead of exactly '$ALLOWED'"
 
 DEXDUMP="$(command -v dexdump)" scripts/check-recognizer-wiring.sh "$BUILD" "$APK" || FAIL=1
 

@@ -1,0 +1,10 @@
+# The app knows that it was not updated. The question left open does not come back under the next one.
+appId: io.github.xzifork.echinos
+---
+- launchApp:
+    stopApp: false
+- extendedWaitUntil:
+    visible: Not updated
+    timeout: 30000
+- runFlow: install.yaml
+- runFlow: cancel_installer.yaml

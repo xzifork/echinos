@@ -1,17 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  docs/CONSTRAINTS.md, rule 1: the app requests no network permission (INTERNET, ACCESS_NETWORK_STATE).
+  docs/CONSTRAINTS.md, rules 1 and 2: the app requests INTERNET and REQUEST_INSTALL_PACKAGES, for its own updates only,
+  and no other permission.
   ManifestPermissionsTest checks the merged manifest (including permissions added by libraries).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- Checking for updates on GitHub and downloading them; res/xml/network_security_config.xml allows no other host. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Opening a downloaded update in Android's installer, after a tap on "Install". -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!--
-      The document scanner's dependencies include Google's telemetry transport ("datatransport"), which adds
-      these two permissions. Our app never uses the network, so they are removed from the merged manifest.
-      The scanner itself runs inside Google Play services, a separate app.
+      Added by the document scanner's telemetry transport ("datatransport", switched off below) and by WorkManager. The
+      app does not need it. The scanner itself runs inside Google Play services, a separate app.
     -->
-    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
     <!--
@@ -38,6 +42,7 @@
         android:hasFragileUserData="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.Echinos">
@@ -46,6 +51,7 @@
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:screenOrientation="portrait"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
@@ -53,6 +59,15 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- A tap on Android's notification of an update's download. Sent by Android's download service. -->
+        <receiver
+            android:name=".data.update.DownloadNotificationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_NOTIFICATION_CLICKED" />
+            </intent-filter>
+        </receiver>
 
         <!--
           Read-only sharing of receipt images through Android's share sheet or a mail. Not exported: another app can

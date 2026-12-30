@@ -1,6 +1,8 @@
-# Privacy: "Report mistake"
+# Privacy
 
-Echinos has no internet access and sends nothing by itself. Only when you tap **Report mistake** and send the mail that your own mail app then shows does anything about a receipt reach the developer. You can read, change or remove everything in the mail before you send it.
+Echinos goes online only for its own updates: it asks GitHub for the newest version, and downloads it when you tap **Update**. GitHub sees your IP address, that you use Echinos and, with the download, your phone's model and Android version ([GitHub's privacy page](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)). Nothing about your receipts is sent.
+
+The rest of this page is about **Report mistake**. Only when you tap it and send the mail that your own mail app then shows does anything about a receipt reach the developer. You can read, change or remove everything in the mail before you send it.
 
 ## Who is responsible
 
@@ -26,7 +28,7 @@ A receipt can show names, addresses and the last digits of a card. Please don't 
 ## Who sees it
 
 - The developer.
-- Claude, the AI of Anthropic, which looks after the mailbox and with which the developer reads the reports.
+- Claude, the AI of Anthropic, which looks after the mailbox and with which the developer reads the reports. The developer has turned off the use of these conversations for training Anthropic's models.
 - AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
 - Your mail service.
 

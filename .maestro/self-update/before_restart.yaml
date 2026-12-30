@@ -1,0 +1,5 @@
+# An update is downloaded and not installed.
+appId: io.github.xzifork.echinos
+---
+- runFlow: download.yaml
+- runFlow: ready.yaml

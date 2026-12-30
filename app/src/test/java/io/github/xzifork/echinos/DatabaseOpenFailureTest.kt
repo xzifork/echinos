@@ -12,6 +12,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xzifork.echinos.data.DatabaseBackup
 import io.github.xzifork.echinos.data.DatabaseStatus
 import io.github.xzifork.echinos.data.ReceiptDatabase
+import io.github.xzifork.echinos.testutil.TestApp
 import io.github.xzifork.echinos.testutil.corruptTheHeader
 import io.github.xzifork.echinos.testutil.overwrite
 import io.github.xzifork.echinos.testutil.readOnlyLong
@@ -40,7 +41,7 @@ import org.robolectric.annotation.Config
 class DatabaseOpenFailureTest {
 
     /** A database left by a newer build: newer user_version, and Room has no downgrade path. */
-    class NewerDatabaseApp : EchinosApp() {
+    class NewerDatabaseApp : TestApp() {
         override fun onCreate() {
             writeNewerDatabase(this)
             super.onCreate()
@@ -48,7 +49,7 @@ class DatabaseOpenFailureTest {
     }
 
     /** A database whose header was overwritten with garbage: opening it already reports corruption. */
-    class CorruptHeaderApp : EchinosApp() {
+    class CorruptHeaderApp : TestApp() {
         override fun onCreate() {
             writeCorruptHeaderDatabase(this)
             super.onCreate()
@@ -59,7 +60,7 @@ class DatabaseOpenFailureTest {
      * A database that opens normally, but whose receipts table page is garbage, so the corruption is found only
      * later, by the home screen's list query.
      */
-    class CorruptTableApp : EchinosApp() {
+    class CorruptTableApp : TestApp() {
         override fun onCreate() {
             writeCorruptTableDatabase(this)
             super.onCreate()

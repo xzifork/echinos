@@ -2,9 +2,11 @@
 # run.sh PART OUT: drives the release app (./gradlew assembleRelease) in the running emulator like a user, with Maestro. OUT
 # gets Maestro's screenshots and logs. PART is one of
 #
-#   use, long-and-report, backup  the flows in ../tests with that tag; each starts with an empty app
-#   update                        the flows in ../update: over the previous release, uninstalled with the data kept and
-#                                 installed again, without Google Play services, to the other build
+#   use, long-and-report, backup       the flows in ../tests with that tag; each starts with an empty app
+#   update                             the flows in ../update: over the previous release, uninstalled with the data kept and
+#                                      installed again, without Google Play services, to the other build
+#   self-update, self-update-problems  the flows in ../self-update: the app finds, downloads and installs an update by itself,
+#                                      and each way that can go wrong (self_update.sh)
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Here is what Maestro cannot do: install
 # APKs, put files on the phone, change Android's settings, and compare images and files. .github/workflows/end-to-end-tests.yml
@@ -129,6 +131,14 @@ fi
 
 if [ "$PART" = update ]; then
   update
+elif [ "$PART" = self-update ]; then
+  . .maestro/scripts/self_update.sh
+  self_update first restart
+elif [ "$PART" = self-update-problems ]; then
+  . .maestro/scripts/self_update.sh
+  self_update refuse wrong_file internet cancel
+  # They have no receipts, so no photo to compare.
+  exit
 else
   adb install "$APK"
   OLD=app/src/test/resources/archives/receipt-vault-0.3.0.zip

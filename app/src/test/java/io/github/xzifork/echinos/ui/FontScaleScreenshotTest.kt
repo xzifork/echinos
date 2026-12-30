@@ -20,6 +20,7 @@ import io.github.xzifork.echinos.testutil.captureScreen
 import io.github.xzifork.echinos.testutil.detailActions
 import io.github.xzifork.echinos.testutil.fakeReceiptBitmap
 import io.github.xzifork.echinos.testutil.homeActions
+import io.github.xzifork.echinos.testutil.updateActions
 import io.github.xzifork.echinos.testutil.withImage
 import io.github.xzifork.echinos.ui.ReceiptRow
 import io.github.xzifork.echinos.ui.backup.BackupDialogState
@@ -583,7 +584,7 @@ class FontScaleScreenshotTest {
     fun font200_database_backup_failed() {
         composeRule.setContent {
             EchinosTheme {
-                DatabaseErrorScreen(failure = DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_IO), onClose = {})
+                DatabaseErrorScreen(updateActions(), failure = DatabaseBackupFailure(DatabaseBackupFailure.Reason.COPY_IO))
             }
         }
         composeRule.waitForIdle()

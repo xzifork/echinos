@@ -118,7 +118,7 @@
 
     <!-- One-time hint before the first scan -->
     <string name="scan_hint_title">Your first scan needs internet once</string>
-    <string name="scan_hint_message">Google Play services downloads the scanner. Echinos stays offline.</string>
+    <string name="scan_hint_message">Google Play services downloads the scanner.</string>
     <string name="scan_hint_retry">If the scanner closes right away, connect and try again.</string>
     <string name="scan_hint_scan_now">Scan now</string>
     <string name="scan_hint_not_now">Not now</string>
@@ -350,7 +350,11 @@
         <item quantity="other">Couldn\'t delete %d receipts. Try again.</item>
     </plurals>
 
-    <!-- Export and import of a ZIP file. Sizes such as "1.2 GB" come from the phone's own formatter. -->
+    <!-- A size, on one line; %1$s: "5.6". -->
+    <string name="size_megabytes">%1$s\u00A0MB</string>
+    <string name="size_gigabytes">%1$s\u00A0GB</string>
+
+    <!-- Export and import of a ZIP file. -->
     <!-- The name the save screen suggests; %1$s is the local date and time, for example "2026-12-02-1403". -->
     <string name="export_file_name" translatable="false">echinos-backup-%1$s.zip</string>
     <!-- No app can show Android's save or open screen: a dialog with OK. -->
@@ -372,7 +376,7 @@
         <item quantity="one">%1$d of %2$d receipt</item>
         <item quantity="other">%1$d of %2$d receipts</item>
     </plurals>
-    <!-- For example "120 MB of 1.2 GB". -->
+    <!-- For example "120.0 MB of 1.2 GB". -->
     <string name="backup_progress_size">%1$s of %2$s</string>
     <string name="backup_keep_open">Keep the app open. Leaving may stop it.</string>
     <string name="backup_cancel">Cancel</string>
@@ -437,7 +441,10 @@
     <!-- A file that cannot be imported -->
     <string name="backup_import_error_title">Import failed</string>
     <string name="backup_import_error_not_backup">This isn\'t a file exported by Echinos.</string>
-    <string name="backup_import_error_newer">It was made by a newer version. Install the newest version, then import again.</string>
+    <string name="backup_import_error_newer">The file was made by a newer version. Update the app, then import again.</string>
+    <!-- The same once an update is found; %1$s: update_version_size. -->
+    <string name="backup_import_error_newer_update">The file was made by a newer version. Update to %1$s, then import again.</string>
+    <string name="backup_import_error_newer_newest">The file was made by a newer version. No update is available yet.</string>
     <string name="backup_import_error_damaged">The file is damaged.</string>
     <string name="backup_import_error_unreadable">The file couldn\'t be read. If it\'s stored online, make it available and try again.</string>
     <!-- %1$s: how much storage to free, for example "250 MB". -->
@@ -450,16 +457,59 @@
     <string name="do_not_uninstall">Don\'t uninstall the app.</string>
     <string name="do_not_uninstall_reason">That deletes all receipts.</string>
 
+    <!-- Updates of the app: the card above the list, the last entry of its menu, the dialogs, and the lines on the
+         screens that only an update helps. Versions look like "0.5.0", sizes like "5.6 MB". -->
+    <string name="update_check">Check for updates</string>
+    <string name="update_available">Update available</string>
+    <string name="update_version_detail">Version %1$s · %2$s</string>
+    <string name="update_version">Version %1$s</string>
+    <string name="update_version_short">%1$s · %2$s</string>
+    <string name="update_version_size">%1$s (%2$s)</string>
+    <string name="update_update">Update</string>
+    <string name="update_downloading">Downloading update</string>
+    <string name="update_waiting">Waiting for internet</string>
+    <!-- %1$s: one of the two above; %2$s: "1.2 MB of 5.6 MB". -->
+    <string name="update_progress_line">%1$s: %2$s</string>
+    <string name="update_cancel">Cancel</string>
+    <string name="update_ready">Ready to install</string>
+    <string name="update_ready_line">Version %1$s is ready to install.</string>
+    <string name="update_install">Install</string>
+    <string name="update_install_menu">Install update</string>
+    <string name="update_not_updated">Not updated</string>
+    <string name="update_failed">Couldn\'t download the update</string>
+    <string name="update_no_internet">Check the internet connection, then try again.</string>
+    <string name="update_try_later">Try again later.</string>
+    <string name="update_wrong_file">Try again later. If it keeps happening, report code %1$s.</string>
+    <string name="update_no_space">Free %1$s, then try again.</string>
+    <string name="update_try_again">Try again</string>
+    <string name="update_more_options">More options, update available</string>
+    <string name="update_checking">Checking for updates…</string>
+    <!-- The same on a button beside another. -->
+    <string name="update_checking_short">Checking…</string>
+    <string name="update_newest">You have the newest version</string>
+    <string name="update_check_failed">Couldn\'t check for updates</string>
+    <!-- %1$s: the app's name. -->
+    <string name="update_permission_title">Let %1$s install updates</string>
+    <!-- Android's settings have either a switch or, since a later update of Android 17, two choices with "Ask every time" set. -->
+    <string name="update_permission_message">Always allow it in Android\'s settings, then come back.</string>
+    <string name="update_permission_not_now">Not now</string>
+    <string name="update_permission_settings">Open settings</string>
+
     <!-- Database-error screen: the receipts can't be opened, or the safety copy before a database upgrade could not be
          made. Its line under "Don't uninstall the app" is one of the next three. -->
     <string name="database_error_title">Receipts can\'t be opened</string>
     <!-- The database can't be used (for example left by a newer build). -->
-    <string name="database_error_next_step">Install the newest build. If that doesn\'t help, report code %1$s.</string>
+    <string name="database_error_next_step">Update the app. If that doesn\'t help, report code %1$s.</string>
+    <!-- %1$s: update_version_size. -->
+    <string name="database_error_update">Version %1$s may fix it. If it doesn\'t, report code %2$s.</string>
+    <string name="database_error_newest">You have the newest version. Report code %1$s.</string>
     <!-- The safety copy needs more space. %1$s: how much storage to free, for example "15 MB". -->
     <string name="database_error_no_space">Free %1$s, then close and reopen the app.</string>
     <!-- The safety copy failed otherwise. %1$s: a short code for a problem report, for example "copy-io" (an identifier;
          never translated). -->
     <string name="database_error_code">Close and reopen the app. If it keeps happening, report code %1$s.</string>
+    <!-- The same once an update is found; %1$s: update_version_size. -->
+    <string name="database_error_code_update">Close and reopen the app. If that doesn\'t help, update to %1$s.</string>
     <!-- Only when the safety copy failed: ends the app, so the next start tries again. -->
     <string name="database_error_close">Close app</string>
 </resources>

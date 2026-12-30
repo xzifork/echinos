@@ -9,6 +9,7 @@ import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
 import io.github.xzifork.echinos.data.DatabaseBackupFailure
 import io.github.xzifork.echinos.testutil.captureNotBlank
+import io.github.xzifork.echinos.testutil.updateActions
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
 import org.junit.Before
 import org.junit.Rule
@@ -19,7 +20,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * Roborazzi screenshots of the database-error screen after a failed safety copy (its two lines on what to do, with
- * "Close app"), in light and dark mode; HomeScreenScreenshotTest has the variant without a button.
+ * "Close app"), in light and dark mode; UpdateScreenshotTest has the states with an update.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -35,7 +36,7 @@ class DatabaseErrorScreenshotTest {
     }
 
     private fun shoot(failure: DatabaseBackupFailure, name: String) {
-        composeRule.setContent { EchinosTheme { DatabaseErrorScreen(failure = failure, onClose = {}) } }
+        composeRule.setContent { EchinosTheme { DatabaseErrorScreen(updateActions(), failure = failure, onClose = {}) } }
         composeRule.waitForIdle()
         captureNotBlank(name) { composeRule.onRoot().captureRoboImage(it) }
     }

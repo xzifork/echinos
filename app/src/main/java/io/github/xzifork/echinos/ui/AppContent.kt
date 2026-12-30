@@ -32,6 +32,7 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import io.github.xzifork.echinos.data.DatabaseStatus
+import io.github.xzifork.echinos.data.update.AppUpdater
 import io.github.xzifork.echinos.ui.backup.BackupRoute
 import io.github.xzifork.echinos.ui.backup.BackupUi
 import io.github.xzifork.echinos.ui.components.LocalScreenInert
@@ -39,12 +40,13 @@ import io.github.xzifork.echinos.ui.components.tapGuard
 import io.github.xzifork.echinos.ui.detail.DetailMode
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailRoute
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailViewModel
-import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
+import io.github.xzifork.echinos.ui.error.DatabaseErrorRoute
 import io.github.xzifork.echinos.ui.home.HomeRoute
 import io.github.xzifork.echinos.ui.home.HomeViewModel
 import io.github.xzifork.echinos.ui.home.ScanLauncher
 import io.github.xzifork.echinos.ui.trash.TrashRoute
 import io.github.xzifork.echinos.ui.trash.TrashViewModel
+import io.github.xzifork.echinos.ui.update.UpdateDialogsRoute
 import kotlinx.serialization.Serializable
 
 /** The receipt list. Always the bottom of the back stack. */
@@ -115,6 +117,9 @@ fun MutableList<NavKey>.close(key: NavKey): Boolean {
  *   cleared from the accessibility tree meanwhile; its BackHandler is composed after NavDisplay's, so Back never
  *   reaches them (nor leaves the app from the list). The list's ⋮ menu starts the flows; the dialogs (no app to save or
  *   open files) are shown by the same route.
+ * - [updater]: the app's updates, which need no database: the list's card and menu entry, the two screens that only an
+ *   update helps, and the dialogs, which stand over everything. "Install" is off while [canInstall] is false.
+ *   Null: nothing offers an update.
  * - What you see is what you tap, also while one screen replaces another: see [ScreenSlide] and
  *   [onlyTheTopScreenTakesInput]. Only dialogs and sheets ignore taps for a moment after they appear; a screen does
  *   not.
@@ -134,6 +139,8 @@ fun AppContent(
     onCloseApp: () -> Unit,
     backStack: NavBackStack<NavKey> = rememberNavBackStack(HomeKey),
     backup: BackupUi? = null,
+    updater: AppUpdater? = null,
+    canInstall: Boolean = true,
 ) {
     var restoredNotice by rememberSaveable { mutableStateOf(false) }
     when (databaseStatus) {
@@ -168,6 +175,8 @@ fun AppContent(
                                 onReceiptClick = { id -> backStack.openReceipt(id) },
                                 onTrashClick = { backStack.openTrash() },
                                 backup = backup,
+                                updater = updater,
+                                canInstall = canInstall,
                             )
                         }
                         entry<ReceiptDetailKey> { key ->
@@ -208,17 +217,18 @@ fun AppContent(
                 )
                 // Over every screen while a backup job is not idle; only while Ready, so a database that fails during an
                 // import shows the error screen instead. Composed after NavDisplay, so its Back handler comes first.
-                backup?.let { BackupRoute(it.viewModel) }
+                backup?.let { BackupRoute(it.viewModel, updater) }
             }
         }
-        DatabaseStatus.Failed -> DatabaseErrorScreen()
+        DatabaseStatus.Failed -> DatabaseErrorRoute(updater, canInstall)
         is DatabaseStatus.BackupFailed -> {
             // Back closes the app too: leaving the process alive would keep its failure pinned, and reopening from
             // the launcher would show this screen again without trying again.
             BackHandler(onBack = onCloseApp)
-            DatabaseErrorScreen(failure = databaseStatus.failure, onClose = onCloseApp)
+            DatabaseErrorRoute(updater, canInstall, failure = databaseStatus.failure, onClose = onCloseApp)
         }
     }
+    updater?.let { UpdateDialogsRoute(it) }
 }
 
 /**

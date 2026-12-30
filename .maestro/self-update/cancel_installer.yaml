@@ -1,0 +1,8 @@
+# Cancel at the installer's question.
+appId: io.github.xzifork.echinos
+---
+- tapOn: (?i)Cancel
+- extendedWaitUntil:
+    visible: Not updated
+    timeout: 30000
+- takeScreenshot: not-updated
