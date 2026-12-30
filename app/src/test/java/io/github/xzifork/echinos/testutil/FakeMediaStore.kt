@@ -54,8 +54,6 @@ class FakeMediaStore : ContentProvider() {
 
     fun fileOf(id: Long) = File(dir, "item-$id")
 
-    fun bytesOf(uri: Uri): ByteArray = fileOf(ContentUris.parseId(uri)).readBytes()
-
     /** An item already in the gallery (a copy saved earlier), published. */
     fun addEarlierCopy(name: String, bytes: ByteArray): Long {
         val id = nextId++

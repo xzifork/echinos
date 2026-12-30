@@ -1,6 +1,5 @@
 package io.github.xzifork.echinos.data.update
 
-import android.net.Uri
 import android.util.Log
 import java.time.Clock
 import java.time.Duration

@@ -2,7 +2,6 @@ package io.github.xzifork.echinos.data.extraction
 
 import io.github.xzifork.echinos.data.StoredValues
 import java.math.BigDecimal
-import kotlin.math.abs
 
 /**
  * Finds the total: the amount paid, a printed tip included.
