@@ -30,7 +30,6 @@ import io.github.xzifork.echinos.data.regionCurrency
 import io.github.xzifork.echinos.data.update.AppUpdater
 import io.github.xzifork.echinos.data.update.GitHubReleases
 import io.github.xzifork.echinos.data.update.ReleaseAnswer
-import io.github.xzifork.echinos.data.update.UpdateChannel
 import io.github.xzifork.echinos.data.update.UpdateDownloads
 import io.github.xzifork.echinos.data.update.UpdateMemory
 import java.time.Clock
@@ -81,8 +80,13 @@ class AppContainer(
     ensureRecognizerModel: (suspend () -> ReadingState)? = null,
     /** Starts a text recognition run ([RecognitionWorker.enqueue]); replaceable only so tests can watch or fail it. */
     private val enqueueRecognition: (Context) -> Unit = RecognitionWorker::enqueue,
-    /** What GitHub answers about the newest version; replaceable only so tests never ask the real one. */
-    askGitHub: (() -> ReleaseAnswer)? = null,
+    /**
+     * What GitHub answers about the newest version; null in the debug app, a separate app that no release can update
+     * (BuildConfig.DEBUG is false there, too: it is built like the release). Replaceable only so tests never ask the real
+     * one.
+     */
+    askGitHub: (() -> ReleaseAnswer)? =
+        if (BuildConfig.BUILD_TYPE == "debug") null else GitHubReleases(isNoGooglePlay = BuildConfig.FLAVOR == "noGooglePlay")::newest,
     /** Android's download service for updates; replaceable only so tests can play it. */
     updateDownloads: UpdateDownloads? = null,
 ) {
@@ -181,20 +185,22 @@ class AppContainer(
 
     /**
      * The app's own updates. Created with the app's screen ([MainActivity]), never in a process without it, and independent
-     * of the database: a phone whose receipts cannot be opened still finds its update.
+     * of the database: a phone whose receipts cannot be opened still finds its update. Null in an app that nothing updates;
+     * the screens then offer no update.
      */
-    val updater: AppUpdater by lazy(LazyThreadSafetyMode.NONE) {
-        val channel = UpdateChannel(isDebug = BuildConfig.BUILD_TYPE == "debug", isNoGooglePlay = BuildConfig.FLAVOR == "noGooglePlay")
-        AppUpdater(
-            installed = version?.versionName.orEmpty(),
-            memory = UpdateMemory(appContext),
-            downloads = updateDownloads ?: UpdateDownloads(appContext),
-            askGitHub = askGitHub ?: GitHubReleases(channel)::newest,
-            mayInstall = appContext.packageManager::canRequestPackageInstalls,
-            hasList = { !isDatabaseFailed() },
-            clock = clock,
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
-        )
+    val updater: AppUpdater? by lazy(LazyThreadSafetyMode.NONE) {
+        askGitHub?.let {
+            AppUpdater(
+                installed = version?.versionName.orEmpty(),
+                memory = UpdateMemory(appContext),
+                downloads = updateDownloads ?: UpdateDownloads(appContext),
+                askGitHub = it,
+                mayInstall = appContext.packageManager::canRequestPackageInstalls,
+                hasList = { !isDatabaseFailed() },
+                clock = clock,
+                scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            )
+        }
     }
 
     private val textReader = MlKitTextReader()

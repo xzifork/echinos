@@ -48,7 +48,7 @@ class AppUpdater(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    private val _state = MutableStateFlow(UpdateState(installedVersion = installed.substringBefore('-')))
+    private val _state = MutableStateFlow(UpdateState(installedVersion = installed))
     val state: StateFlow<UpdateState> = _state.asStateFlow()
 
     /** The one task that asks GitHub: a check, or the start of a download or an installation. */

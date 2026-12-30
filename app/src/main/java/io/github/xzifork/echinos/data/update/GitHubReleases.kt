@@ -13,39 +13,17 @@ data class AppRelease(val version: String, val url: String, val bytes: Long, val
 }
 
 /**
- * Where this build's updates are published, and under which file name; the number in the name is the version. The names
- * are the ones release.yml and android-ci.yml give the APKs: a renamed file would cut installed apps off from updates.
- *
- * The debug app is a separate app that no release can update, so it looks at the pre-release `update-test`, which holds a
- * CI build while updating is tried on a phone. The real app never sees it: a pre-release never counts as the latest.
- */
-class UpdateChannel(isDebug: Boolean, isNoGooglePlay: Boolean) {
-    val address = "https://api.github.com/repos/xzifork/echinos/releases/" + if (isDebug) "tags/update-test" else "latest"
-
-    private val apkName = Regex(
-        (if (isDebug) "Echinos-debug-(run[0-9]+)-[0-9a-f]{7}" else "Echinos-([0-9]+\\.[0-9]+\\.[0-9]+)") +
-            (if (isNoGooglePlay) "-no-google-play" else "") + "\\.apk",
-    )
-
-    /** "0.5.0" or "run812" when [fileName] is an APK of this build, else null. */
-    fun versionOf(fileName: String): String? = apkName.matchEntire(fileName)?.groupValues?.get(1)
-}
-
-/**
- * Whether [version] ("0.5.0", "run812") is higher than [installed], the app's versionName ("0.4.0", "run800-1a2b3c4").
- * A local build ("dev") has no number, so nothing is newer.
+ * Whether [version] ("0.5.0") is higher than [installed], the app's versionName ("0.4.0"). A local build ("dev") has no
+ * number, so nothing is newer.
  */
 fun isNewerVersion(version: String, installed: String): Boolean {
     val new = versionNumbers(version) ?: return false
     val old = versionNumbers(installed) ?: return false
-    return compareNumbers(new, old) > 0
+    val (a, b) = new.zip(old).firstOrNull { (a, b) -> a != b } ?: return false
+    return a > b
 }
 
-private fun versionNumbers(version: String): List<Long>? =
-    version.removePrefix("run").substringBefore('-').split('.').map { it.toLongOrNull() ?: return null }
-
-private fun compareNumbers(a: List<Long>, b: List<Long>): Int =
-    a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
+private fun versionNumbers(version: String): List<Long>? = version.split('.').map { it.toLongOrNull() ?: return null }
 
 sealed interface ReleaseAnswer {
     /** What is published now; it may be the installed version or, after a withdrawn release, an older one. */
@@ -62,10 +40,16 @@ sealed interface ReleaseAnswer {
 }
 
 /**
- * Asks GitHub for the newest release of [channel]. Only the app's name is sent. The network security configuration
- * (res/xml/network_security_config.xml) lets the app reach nothing but GitHub.
+ * Asks GitHub for the newest release and its APK for this build. Only the app's name is sent. The network security
+ * configuration (res/xml/network_security_config.xml) lets the app reach nothing but GitHub.
  */
-class GitHubReleases(private val channel: UpdateChannel, private val address: String = channel.address) {
+class GitHubReleases(isNoGooglePlay: Boolean, private val address: String = LATEST) {
+
+    /** As release.yml names the APKs: a renamed file would cut installed apps off from updates. */
+    private val apkName = Regex("Echinos-([0-9]+\\.[0-9]+\\.[0-9]+)" + (if (isNoGooglePlay) "-no-google-play" else "") + "\\.apk")
+
+    /** "0.5.0" when [fileName] is an APK of this build, else null. */
+    fun versionOf(fileName: String): String? = apkName.matchEntire(fileName)?.groupValues?.get(1)
 
     /** Blocks until GitHub answered or a timeout ended. */
     fun newest(): ReleaseAnswer {
@@ -94,8 +78,7 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
 
     private fun parse(text: String): ReleaseAnswer = try {
         val assets = JSONObject(text).getJSONArray("assets")
-        (0 until assets.length()).mapNotNull { releaseOf(assets.getJSONObject(it)) }
-            .maxWithOrNull { a, b -> compareNumbers(versionNumbers(a.version)!!, versionNumbers(b.version)!!) }
+        (0 until assets.length()).firstNotNullOfOrNull { releaseOf(assets.getJSONObject(it)) }
             ?.let { ReleaseAnswer.Published(it) }
             ?: ReleaseAnswer.NothingPublished.also { Log.w(TAG, "The release has no APK for this build") }
     } catch (e: JSONException) {
@@ -105,7 +88,7 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
 
     /** Null for a file that is not an APK of this build, or that cannot be checked after the download. */
     private fun releaseOf(asset: JSONObject): AppRelease? {
-        val version = channel.versionOf(asset.getString("name")) ?: return null
+        val version = versionOf(asset.getString("name")) ?: return null
         val sha256 = SHA256_DIGEST.matchEntire(asset.optString("digest"))?.groupValues?.get(1) ?: return null
         val bytes = asset.getLong("size")
         if (bytes <= 0 || versionNumbers(version) == null) return null
@@ -114,6 +97,9 @@ class GitHubReleases(private val channel: UpdateChannel, private val address: St
 
     private companion object {
         const val TAG = "GitHubReleases"
+
+        /** The newest release; a pre-release never counts as that. */
+        const val LATEST = "https://api.github.com/repos/xzifork/echinos/releases/latest"
         const val TIMEOUT_MILLIS = 10_000
         val SHA256_DIGEST = Regex("sha256:([0-9a-f]{64})")
     }

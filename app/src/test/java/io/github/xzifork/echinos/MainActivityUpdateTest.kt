@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.xzifork.echinos.data.DatabaseStatus
 import io.github.xzifork.echinos.data.archive.ArchiveJobState
@@ -96,6 +97,11 @@ class MainActivityUpdateTest {
         }
     }
 
+    /** The debug app as it is, without the test's GitHub. */
+    class DebugApp : UpdateApp() {
+        override fun createContainer() = AppContainer(this, archiveDocuments = docs.documents)
+    }
+
     @get:Rule
     val composeRule = createEmptyComposeRule()
 
@@ -131,7 +137,7 @@ class MainActivityUpdateTest {
     private fun awaitText(text: String) = composeRule.waitUntilExactlyOneExists(hasText(text), timeoutMillis = 10_000)
 
     private fun awaitStatus(what: (UpdateStatus) -> Boolean) =
-        composeRule.waitUntil(10_000) { what(app.container.updater.state.value.status) }
+        composeRule.waitUntil(10_000) { what(app.container.updater!!.state.value.status) }
 
     private fun assertCards(count: Int) = composeRule.onAllNodesWithTag(UpdateTestTags.CARD).assertCountEquals(count)
 
@@ -261,11 +267,11 @@ class MainActivityUpdateTest {
         composeRule.waitUntilExactlyOneExists(hasTestTag(BackupTestTags.PROGRESS), timeoutMillis = 10_000)
 
         // The tap came first, and GitHub's answer during the export.
-        composeRule.runOnUiThread { app.container.updater.install() }
+        composeRule.runOnUiThread { app.container.updater!!.install() }
         composeRule.waitUntil(10_000) {
             // The moving progress keeps the rule from doing it.
             shadowOf(Looper.getMainLooper()).idle()
-            app.downloads.hashes >= 2 && !app.container.updater.state.value.isChecking
+            app.downloads.hashes >= 2 && !app.container.updater!!.state.value.isChecking
         }
         composeRule.waitForIdle()
         assertNull(nextStarted())
@@ -318,7 +324,7 @@ class MainActivityUpdateTest {
         app.answer = ReleaseAnswer.Unreachable
         val asked = app.questions.get()
         scenario.close()
-        composeRule.runOnUiThread { app.container.updater.cancelDownload() }
+        composeRule.runOnUiThread { app.container.updater!!.cancelDownload() }
         open()
         composeRule.waitUntil(10_000) { app.questions.get() > asked }
     }
@@ -331,13 +337,7 @@ class MainActivityUpdateTest {
         memory.checkedAt = System.currentTimeMillis()
         open()
         composeRule.awaitTheList()
-        val file = app.docs.uri("newer.zip")
-        val items = archiveItems(emptyList())
-        val manifest = String(items[1].bytes).replace("\"format_version\": 2", "\"format_version\": 99")
-        items[1] = ZipItem("manifest.json", manifest.toByteArray(), false)
-        app.docs.file(file).writeBytes(zipBytes(items))
-        val picker = tapImport()
-        scenario.onActivity { shadowOf(it).receiveResult(picker, Activity.RESULT_OK, Intent().setData(file)) }
+        importAFileFromANewerVersion()
         awaitText("The file was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
         assertEquals(1, app.questions.get())
         tapButton("Update")
@@ -345,6 +345,36 @@ class MainActivityUpdateTest {
         assertCards(1)
         composeRule.onNodeWithTag(ListCardTestTags.TITLE).assertTextEquals("Downloading update")
         composeRule.waitUntil(10_000) { app.downloads.started == listOf(release) }
+    }
+
+    private fun importAFileFromANewerVersion() {
+        val file = app.docs.uri("newer.zip")
+        val items = archiveItems(emptyList())
+        val manifest = String(items[1].bytes).replace("\"format_version\": 2", "\"format_version\": 99")
+        items[1] = ZipItem("manifest.json", manifest.toByteArray(), false)
+        app.docs.file(file).writeBytes(zipBytes(items))
+        val picker = tapImport()
+        scenario.onActivity { shadowOf(it).receiveResult(picker, Activity.RESULT_OK, Intent().setData(file)) }
+    }
+
+    /** No release can update "Echinos Debug", a separate app; offering one would install a second app. */
+    @Test
+    @Config(application = DebugApp::class)
+    fun theDebugApp_neverAsksGitHub_andOffersNoUpdate() {
+        assertNull(app.container.updater)
+        knowTheUpdate()
+        open()
+        composeRule.awaitTheList()
+        assertCards(0)
+        composeRule.onAllNodesWithTag(HomeTestTags.UPDATE_DOT).assertCountEquals(0)
+        composeRule.onNodeWithTag(HomeTestTags.MORE).performClick()
+        composeRule.onNodeWithTag(HomeTestTags.MENU_TRASH).assertExists()
+        composeRule.onAllNodesWithTag(HomeTestTags.MENU_UPDATE).assertCountEquals(0)
+        Espresso.pressBack()
+
+        importAFileFromANewerVersion()
+        awaitText("The file was made by a newer version. Update the app, then import again.")
+        composeRule.onAllNodesWithTag(UpdateTestTags.BUTTON).assertCountEquals(0)
     }
 
     @Test

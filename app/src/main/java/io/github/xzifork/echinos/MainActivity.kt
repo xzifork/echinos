@@ -79,10 +79,10 @@ class MainActivity : ComponentActivity() {
                 val runningSaves by container.savesInProgress.collectAsStateWithLifecycle()
                 val archiveJob by container.archiveJobs.state.collectAsStateWithLifecycle()
                 val canInstall = runningSaves == 0 && archiveJob !is ArchiveJobState.Running
-                val fileToInstall = container.updater.state.collectAsStateWithLifecycle().value.fileToInstall
+                val fileToInstall = container.updater?.state?.collectAsStateWithLifecycle()?.value?.fileToInstall
                 if (fileToInstall != null) {
                     LaunchedEffect(fileToInstall) {
-                        container.updater.onFileTaken()
+                        container.updater?.onFileTaken()
                         if (canInstall) openInstaller(fileToInstall)
                     }
                 }
@@ -155,7 +155,7 @@ class MainActivity : ComponentActivity() {
             opened = Opened.INSTALLER
         } catch (e: RuntimeException) {
             Log.w(TAG, "Android's installer does not open", e)
-            (application as EchinosApp).container.updater.onNotUpdated()
+            (application as EchinosApp).container.updater?.onNotUpdated()
         }
     }
 
@@ -174,7 +174,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         val container = (application as EchinosApp).container
         if (container.databaseStatus.value == DatabaseStatus.Ready) container.requestRecognition()
-        container.updater.onStart(isOpening = opened == null && !wasRecreated)
+        container.updater?.onStart(isOpening = opened == null && !wasRecreated)
         wasRecreated = false
     }
 
@@ -182,14 +182,14 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Android's installer may cover the app without stopping it, so its end shows only here.
         val updater = (application as EchinosApp).container.updater
-        if (opened == Opened.INSTALLER) updater.onNotUpdated()
+        if (opened == Opened.INSTALLER) updater?.onNotUpdated()
         opened = null
-        updater.onResume()
+        updater?.onResume()
     }
 
     override fun onStop() {
         super.onStop()
-        (application as EchinosApp).container.updater.onStop()
+        (application as EchinosApp).container.updater?.onStop()
     }
 
     /**

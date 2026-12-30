@@ -50,6 +50,7 @@ Numbers in brackets are the drawings in `automatic-updates/`, light and dark; th
 
 ### Known limits
 
+- "Echinos Debug" is a separate app that no release can update, so it never asks GitHub and offers no update: no card, no dot, no menu entry, and no button on the two screens without the list.
 - The version that brings this has to be installed by hand once.
 - Checks that always fail are noticed only by checking by hand. From mainland China GitHub can be slow or out of reach.
 - Google's developer verification is not decided now: once it applies in a country, updates of an unregistered app fail unless the user turns on Android's "advanced flow".
@@ -109,6 +110,7 @@ The rules, `CLAUDE.md` and the decisions are already changed on this branch.
 
 - Check: newer, same, older and withdrawn versions; refused and broken answers; 6 hours after the last successful check, by hand, and every time on the two screens without the list; never without the app's screen.
 - Card, dot and ⋮ in every state: in the list's first frame at an opening, not after a return from anything the app opened, after ×, after the menu was opened, for a newer version, during a search, with the Google Play services card; taps right after a change do nothing.
+- The debug app offers no update anywhere.
 - The right APK for each build; the names in `release.yml` match those the app looks for, because a renamed file would cut installed apps off from updates.
 - Download: starting, running, waiting for internet, trying again after a server error, complete, cancelled in the app and in the notification, failed, file deleted by Android, too little space for the whole update, download service turned off; each also when the app was closed meanwhile.
 - "Install": a damaged file is never offered; the newest, a newer and a withdrawn version; GitHub out of reach, slow or refusing to answer; the permission given, refused, and taken back later; off while saving, exporting and importing.
@@ -118,11 +120,4 @@ The rules, `CLAUDE.md` and the decisions are already changed on this branch.
 
 ## Manual test on device
 
-Only what the tests cannot show: this phone's own download service, settings and installer.
-
-A release cannot update "Echinos Debug", because that is a separate app. The debug app therefore looks at the pre-release `update-test`, which holds a later CI build of the branch, and its card names the build: "Version run812 · 6 MB". Only the address and the file name differ from the real app; both compare the number in the file's name with their own version (0.4.0 with 0.3.0, run 812 with run 800). The pre-release is public, the real app never sees it, and it is deleted after the test.
-
-1. Install the linked build over "Echinos Debug", open it, go to the home screen and open it again: the card "Update available" is there. Tap "Update" and allow it in Android's settings.
-2. When the card says "Ready to install", tap "Install", update and tap "Open": the card is gone and the receipts are still there.
-
-It is not checked whether a cloud session can create the pre-release. If it cannot, and the owner does not create it in the browser, nothing is tested now, and the button is first tried with two real releases in a row, the first installed by hand.
+None: the whole update ran with the release app in Android 11, 14 and 17 emulators.

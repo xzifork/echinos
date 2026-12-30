@@ -167,6 +167,7 @@ class SearchActions(
  * @param search the open search, or null; [searchResults] is what it, or the search just before the last letter, found.
  * @param backupEnabled false while a receipt is being saved or an export or import job is not idle (running or
  *   its result is showing): the menu's Export and Import are off.
+ * @param update null where nothing updates the app: neither card nor menu entry.
  * @param canInstall false while a receipt is being saved or an export or import runs: "Install" is off.
  * @param initialMenuOpen whether the ⋮ menu starts open (it is saveable state); used by screenshots.
  */
@@ -178,7 +179,7 @@ fun HomeScreen(
     search: Search? = null,
     searchResults: SearchResults? = null,
     backupEnabled: Boolean = true,
-    update: UpdateState = UpdateState(),
+    update: UpdateState? = UpdateState(),
     canInstall: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
@@ -209,7 +210,7 @@ fun HomeScreen(
     }
     val readingNotice = state.readingNotice.takeUnless { items.isNullOrEmpty() }
     // During a search the results need the room. An update the user has not asked for waits behind the other card.
-    val showsUpdateCard = update.showsCard && items != null && !isSearching &&
+    val showsUpdateCard = update?.showsCard == true && items != null && !isSearching &&
         (readingNotice == null || update.isCardAskedFor || update.status !is UpdateStatus.Available)
     BoxWithConstraints(
         modifier
@@ -225,7 +226,7 @@ fun HomeScreen(
                     backupEnabled = backupEnabled,
                     update = update,
                     canInstall = canInstall,
-                    showsDot = update.isUnseen && !showsUpdateCard,
+                    showsDot = update?.isUnseen == true && !showsUpdateCard,
                     actions = actions.menu,
                     updateActions = actions.update,
                 )
@@ -380,7 +381,7 @@ private fun MoreMenu(
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     backupEnabled: Boolean,
-    update: UpdateState,
+    update: UpdateState?,
     canInstall: Boolean,
     showsDot: Boolean,
     actions: HomeMenuActions,
@@ -426,6 +427,7 @@ private fun MoreMenu(
                 onOpenChange(false)
                 actions.onTrashClick()
             }
+            if (update == null) return@DropdownMenu
             val status = update.status
             val version = status.release?.version.orEmpty()
             val (text, detail) = when (status) {

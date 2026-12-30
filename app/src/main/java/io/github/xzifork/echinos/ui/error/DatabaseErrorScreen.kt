@@ -52,7 +52,7 @@ fun DatabaseErrorRoute(
     failure: DatabaseBackupFailure? = null,
     onClose: () -> Unit = {},
 ) {
-    val update = updater?.state?.collectAsStateWithLifecycle()?.value ?: UpdateState()
+    val update = updater?.state?.collectAsStateWithLifecycle()?.value
     if (failure?.reason != DatabaseBackupFailure.Reason.NO_SPACE) CheckForUpdatesWhenShown(updater)
     DatabaseErrorScreen(
         updateActions = rememberUpdateActions(updater, onList = false),
@@ -73,6 +73,8 @@ fun DatabaseErrorRoute(
  *   report, or with the update once one is found. "Close app" ends the process ([onClose]): the failure is fixed for the
  *   life of the process, so only a new start tries again.
  *
+ * [update] null: nothing updates the app, so no button offers it.
+ *
  * Stateless; showing it never touches a file. Its buttons ignore taps for a moment after they change.
  */
 @Composable
@@ -81,14 +83,14 @@ fun DatabaseErrorScreen(
     modifier: Modifier = Modifier,
     failure: DatabaseBackupFailure? = null,
     onClose: () -> Unit = {},
-    update: UpdateState = UpdateState(),
+    update: UpdateState? = UpdateState(),
     canInstall: Boolean = true,
 ) {
     val noSpace = failure?.reason == DatabaseBackupFailure.Reason.NO_SPACE
     val step = nextStep(failure, update)
-    val isInstallNext = update.status.button == UpdateButton.INSTALL
+    val isInstallNext = update?.status?.button == UpdateButton.INSTALL
     val updateButton: (@Composable () -> Unit)? = when {
-        noSpace -> null
+        noSpace || update == null -> null
         update.status != UpdateStatus.None -> updateButton(
             update,
             canInstall,
@@ -126,7 +128,7 @@ fun DatabaseErrorScreen(
         ),
         button = closeButton ?: updateButton,
         otherButton = updateButton.takeIf { closeButton != null },
-        buttonsKind = if (noSpace) null else update.status.button to update.isChecking,
+        buttonsKind = if (noSpace) null else update?.status?.button to update?.isChecking,
         modifier = modifier.testTag(DatabaseErrorTestTags.SCREEN),
     )
 }
@@ -134,16 +136,16 @@ fun DatabaseErrorScreen(
 private class NextStep(@param:DrawableRes val icon: Int, val text: String)
 
 @Composable
-private fun nextStep(failure: DatabaseBackupFailure?, update: UpdateState): NextStep {
+private fun nextStep(failure: DatabaseBackupFailure?, update: UpdateState?): NextStep {
     if (failure?.reason == DatabaseBackupFailure.Reason.NO_SPACE) {
         val space = spaceToFree(LocalContext.current, failure.missingBytes)
         return NextStep(R.drawable.ic_storage, stringResource(R.string.database_error_no_space, space))
     }
-    return when (val status = update.status) {
-        UpdateStatus.None -> when {
+    return when (val status = update?.status) {
+        null, UpdateStatus.None -> when {
             failure != null ->
                 NextStep(R.drawable.ic_restore, stringResource(R.string.database_error_code, failure.reason.code))
-            update.isNewest ->
+            update?.isNewest == true ->
                 NextStep(R.drawable.ic_info, stringResource(R.string.database_error_newest, OPEN_FAILED_CODE))
             else -> NextStep(R.drawable.ic_update, stringResource(R.string.database_error_next_step, OPEN_FAILED_CODE))
         }

@@ -21,14 +21,14 @@ class GitHubReleasesTest {
     @After
     fun stopServer() = server.stop(0)
 
-    private fun ask(body: String, code: Int = 200, channel: UpdateChannel = UpdateChannel(isDebug = false, isNoGooglePlay = false)): ReleaseAnswer {
+    private fun ask(body: String, code: Int = 200, isNoGooglePlay: Boolean = false): ReleaseAnswer {
         server.createContext("/") { exchange ->
             exchange.requestHeaders.forEach { (name, values) -> sentHeaders[name] = values.joinToString() }
             exchange.sendResponseHeaders(code, body.toByteArray().size.toLong())
             exchange.responseBody.use { it.write(body.toByteArray()) }
         }
         server.start()
-        return GitHubReleases(channel, "http://127.0.0.1:${server.address.port}/").newest()
+        return GitHubReleases(isNoGooglePlay, "http://127.0.0.1:${server.address.port}/").newest()
     }
 
     private fun asset(name: String, digest: String? = "sha256:$SHA", size: Long = 33_000_000) =
@@ -40,7 +40,7 @@ class GitHubReleasesTest {
         ReleaseAnswer.Published(AppRelease(version, "https://github.com/x/$name", 33_000_000, SHA))
 
     @Test
-    fun theRealApp_getsItsApk_amongTheReleaseFiles() {
+    fun theApp_getsItsApk_amongTheReleaseFiles() {
         val body = answer(asset("Echinos-0.5.0-no-google-play.apk"), asset("notes.txt"), asset("Echinos-0.5.0.apk"))
         assertEquals(published("0.5.0", "Echinos-0.5.0.apk"), ask(body))
         // Nothing but the app's name.
@@ -50,15 +50,8 @@ class GitHubReleasesTest {
     @Test
     fun theBuildWithoutGooglePlay_getsItsOwnApk() {
         val body = answer(asset("Echinos-0.5.0.apk"), asset("Echinos-0.5.0-no-google-play.apk"))
-        val answer = ask(body, channel = UpdateChannel(isDebug = false, isNoGooglePlay = true))
+        val answer = ask(body, isNoGooglePlay = true)
         assertEquals(published("0.5.0", "Echinos-0.5.0-no-google-play.apk"), answer)
-    }
-
-    @Test
-    fun theDebugApp_getsTheNewestCiBuild_ofTheTestRelease() {
-        val body = answer(asset("Echinos-debug-run99-1a2b3c4.apk"), asset("Echinos-debug-run812-1a2b3c4.apk"), asset("Echinos-9.0.0.apk"))
-        val answer = ask(body, channel = UpdateChannel(isDebug = true, isNoGooglePlay = false))
-        assertEquals(published("run812", "Echinos-debug-run812-1a2b3c4.apk"), answer)
     }
 
     @Test
@@ -87,18 +80,15 @@ class GitHubReleasesTest {
     fun aServerThatIsNotThere_isUnreachable() {
         val port = server.address.port
         server.stop(0)
-        val channel = UpdateChannel(isDebug = false, isNoGooglePlay = false)
-        assertEquals(ReleaseAnswer.Unreachable, GitHubReleases(channel, "http://127.0.0.1:$port/").newest())
+        assertEquals(ReleaseAnswer.Unreachable, GitHubReleases(isNoGooglePlay = false, "http://127.0.0.1:$port/").newest())
     }
 
     @Test
     fun versions_areComparedAsNumbers() {
         assertTrue(isNewerVersion("0.10.0", "0.9.9"))
         assertTrue(isNewerVersion("1.0.0", "0.9.9"))
-        assertTrue(isNewerVersion("run812", "run99-1a2b3c4"))
         assertFalse(isNewerVersion("0.5.0", "0.5.0"))
         assertFalse(isNewerVersion("0.4.9", "0.5.0"))
-        assertFalse(isNewerVersion("run800", "run800-1a2b3c4"))
         // A local build.
         assertFalse(isNewerVersion("0.5.0", "dev"))
     }

@@ -99,7 +99,7 @@ fun BackupRoute(viewModel: BackupViewModel, updater: AppUpdater? = null) {
             onCancel = viewModel::onCancel,
             onDone = viewModel::onOk,
             onImport = viewModel::onConfirmImport,
-            update = updater?.state?.collectAsStateWithLifecycle()?.value ?: UpdateState(),
+            update = updater?.state?.collectAsStateWithLifecycle()?.value,
             onCheckForUpdates = { updater?.check(withDialogs = false) },
             onUpdate = {
                 viewModel.onOk()
@@ -151,7 +151,7 @@ fun BackupSurface(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     onImport: () -> Unit = {},
-    update: UpdateState = UpdateState(),
+    update: UpdateState? = UpdateState(),
     onCheckForUpdates: () -> Unit = {},
     onUpdate: () -> Unit = {},
 ) {
@@ -422,15 +422,15 @@ private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
 private fun ImportErrorContent(
     state: BackupDialogState.ImportError,
     onOk: () -> Unit,
-    update: UpdateState,
+    update: UpdateState?,
     onCheckForUpdates: () -> Unit,
     onUpdate: () -> Unit,
 ) {
     // Only an update helps with a newer file: its button is the one to tap, and OK leaves.
     val isNewer = state.reason == ImportRefusal.NEWER
-    val release = update.status.release
+    val release = update?.status?.release
     val updateButton: (@Composable () -> Unit)? = when {
-        !isNewer || update.isNewest -> null
+        !isNewer || update == null || update.isNewest -> null
         release == null -> {
             { CheckForUpdatesButton(update.isChecking, onCheckForUpdates, isBesideAnother = true) }
         }
@@ -455,13 +455,13 @@ private fun ImportErrorContent(
         onButton = onOk,
         buttonStyle = if (isNewer) AppButtonStyle.Tonal else AppButtonStyle.Accent,
         actionButton = updateButton,
-        modifier = Modifier.tapGuard(guardOnAppear = false, guardOnChange = (release != null) to update.isChecking),
+        modifier = Modifier.tapGuard(guardOnAppear = false, guardOnChange = (release != null) to update?.isChecking),
     ) {
         val (icon, text) = when (state.reason) {
             ImportRefusal.NOT_BACKUP -> R.drawable.ic_file to stringResource(R.string.backup_import_error_not_backup)
             ImportRefusal.NEWER -> R.drawable.ic_info to when {
                 release != null -> stringResource(R.string.backup_import_error_newer_update, versionAndSize(release))
-                update.isNewest -> stringResource(R.string.backup_import_error_newer_newest)
+                update?.isNewest == true -> stringResource(R.string.backup_import_error_newer_newest)
                 else -> stringResource(R.string.backup_import_error_newer)
             }
             ImportRefusal.DAMAGED -> R.drawable.ic_broken_image to stringResource(R.string.backup_import_error_damaged)

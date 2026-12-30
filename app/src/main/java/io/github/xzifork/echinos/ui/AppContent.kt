@@ -119,6 +119,7 @@ fun MutableList<NavKey>.close(key: NavKey): Boolean {
  *   open files) are shown by the same route.
  * - [updater]: the app's updates, which need no database: the list's card and menu entry, the two screens that only an
  *   update helps, and the dialogs, which stand over everything. "Install" is off while [canInstall] is false.
+ *   Null: nothing offers an update.
  * - What you see is what you tap, also while one screen replaces another: see [ScreenSlide] and
  *   [onlyTheTopScreenTakesInput]. Only dialogs and sheets ignore taps for a moment after they appear; a screen does
  *   not.

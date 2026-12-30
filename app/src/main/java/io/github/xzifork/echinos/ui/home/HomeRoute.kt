@@ -12,7 +12,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.update.AppUpdater
-import io.github.xzifork.echinos.data.update.UpdateState
 import io.github.xzifork.echinos.ui.backup.BackupUi
 import io.github.xzifork.echinos.ui.error.DatabaseErrorRoute
 import io.github.xzifork.echinos.ui.openPlayServicesUpdate
@@ -27,7 +26,7 @@ import io.github.xzifork.echinos.ui.update.rememberUpdateActions
  * its result is showing), and while a receipt is being saved, because an export would miss it. When no app can show those
  * screens, the job surface's route shows a dialog (BackupRoute), not the list.
  *
- * [updater] gives the update's card and menu entry; "Install" is off while [canInstall] is false.
+ * [updater] gives the update's card and menu entry, null neither; "Install" is off while [canInstall] is false.
  *
  * [viewModel] is the activity-scoped instance, passed in explicitly: an instance created here with viewModel()
  * would be scoped to the navigation entry and would never see a scan or picker result delivered to the activity's
@@ -107,7 +106,7 @@ fun HomeRoute(
         search = search.current,
         searchResults = searchResults,
         backupEnabled = backup != null && backupSurface == null && !state.isSaving,
-        update = updater?.state?.collectAsStateWithLifecycle()?.value ?: UpdateState(),
+        update = updater?.state?.collectAsStateWithLifecycle()?.value,
         canInstall = canInstall,
         snackbarHostState = snackbarHostState,
     )

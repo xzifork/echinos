@@ -48,7 +48,7 @@ class DatabaseErrorScreenTest {
     private fun string(id: Int) = composeRule.activity.getString(id)
 
     private val calls = mutableListOf<String>()
-    private var update by mutableStateOf(UpdateState())
+    private var update by mutableStateOf<UpdateState?>(UpdateState())
     private var canInstall by mutableStateOf(true)
     private val release = appRelease("0.5.0")
 
@@ -72,7 +72,7 @@ class DatabaseErrorScreenTest {
     }
 
     /** [state]'s line, and its button, whose tap does [call]; no button when [button] is null, one that is off without a [call]. */
-    private fun assertStep(state: UpdateState, line: String, button: String? = null, call: String? = null) {
+    private fun assertStep(state: UpdateState?, line: String, button: String? = null, call: String? = null) {
         update = state
         composeRule.waitForIdle()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.NEXT_STEP).assertTextEquals(line)
@@ -105,6 +105,8 @@ class DatabaseErrorScreenTest {
         setScreen(failure = null)
         assertTitleAndFirstLine()
         val notChecked = "Update the app. If that doesn't help, report code db-unusable."
+        // The debug app.
+        assertStep(null, notChecked)
         assertStep(UpdateState(), notChecked, "Check for updates", "check")
         assertStep(UpdateState(isChecking = true), notChecked, "Checking for updates…")
         assertStep(UpdateState(isNewest = true), "You have the newest version. Report code db-unusable.")

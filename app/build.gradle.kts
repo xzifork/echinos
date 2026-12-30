@@ -151,7 +151,7 @@ android {
 
     buildFeatures {
         compose = true
-        // BUILD_TYPE and FLAVOR say which APK updates this one.
+        // BUILD_TYPE and FLAVOR say which APK updates this one, if any.
         buildConfig = true
     }
 
@@ -175,7 +175,7 @@ android {
                 it.inputs.dir(layout.projectDirectory.dir("../scripts"))
                     .withPropertyName("releaseScripts")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
-                // UpdateFileNamesTest reads the names the workflows give the APKs.
+                // UpdateFileNamesTest reads the names release.yml gives the APKs.
                 it.inputs.dir(layout.projectDirectory.dir("../.github/workflows"))
                     .withPropertyName("workflows")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
