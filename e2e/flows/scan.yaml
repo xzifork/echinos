@@ -3,7 +3,6 @@
 # scanner is there: Google Play services would update themselves, which closes the scanner.
 appId: ${APP}
 ---
-- setAirplaneMode: disabled
 - launchApp
 - waitForAnimationToEnd
 - tapOn: Scan

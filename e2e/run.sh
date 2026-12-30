@@ -56,8 +56,9 @@ start_emulator() {
   # adb loses the emulator now and then while it starts.
   timeout 300 bash -c \
     'until adb shell "[ \$(getprop sys.boot_completed) = 1 ] && [ -d /sdcard/Pictures ]" 2> /dev/null; do sleep 1; done'
-  # Without internet Google's apps do not update themselves during the tests; the app needs none.
-  adb shell cmd connectivity airplane-mode enable
+  # Without internet Google's apps do not update themselves during the tests; the app needs none. Only the scanner is
+  # downloaded first (flows/scan.yaml).
+  if [ "$PART" != scan ]; then adb shell cmd connectivity airplane-mode enable; fi
   say "emulator started"
 }
 

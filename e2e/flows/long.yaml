@@ -33,7 +33,7 @@ appId: ${APP}
 - takeScreenshot: long-scrolled
 - doubleTapOn:
     text: Page 1 of 1
-    delay: 30
+    delay: 100
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: long-zoomed
