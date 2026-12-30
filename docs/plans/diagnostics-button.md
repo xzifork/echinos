@@ -2,7 +2,7 @@
 
 A user who corrected a wrong value can report it by e-mail. The app fills in the mail; the user sends it from their own mail app. No server, no new permission, and the app itself still sends nothing, so the network rule stays as it is.
 
-Numbers in brackets are the drawings in `diagnostics-button/`, light and dark; 01, 03 and 05 also at the largest font size. They show the panel without its details, which the step `feat/no-hidden-receipt-details` removes first; how it shows a note is decided there.
+Numbers in brackets are the design drawings, which were deleted when the step was finished (they are in git history). They show the panel without its details, which the step `feat/no-hidden-receipt-details` removes first; how it shows a note is decided there.
 
 ## What changes for the owner
 
