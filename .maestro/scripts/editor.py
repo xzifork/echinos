@@ -12,8 +12,8 @@ from PIL import Image
 
 # 2.625 pixels per dp.
 STATUS_BAR = 63
-# The field may have a row of suggestions below it: 64 dp, and 8 dp of space.
-BELOW_FIELD = 200
+# 8 dp of space, or 64 dp with a row of suggestions, and a little more for rounding.
+BELOW_FIELD = 175
 
 
 def problem(screenshot):
