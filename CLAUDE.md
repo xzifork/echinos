@@ -1,4 +1,4 @@
-# CLAUDE.md — Receipt Vault standing rules
+# CLAUDE.md — Echinos standing rules
 
 > The owner does not write or read code and only verifies results on a phone.
 > **You own quality**: write the tests, run them, look at the screenshots, and only deliver when everything is verified.
@@ -45,6 +45,7 @@ Nothing is kept only in conversation memory.
 
 - Business logic: JUnit + Robolectric tests.
 - UI: Roborazzi screenshot tests; the command above writes them to `app/build/outputs/roborazzi/`. Open with the Read tool every screenshot of each screen the change touches, light and dark; when shared components, the theme or text styles change, all of them. Confirm there is no broken layout, overlap, clipping, or unreadable dark-mode content. Every new screen needs at least a light and a dark screenshot.
+- In a cloud session, run only the tests the change needs and leave the full command above to CI, which runs the same one; emulators run on GitHub's machines too.
 - Docs-only changes rely on CI.
 
 ## Workflow
