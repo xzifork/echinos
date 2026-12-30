@@ -42,7 +42,7 @@ open class DelegatingReceiptDao(protected val real: ReceiptDao) : ReceiptDao() {
 
     override suspend fun deleteIfTrashedAt(id: Long, deletedAt: Long): Int = real.deleteIfTrashedAt(id, deletedAt)
 
-    override suspend fun nextPageToRead(skipped: List<Long>): PageToRead? = real.nextPageToRead(skipped)
+    override suspend fun nextPageToRead(skipped: List<Long>, receiptId: Long?): PageToRead? = real.nextPageToRead(skipped, receiptId)
 
     override suspend fun addOcrAttempts(pageId: Long, delta: Int): Int = real.addOcrAttempts(pageId, delta)
 

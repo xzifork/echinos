@@ -106,6 +106,8 @@ object HomeTestTags {
 /** What the list screen's events do; see [HomeViewModel]. */
 class HomeActions(
     val onReceiptClick: (receiptId: Long) -> Unit,
+    /** The receipts now in view in the list, or in what a search found, from top to bottom. */
+    val onReceiptsShown: (receiptIds: List<Long>) -> Unit,
     /** The list has scrolled to [HomeUiState.scrollToReceiptUuid]. */
     val onScrolledToReceipt: (uuid: String) -> Unit,
     val onUpdatePlayServicesClick: () -> Unit,
@@ -251,6 +253,7 @@ fun HomeScreen(
                                 focusManager.clearFocus()
                                 actions.onReceiptClick(id)
                             },
+                            onReceiptsShown = actions.onReceiptsShown,
                             onHeaderMeasured = { headerHeight = it },
                             onSearchChange = actions.search.onChange,
                         )
@@ -436,6 +439,7 @@ private fun HomeScreenPreview() {
             state = HomeUiState(listItems = receiptListItems(rows, emptyList(), ZoneId.systemDefault()), isSaving = true),
             actions = HomeActions(
                 onReceiptClick = {},
+                onReceiptsShown = {},
                 onScrolledToReceipt = {},
                 onUpdatePlayServicesClick = {},
                 onBlockingProblemOk = {},
