@@ -106,21 +106,23 @@ android {
     }
 
     buildTypes {
-        // Both build types are signed with the same key: the fixed CI key when CI provides it, otherwise the
-        // committed debug key (local builds and tests).
+        // The real app (com.receiptvault.app) is the release build, made by .github/workflows/release.yml. The debug build
+        // is the app tested on the phone, so both are built alike (owner decision, 2026-12-29): shrunk with R8 and signed
+        // with the fixed CI key when CI provides it, otherwise with the committed debug key (local builds and tests).
+        // Unit tests run on the code and resources before R8.
+        configureEach {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
+        }
         // Debug builds are a separate app ("Receipt Vault Debug", com.receiptvault.app.debug), so test builds never
         // replace the real app or touch its receipts (owner decision, 2026-12-05). Its launcher label comes from
         // src/debug/res/values/strings.xml.
         debug {
             applicationIdSuffix = ".debug"
-            signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
-        }
-        // The real app (com.receiptvault.app). Releases are built from this build type, without R8, by
-        // .github/workflows/release.yml (owner decisions, 2026-12-05).
-        release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
+            // R8 does not optimize a debuggable build.
+            isDebuggable = false
         }
     }
 
