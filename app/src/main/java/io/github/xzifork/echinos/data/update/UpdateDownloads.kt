@@ -5,6 +5,7 @@ import android.content.Context
 import android.database.Cursor
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import android.os.storage.StorageManager
 import android.util.Log
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.FileTrees
@@ -91,8 +92,17 @@ open class UpdateDownloads(private val context: Context) {
         }
     }
 
-    /** The free space where the download and the installer's copies go. */
-    open fun freeBytes(): Long = context.filesDir.usableSpace
+    /**
+     * The room for the download and the installer's copies. The download service leaves Android's reserve alone (up to
+     * 500 MB) and may clear caches, so the free space alone would say too much.
+     */
+    open fun freeBytes(): Long = try {
+        val storage = context.getSystemService(StorageManager::class.java)
+        storage.getAllocatableBytes(storage.getUuidForPath(context.filesDir))
+    } catch (e: Exception) {
+        Log.w(TAG, "The room that may be used is not known", e)
+        context.filesDir.usableSpace
+    }
 
     private fun <T> query(query: DownloadManager.Query, read: (Cursor) -> T): T =
         checkNotNull(service.query(query)) { "The download service is turned off" }.use(read)
