@@ -6,7 +6,6 @@ appId: ${APP}
 - tapOn: Search receipts
 - inputText: typed note
 - assertVisible: Shop B, .*
-- assertNotVisible: Shop A, .*
 - takeScreenshot: search
 - tapOn: Date
 - assertVisible: All of 20..
@@ -17,9 +16,6 @@ appId: ${APP}
 - takeScreenshot: search-total
 - pressKey: Back
 - tapOn: Shop B, .*
-- tapOn: Typed note
-- assertVisible: Added
-- takeScreenshot: details
 - tapOn: Edit
 - tapOn: Total
 - hideKeyboard

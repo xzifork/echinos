@@ -1,37 +1,31 @@
-# Google's document scanner, given a photo of a receipt instead of the emulator's camera, hands its scan to the app.
+# Google's document scanner, given a photo of a receipt instead of the emulator's camera, hands its scan to the app, and
+# Google Play services read it. The internet, which both are downloaded with on first use, is off again as soon as the
+# scanner is there: Google Play services would update themselves, which closes the scanner.
 appId: ${APP}
 ---
+- setAirplaneMode: disabled
 - launchApp
 - waitForAnimationToEnd
 - tapOn: Scan
-- tapOn:
-    text: Scan now
-    optional: true
+- tapOn: Scan now
 - extendedWaitUntil:
     visible: Got it|Import from gallery
-    timeout: 90000
+    timeout: 120000
+- setAirplaneMode: enabled
 # Android's hint about full screen.
 - runFlow:
     when:
       visible: Got it
     commands:
       - tapOn: Got it
-- tapOn:
-    text: Import from gallery
-    optional: true
-- waitForAnimationToEnd
-- tapOn:
-    text: Photo taken on .* 2:00.PM
-    optional: true
-- repeat:
-    times: 6
-    while:
-      notVisible: .*, 1 page.*
-    commands:
-      - takeScreenshot: scanner
-      - tapOn:
-          text: Add.*|Done|Apply|Next|Save
-          optional: true
-      - waitForAnimationToEnd
-- assertVisible: .*, 1 page.*
+- tapOn: Import from gallery
+- tapOn: Photo taken on .* 2:00.PM
+- extendedWaitUntil:
+    visible: Done
+    timeout: 60000
+- takeScreenshot: scanner
+- tapOn: Done
+- extendedWaitUntil:
+    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
+    timeout: 120000
 - takeScreenshot: scanned

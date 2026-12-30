@@ -5,7 +5,7 @@
 #   use   add photos, have them read, type values, open every screen, share, save to the gallery, come back after Android
 #         ended the process, a very long receipt
 #   move  the receipts from Receipt Vault, into an empty app, over an uninstall that keeps the data and through updates
-#   scan  Google's scanner, and Google Play services reading receipts, with internet
+#   scan  Google's scanner, and Google Play services reading the scan
 #
 # Only what the unit tests cannot show: the shrunk app, Android's own screens (pickers, share sheet, uninstall question),
 # real installs and the real text recognition. Screenshots and logs go to OUT. Run by .github/workflows/end-to-end.yml.
@@ -53,10 +53,11 @@ start_emulator() {
   emulator -avd e2e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 \
     > "$OUT/emulator.txt" 2>&1 &
   trap finish EXIT
-  timeout 300 adb wait-for-device shell \
-    'while [ "$(getprop sys.boot_completed)" != 1 ] || [ ! -d /sdcard/Pictures ]; do sleep 1; done'
+  # adb loses the emulator now and then while it starts.
+  timeout 300 bash -c \
+    'until adb shell "[ \$(getprop sys.boot_completed) = 1 ] && [ -d /sdcard/Pictures ]" 2> /dev/null; do sleep 1; done'
   # Without internet Google's apps do not update themselves during the tests; the app needs none.
-  if [ "$PART" != scan ]; then adb shell cmd connectivity airplane-mode enable; fi
+  adb shell cmd connectivity airplane-mode enable
   say "emulator started"
 }
 
@@ -82,6 +83,17 @@ install() {
   adb install -r "$1"
 }
 
+# check STEP: the receipts are still there.
+check() {
+  flow check "STEP=$1"
+  shown "$1"
+}
+
+# shown NAME: the screenshots NAME-….png of open receipts show their images.
+shown() {
+  find "$OUT" -name "$1-*.png" -print0 | xargs -0 python3 "$HERE/shown.py"
+}
+
 # add_photos NAME…: puts these made-up receipts among the phone's photos.
 add_photos() {
   local NAME
@@ -98,9 +110,7 @@ use() {
 
   flow share
   # The copy in the gallery is one of the photos, byte for byte.
-  adb shell ls -l "/sdcard/Pictures/Echinos/*"
   adb shell cat "/sdcard/Pictures/Echinos/*" > "$WORK/copy.jpg"
-  sha256sum "$PHOTOS"/*.jpg "$WORK/copy.jpg"
   sha256sum "$PHOTOS"/*.jpg | grep "$(sha256sum < "$WORK/copy.jpg" | cut -d ' ' -f 1)"
 
   flow draft
@@ -110,11 +120,11 @@ use() {
 
   add_photos long
   flow long "READS=$READS"
-  find "$OUT/long" -name 'long-*.png' -exec python3 "$HERE/shown.py" {} +
+  shown long
 }
 
 move() {
-  local RECEIPT_VAULT=com.receiptvault.app APK
+  local RECEIPT_VAULT=com.receiptvault.app
   gh release download v0.3.0 -p "$OLD" -D "$WORK"
   install "$WORK/$OLD"
   flow add "APP=$RECEIPT_VAULT"
@@ -124,52 +134,43 @@ move() {
 
   install "$FIRST"
   flow import 'FILE=receipt-vault-backup-.*'
-  flow check STEP=receipt-vault
+  check receipt-vault
   flow export
   adb shell pm clear "$APP"
   flow import 'FILE=echinos-backup-.*'
-  flow check STEP=backup
+  check backup
 
   adb shell am start -a android.intent.action.DELETE -d "package:$APP"
   flow uninstall
   if adb shell pm path "$APP"; then echo "::error::The app is still installed"; return 1; fi
   install "$STANDARD"
-  flow check STEP=reinstalled
+  check reinstalled
   if [ "$READS" = yes ]; then
     install "$NO_GOOGLE_PLAY"
-    flow check STEP=other-build
+    check other-build
   fi
 
-  if previous_release; then
+  local TAG SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
+  TAG=$(gh release view --json tagName -q .tagName)
+  # 0.3.0 was still Receipt Vault, another app.
+  if true; then # TEMPORARY
+    keytool -genkeypair -keystore "$WORK/k.p12" -storepass testtest -alias a -dname CN=Other -keyalg RSA -validity 999
+    "$SIGNER" sign --ks "$WORK/k.p12" --ks-pass pass:testtest --out "$WORK/previous.apk" "$STANDARD"
+    # APKs built for a run by hand have the public debug key, so the previous release needs it, too, to be updated by them.
+    if "$SIGNER" verify --print-certs "$STANDARD" | grep "CN=Android Debug"; then
+      "$SIGNER" sign --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
+    fi
     adb uninstall "$APP"
     install "$WORK/previous.apk"
     flow import 'FILE=receipt-vault-backup-.*'
     install "$STANDARD"
-    flow check STEP=update
-  fi
-}
-
-# Downloads the standard APK of the latest release to previous.apk; fails before the first release of Echinos.
-previous_release() {
-  local TAG SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
-  TAG=$(gh release view --json tagName -q .tagName)
-  if [ "$TAG" = v0.3.0 ]; then # TEMPORARY
-    keytool -genkeypair -keystore "$WORK/k.p12" -storepass testtest -alias a -dname CN=Other -keyalg RSA -validity 999
-    "$SIGNER" sign --ks "$WORK/k.p12" --ks-pass pass:testtest --out "$WORK/previous.apk" "$STANDARD"
-    "$SIGNER" verify --print-certs "$WORK/previous.apk"
-  else gh release download "$TAG" -p "Echinos-${TAG#v}.apk" -O "$WORK/previous.apk"; fi
-  # APKs built for a run by hand have the public debug key, so the previous release needs it, too, to be updated by them.
-  if "$SIGNER" verify --print-certs "$STANDARD" | grep "CN=Android Debug"; then
-    "$SIGNER" sign --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
+    check update
   fi
 }
 
 scan() {
   install "$STANDARD"
-  local TRY
-  for TRY in 1 2 3; do flow scan && break; say "scan try $TRY failed"; sleep 20; done
-  flow add
-  flow read
+  flow scan
 }
 
 say "start"

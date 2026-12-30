@@ -1,4 +1,4 @@
-# A very long receipt: add, open, scroll to its end, zoom.
+# A very long receipt: add, open, scroll far down, zoom.
 appId: ${APP}
 ---
 - launchApp
@@ -7,11 +7,17 @@ appId: ${APP}
 - extendedWaitUntil:
     visible: Recent images|Collections
     timeout: 30000
-- tapOn: long.jpg, .*|Photo taken on .* 6:00.PM
-- waitForAnimationToEnd
-- tapOn:
-    text: Add.*|Done
-    optional: true
+- runFlow:
+    when:
+      visible: Recent images
+    commands:
+      - tapOn: long.jpg, .*
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* 6:00.PM
+      - tapOn: Add.*|Done
 - tapOn: (?!Shop [AB]).*, 1 page.*
 - assertVisible: Page 1 of 1
 - takeScreenshot: long-top
@@ -24,7 +30,7 @@ appId: ${APP}
           duration: 60
 - waitForAnimationToEnd:
     timeout: 3000
-- takeScreenshot: long-end
+- takeScreenshot: long-scrolled
 - doubleTapOn:
     text: Page 1 of 1
     delay: 30

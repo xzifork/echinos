@@ -17,3 +17,5 @@ for path in sys.argv[1:]:
     if page.tobytes() in seen:
         sys.exit("The same part of the receipt is shown again")
     seen.add(page.tobytes())
+if not seen:
+    sys.exit("There is no screenshot")

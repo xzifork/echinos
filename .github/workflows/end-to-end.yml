@@ -105,6 +105,12 @@ jobs:
           - image: android-37.2;google_apis_playstore
             part: scan
             n: 8
+          - image: android-37.2;google_apis_playstore
+            part: scan
+            n: 9
+          - image: android-37.2;google_apis_playstore
+            part: scan
+            n: 10
     steps:
       - uses: actions/checkout@v7
         with:

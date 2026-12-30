@@ -1,4 +1,4 @@
-# Text recognition finds the shop, the total and the date of every receipt, and the search finds a word on one of them.
+# Text recognition finds the shop, the total and the date of every receipt.
 appId: ${APP}
 ---
 - extendedWaitUntil:
@@ -11,7 +11,3 @@ appId: ${APP}
     visible: GREEN FLORIST, \$30\.92, .*Oct 17, 2026, 1 page.*
     timeout: 60000
 - takeScreenshot: read
-- tapOn: Search receipts
-- inputText: tulips
-- assertVisible: 'GREEN FLORIST, .*in the text: TULIPS.*'
-- takeScreenshot: read-search

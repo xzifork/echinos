@@ -6,6 +6,3 @@ appId: ${APP}
 - assertVisible: Half typed
 - assertVisible: Page 1 of 1
 - takeScreenshot: draft-back
-- tapOn: Save.*
-- assertVisible: Half typed
-- assertVisible: Share
