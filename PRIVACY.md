@@ -28,7 +28,7 @@ A receipt can show names, addresses and the last digits of a card. Please don't 
 ## Who sees it
 
 - The developer.
-- Claude, the AI of Anthropic, which looks after the mailbox and with which the developer reads the reports.
+- Claude, the AI of Anthropic, which looks after the mailbox and with which the developer reads the reports. The developer has turned off the use of these conversations for training Anthropic's models.
 - AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
 - Your mail service.
 
