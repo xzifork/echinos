@@ -1,7 +1,6 @@
 # Update needs Android's switch. Coming back without it asks again; with it the download starts by itself.
 appId: ${APP}
 ---
-- tapOn: Update
 - assertVisible: Let Echinos install updates
 - takeScreenshot: allow-question
 - tapOn: Open settings

@@ -5,7 +5,7 @@ appId: ${APP}
 - waitForAnimationToEnd
 - tapOn: Photos
 - extendedWaitUntil:
-    visible: Recent images|Collections
+    visible: Recent images|Collections|Albums
     timeout: 30000
 - runFlow:
     when:
@@ -17,7 +17,7 @@ appId: ${APP}
       - tapOn: Open|Select
 - runFlow:
     when:
-      visible: Collections
+      visible: Collections|Albums
     commands:
       - tapOn: Photo taken on .* 2:00.PM
       - tapOn: Photo taken on .* 9:00.AM

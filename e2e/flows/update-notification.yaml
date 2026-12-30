@@ -6,6 +6,14 @@ appId: ${APP}
     timeout: 30000
 - takeScreenshot: notification
 - tapOn: .*Echinos ${VERSION}.*
+# On Android 11 the first tap only unfolds the notification.
+- waitForAnimationToEnd
+- takeScreenshot: notification-tapped
+- runFlow:
+    when:
+      visible: .*Echinos ${VERSION}.*
+    commands:
+      - tapOn: .*Echinos ${VERSION}.*
 - extendedWaitUntil:
     visible: Downloading update|Ready to install
     timeout: 30000
