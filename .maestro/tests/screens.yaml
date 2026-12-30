@@ -20,13 +20,21 @@ tags:
 - takeScreenshot: search-total
 - pressKey: Back
 - tapOn: Shop B, .*
-- tapOn: Edit
+- runFlow:
+    file: ../common/open_editor.yaml
+    env:
+      SCREENSHOT: searched
 - tapOn: Total
 - hideKeyboard
 - tapOn: Currency.*
 - tapOn: More…
 - assertVisible: US Dollar
 - takeScreenshot: currencies
+- tapOn: Name, code or sign
+- inputText: euro
+- waitForAnimationToEnd
+- takeScreenshot: currency-search
+- hideKeyboard
 - tapOn: Back
 - tapOn: Date
 - waitForAnimationToEnd

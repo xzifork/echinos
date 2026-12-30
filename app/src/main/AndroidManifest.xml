@@ -47,12 +47,17 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Echinos">
 
-        <!-- Always portrait on phones; tablets ignore this, and turn, only from Android 16 on. -->
+        <!--
+          Always portrait on phones; tablets ignore this, and turn, only from Android 16 on.
+          adjustResize: the screens make room for the keyboard themselves (window insets). Without it Android may also move
+          the whole window up.
+        -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:screenOrientation="portrait"
+            android:windowSoftInputMode="adjustResize"
             tools:ignore="DiscouragedApi,LockedOrientationActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
