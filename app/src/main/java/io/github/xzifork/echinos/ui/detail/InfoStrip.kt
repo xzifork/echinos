@@ -67,10 +67,10 @@ import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
  * note". Above them, why a value is missing or marked ([DetailStatus]), with what helps; while every value is empty, no
  * shop name and total.
  *
- * It shows the whole note, takes at most [maxHeight] (60 % of the screen), and its text scrolls inside (fading at an edge
+ * It shows the whole note, takes at most [maxHeight] (about a third of the screen), and its text scrolls inside (fading at an edge
  * with more beyond it), while its buttons stay at the bottom, in thumb reach: "Edit", "To gallery" and "Share" (the last
- * two only with an image). In the trash ([trash] set) nothing can be edited: the red banner and Restore stay there
- * instead.
+ * two only with an image). In the trash ([trash] set) nothing can be edited: the red banner stands first, and
+ * Restore takes the buttons' place.
  *
  * The panel draws under the navigation bar and pads its content by it.
  */
@@ -106,6 +106,7 @@ internal fun InfoStrip(
                 .scrollEdgeFades(textScroll, colors.surface)
                 .verticalScroll(textScroll),
         ) {
+            if (trash != null) TrashBanner(trash)
             receipt.status?.let { status ->
                 StatusBlock(status, trash != null, actions)
             }
@@ -137,7 +138,6 @@ internal fun InfoStrip(
             }
         }
         if (trash != null) {
-            TrashBanner(trash)
             AppButton(
                 text = stringResource(R.string.trash_restore),
                 onClick = actions.trash.onRestoreClick,
@@ -433,7 +433,7 @@ private fun TrashBanner(trash: TrashedReceiptInfo) {
     val type = EchinosTheme.type
     Column(
         Modifier
-            .padding(top = 10.dp)
+            .padding(top = 4.dp, bottom = 6.dp)
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
             .background(colors.redWash)

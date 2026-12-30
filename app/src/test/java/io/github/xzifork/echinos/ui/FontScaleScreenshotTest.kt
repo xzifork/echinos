@@ -291,7 +291,7 @@ class FontScaleScreenshotTest {
         capture("font200_tiny_detail")
     }
 
-    /** In the trash: the banner and Restore stay in view, and the values and the note scroll above them. */
+    /** In the trash: the banner stands first, and the text scrolls above Restore. */
     @Test
     @Config(qualifiers = TINY_PHONE)
     fun font200_tiny_detail_trashed() {
