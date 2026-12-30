@@ -44,8 +44,8 @@ enum class ConfirmStyle { Ink, Red }
  * permanently), one [message] line (none when null: the title is the whole question), then the buttons side by side
  * with [dismissLabel] on the left and [confirmLabel] on the right. When they do not fit side by side they stack,
  * confirm on top and dismiss at the bottom, so the button nearest the thumb is always the harmless one. A [link] stands
- * between the message and the buttons. A tap outside
- * or Back dismisses, as [onDismiss]. [enabled] false disables both buttons (while the action runs).
+ * between the message and the buttons. A tap outside or Back dismisses, as [onDismiss]. [enabled] false disables both
+ * buttons (while the action runs).
  *
  * Built on a Compose `Dialog`, not Material's `AlertDialog`, whose stacked buttons put confirm below Cancel.
  */
@@ -189,7 +189,8 @@ object DialogTestTags {
 
 /**
  * The shared dialog frame: centred, 24 dp from the screen's sides (at most 560 dp wide), the surface colour with 16 dp
- * corners, the theme's scrim behind it. Its content scrolls when it is taller than the window (very large font).
+ * corners, the theme's scrim behind it. Its content scrolls when it is taller than the window (very large font), and
+ * fades at the edge where more follows.
  *
  * What you see is what you tap: for a moment after the dialog appears its buttons ignore taps and a tap outside it does
  * not close it (the second tap of the double tap that opened it; Back closes it at once). The screen beneath takes taps
@@ -208,6 +209,7 @@ fun AppDialog(
     if (LocalScreenInert.current) return
     val colors = EchinosTheme.colors
     val appearGuardPassed = rememberAppearGuardPassed()
+    val scroll = rememberScrollState()
     Dialog(
         onDismissRequest = onDismissRequest,
         properties = DialogProperties(
@@ -229,7 +231,8 @@ fun AppDialog(
                 .background(colors.surface)
                 .tapGuard()
                 .semantics { paneTitle = title }
-                .verticalScroll(rememberScrollState())
+                .scrollEdgeFades(scroll, colors.surface)
+                .verticalScroll(scroll)
                 .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp),
             content = content,
         )

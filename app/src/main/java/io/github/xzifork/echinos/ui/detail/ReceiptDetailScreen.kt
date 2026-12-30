@@ -186,10 +186,11 @@ class ReportingActions(
     val onDismiss: () -> Unit,
     val onCancel: () -> Unit,
     val onNoMailAppOk: () -> Unit,
+    val onNoSpaceOk: () -> Unit,
 )
 
 /** What "Report mistake" shows over the receipt: at most one of them. */
-enum class ReportingUi { QUESTION, PREPARING, NO_MAIL_APP }
+enum class ReportingUi { QUESTION, PREPARING, NO_MAIL_APP, NO_SPACE }
 
 /** What Share and Save to gallery show over the receipt. */
 data class SharingUi(
@@ -333,7 +334,7 @@ fun ReceiptDetailScreen(
         )
     }
     if (sharing.saveNoSpace != null && trash == null) {
-        GallerySaveNoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
+        NoSpaceDialog(bytesToFree = sharing.saveNoSpace.bytesToFree, onOk = actions.sharing.onSaveNoSpaceOk)
     }
     if (trash == null && editorUi == null) {
         when (reporting) {
@@ -352,6 +353,7 @@ fun ReceiptDetailScreen(
                 modifier = Modifier.testTag(ReceiptDetailTestTags.NO_MAIL_APP_DIALOG),
                 okTag = ReceiptDetailTestTags.NO_MAIL_APP_OK,
             )
+            ReportingUi.NO_SPACE -> NoSpaceDialog(bytesToFree = null, onOk = actions.reporting.onNoSpaceOk)
             null -> Unit
         }
     }
@@ -506,7 +508,7 @@ private fun SaveQuestionDialog(
     )
 }
 
-/** The first page that can be shown, for a question about the pictures. */
+/** The first page that can be shown, for a question about its pages. */
 @Composable
 private fun ShownPageThumbnail(receipt: ReceiptDetail) {
     val first = receipt.pages.firstOrNull { it.file != null } ?: receipt.pages.firstOrNull()
@@ -518,8 +520,8 @@ private fun ShownPageThumbnail(receipt: ReceiptDetail) {
 private fun ReportQuestionDialog(receipt: ReceiptDetail, actions: ReportingActions) {
     val count = receipt.pages.count { it.file != null }
     ConfirmDialog(
-        title = pluralStringResource(R.plurals.report_question_title, count, count),
-        message = pluralStringResource(R.plurals.report_question_message, count),
+        title = stringResource(R.string.report_question_title),
+        message = pluralStringResource(R.plurals.report_question_message, count, count),
         confirmLabel = stringResource(R.string.report_confirm),
         dismissLabel = stringResource(R.string.report_cancel),
         onConfirm = actions.onConfirm,
@@ -545,11 +547,11 @@ private fun ReportQuestionDialog(receipt: ReceiptDetail, actions: ReportingActio
 }
 
 /**
- * "Not enough space" / "Free 12 MB, then try again." (how much more the pages need, when the free space is known;
- * otherwise the title alone) / OK.
+ * "Not enough space" / "Free 12 MB, then try again." (how much more is needed, when that is known; otherwise the
+ * title alone) / OK.
  */
 @Composable
-private fun GallerySaveNoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
+private fun NoSpaceDialog(bytesToFree: Long?, onOk: () -> Unit) {
     val context = LocalContext.current
     val message = bytesToFree?.let { stringResource(R.string.gallery_save_no_space_free, spaceToFree(context, it)) }
     BlockingDialog(
@@ -685,7 +687,7 @@ private fun ReceiptDetailScreenPreview() {
                 editor = EditorActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
                 trash = TrashActions({}, {}, {}, {}, {}, {}, {}),
                 sharing = SharingActions({}, {}, {}, {}, {}, {}),
-                reporting = ReportingActions({}, {}, {}, {}, {}, {}),
+                reporting = ReportingActions({}, {}, {}, {}, {}, {}, {}),
             ),
         )
     }

@@ -35,6 +35,7 @@ fun detailActions(
     onReportDismiss: () -> Unit = {},
     onReportCancel: () -> Unit = {},
     onNoMailAppOk: () -> Unit = {},
+    onNoSpaceOk: () -> Unit = {},
 ) = ReceiptDetailActions(
     onBack = onBack,
     onEditClick = onEditClick,
@@ -66,6 +67,7 @@ fun detailActions(
         onDismiss = onReportDismiss,
         onCancel = onReportCancel,
         onNoMailAppOk = onNoMailAppOk,
+        onNoSpaceOk = onNoSpaceOk,
     ),
 )
 

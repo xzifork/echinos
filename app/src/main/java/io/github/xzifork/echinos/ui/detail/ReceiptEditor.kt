@@ -3,6 +3,7 @@ package io.github.xzifork.echinos.ui.detail
 import android.util.Log
 import androidx.compose.runtime.Immutable
 import io.github.xzifork.echinos.data.EditedTotal
+import io.github.xzifork.echinos.data.Mistake
 import io.github.xzifork.echinos.data.ReceiptEdit
 import io.github.xzifork.echinos.data.ReceiptValues
 import io.github.xzifork.echinos.data.ReceiptWithPages
@@ -170,22 +171,19 @@ data class ReceiptEditor(
     /** Whether Save would store something of [tab]: it was changed, or its "?" was dealt with. A dot marks it. */
     fun isChanged(tab: EditorTab): Boolean {
         val value = value(tab)
-        return isDifferent(tab) || (tab == EditorTab.TOTAL && currency != originalCurrency) || (value.isUnsure && value.isChecked)
-    }
-
-    /** Whether [tab] holds another value than when the editor opened, whatever its currency. */
-    private fun isDifferent(tab: EditorTab): Boolean {
-        val value = value(tab)
-        return when (tab) {
+        val isDifferent = when (tab) {
             EditorTab.MERCHANT -> StoredValues.merchant(value.text) != value.original
-            EditorTab.TOTAL -> amount != value.original
+            EditorTab.TOTAL -> currency != originalCurrency || amount != value.original
             EditorTab.DATE, EditorTab.NOTE -> value.text != value.original
         }
+        return isDifferent || (value.isUnsure && value.isChecked)
     }
 
-    /** Whether the shop name, amount or date is another one than when the editor opened. */
+    /** Whether the shop name, amount or date is another one than when the editor opened, compared as for a report. */
     val isValueCorrected: Boolean
-        get() = listOf(EditorTab.MERCHANT, EditorTab.TOTAL, EditorTab.DATE).any(::isDifferent)
+        get() = !Mistake.Value.MERCHANT.isSame(merchant.text, merchant.original) ||
+            !Mistake.Value.TOTAL.isSame(amount.orEmpty(), total.original) ||
+            !Mistake.Value.DATE.isSame(date.text, date.original)
 
     /** Whether [tab] still has its "?". */
     fun isMarked(tab: EditorTab): Boolean = value(tab).isUnsure && !isChanged(tab)

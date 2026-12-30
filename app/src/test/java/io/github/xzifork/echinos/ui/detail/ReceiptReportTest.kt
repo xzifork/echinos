@@ -45,6 +45,7 @@ import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.scannerOutputFile
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
 import java.io.File
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -322,7 +323,7 @@ class ReceiptReportTest {
     @Test
     fun onceTheMailAppCoveredTheApp_theLineIsGone_alsoAfterARestart_untilAValueIsCorrectedAgain() {
         installMailApp()
-        val saved = save()
+        val saved = save(values = "extracted_merchant = 'CITY HARDWARE', extracted_total = '171.02', manual_total = '182.64'")
         val viewModel = show(viewModel(saved.id))
 
         openMailApp()
@@ -335,6 +336,8 @@ class ReceiptReportTest {
 
         edit(EditorTab.NOTE, "Another note")
         assertFalse("A note corrects nothing", isShown(ReceiptDetailTestTags.REPORT_LINE))
+        edit(EditorTab.MERCHANT, "City-Hardware")
+        assertFalse("Nor does another spelling", isShown(ReceiptDetailTestTags.REPORT_LINE))
         edit(EditorTab.TOTAL, "182.65")
         waitFor(ReceiptDetailTestTags.REPORT_LINE)
         assertFalse(viewModel.reporting.isActive)
@@ -422,15 +425,16 @@ class ReceiptReportTest {
     }
 
     @Test
-    fun aMailAppThatRefuses_aLostPicture_andNoSpace_sayThatItCouldNotBeOpened_andTheLineStays() {
+    fun aMailAppThatRefuses_aFullPhone_andALostPage_eachSaySo_andTheLineStays() {
         installMailApp()
         val saved = save()
         val viewModel = show(viewModel(saved.id))
 
-        fun assertFails() {
+        fun assertFails(message: Int = R.string.report_failed) {
             tap(ReceiptDetailTestTags.REPORT)
             tap(ReceiptDetailTestTags.REPORT_CONFIRM)
-            waitForText(R.string.report_failed)
+            waitForText(message)
+            if (message == R.string.no_space_title) tap(ReceiptDetailTestTags.SAVE_NO_SPACE_OK)
             assertTrue(isShown(ReceiptDetailTestTags.REPORT_LINE))
             assertFalse(viewModel.reporting.isActive)
             composeRule.waitUntil(20_000) {
@@ -442,14 +446,13 @@ class ReceiptReportTest {
         assertFails()
         startActivity = { throw SecurityException() }
         assertFails()
-        // A file where the report's folder would be, as when the phone is full.
         startActivity = { started += it }
-        files.deleteReport()
-        val blocked = File(context.cacheDir, ReceiptFiles.REPORT_DIR).apply { writeText("") }
-        assertFails()
-        blocked.delete()
+        val words = wordsOf
+        wordsOf = { throw IOException("write failed: ENOSPC (No space left on device)") }
+        assertFails(R.string.no_space_title)
+        wordsOf = words
         assertTrue(saved.pageFiles.single().delete())
-        assertFails()
+        assertFails(R.string.share_no_images)
         assertEquals(0, started.size)
     }
 

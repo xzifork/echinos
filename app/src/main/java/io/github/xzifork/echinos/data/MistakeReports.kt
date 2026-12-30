@@ -18,23 +18,35 @@ import kotlinx.coroutines.withContext
  * @param corrected what the user made of it; empty when they emptied it.
  */
 data class Mistake(val value: Value, val read: String?, val isUnsure: Boolean, val corrected: String) {
-    enum class Value { MERCHANT, TOTAL, DATE }
+    enum class Value {
+        MERCHANT, TOTAL, DATE;
+
+        /**
+         * Whether [a] and [b], empty without a value, are the same as far as a mistake goes: a shop name that differs
+         * only in capitals, spaces or punctuation is.
+         */
+        fun isSame(a: String, b: String): Boolean = compared(a) == compared(b)
+
+        private fun compared(text: String): String = when (this) {
+            MERCHANT -> text.filter(Char::isLetterOrDigit).lowercase()
+            TOTAL -> text.removeSuffix(".00")
+            DATE -> text
+        }
+    }
 }
 
 /**
- * Every value the user corrected, or filled in because the app missed it, against what the current rules read. A shop name
- * that differs only in capitals, spaces or punctuation is none, nor is another currency.
+ * Every value the user corrected, or filled in because the app missed it, against what the current rules read
+ * ([Mistake.Value.isSame]). Another currency is none.
  */
 fun ReceiptValues.mistakes(): List<Mistake> = listOfNotNull(
-    mistake(Mistake.Value.MERCHANT, extractedMerchant, false, manualMerchant) { name ->
-        name.filter(Char::isLetterOrDigit).lowercase()
-    },
-    mistake(Mistake.Value.TOTAL, extractedTotal, extractedTotalUnsure, manualTotal) { amount -> amount.removeSuffix(".00") },
-    mistake(Mistake.Value.DATE, extractedDate, extractedDateUnsure, manualDate) { it },
+    mistake(Mistake.Value.MERCHANT, extractedMerchant, false, manualMerchant),
+    mistake(Mistake.Value.TOTAL, extractedTotal, extractedTotalUnsure, manualTotal),
+    mistake(Mistake.Value.DATE, extractedDate, extractedDateUnsure, manualDate),
 )
 
-private fun mistake(value: Mistake.Value, read: String?, isUnsure: Boolean, corrected: String?, compared: (String) -> String) =
-    if (corrected == null || compared(corrected) == compared(read.orEmpty())) {
+private fun mistake(value: Mistake.Value, read: String?, isUnsure: Boolean, corrected: String?) =
+    if (corrected == null || value.isSame(corrected, read.orEmpty())) {
         null
     } else {
         Mistake(value, read, isUnsure, corrected)
@@ -47,7 +59,7 @@ val ReceiptWithPages.isReadingFinished: Boolean
 
 /**
  * The reports of mistakes the user can send from their mail app: which receipts were reported, and the text file that goes
- * with the pictures. A report only reads the receipt; the app itself sends nothing.
+ * with the images. A report only reads the receipt; the app itself sends nothing.
  *
  * @param wordsOf the words of a receipt's pages ([PageRecognition.wordsOf]).
  * @param versions what the report runs on ([systemVersions]).

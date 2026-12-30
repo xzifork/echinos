@@ -12,7 +12,7 @@ Numbers in brackets are the drawings in `diagnostics-button/`, light and dark; 0
 - **The question (03)** says what is sent, with the number of pages if there are several. **Who sees it** opens a web page; the question is still open when the user comes back.
 - **"Open mail app"** first shows "Preparing report…" with Cancel, the same small window as when an import file is read, because the app reads the pages once more to get the place of every word. On the lab's slow emulator that took less than 6 seconds for half of the photos and more than 16 for one in ten; not measured on a phone.
 - **The mail (04; every mail app looks different)** goes to `echinos@agentmail.to`: a subject that starts with "Misread receipt", a short text, the pictures and one text file. The user can read, change or remove everything before sending. Afterwards the app says nothing. With several mail apps, Android's own list asks which one.
-- **When it can't be done**: on a phone without a mail app that takes attachments, the tap on "Report mistake" says so instead of asking (05). Otherwise: "Couldn't open the mail app." Without a browser: "No app can open web pages."
+- **When it can't be done**: on a phone without a mail app that takes attachments, the tap on "Report mistake" says so instead of asking (05). When no page can be read: "No images to share.", as with Share. When the phone is full: "Not enough space". When the mail app refuses: "Couldn't open the mail app." Without a browser: "No app can open web pages."
 
 | In the mail | Not in the mail |
 |---|---|
@@ -42,9 +42,9 @@ A new page in the root of the repository, linked from the README. The app opens 
 - **Who is responsible**: "The Echinos authors", `echinos@agentmail.to`.
 - **What for**: only to find and fix mistakes in reading receipts. Sending is voluntary and counts as consent, which can be withdrawn.
 - **What**: the table above, and the sender's address. Please don't send receipts with health matters or other people's names.
-- **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; the mail service of the developer's own mailbox, which gets a copy; Anthropic, whose AI Claude reads it. Reports are never published. E-mail is not encrypted from end to end.
+- **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; the mail service of the developer's own mailbox, which gets a copy; Anthropic, whose AI Claude reads it. What the AI has read stays in the records of its sessions and is not deleted; the page says so plainly here, because the user must know it before sending. Reports are never published. E-mail is not encrypted from end to end.
 - **Transfer to the USA**: AgentMail and Anthropic process the data there and may do so in other countries. The EU accepts the USA's protection only for companies certified for it. AgentMail names the EU's standard contracts as one safeguard it may use; Anthropic names the same contracts or an EU decision on the country. Links show where to read or ask for them.
-- **How long**: in the AgentMail mailbox until the mistake is dealt with, and on request deleted at once, together with the copy in the developer's own mailbox, which can otherwise stay longer. What the AI has read stays in the records of its sessions and is not deleted; the page says so plainly, because the user must know it before sending. AgentMail does not say how long its backups last.
+- **How long**: in the AgentMail mailbox until the mistake is dealt with, and on request deleted at once, together with the copy in the developer's own mailbox, which can otherwise stay longer. AgentMail does not say how long its backups last.
 - **Rights**: see, correct, restrict or take along the data, have the mails deleted (as above), and complain to a data protection authority. A mail to the address is enough.
 
 ## Data safety

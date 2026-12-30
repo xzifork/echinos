@@ -120,6 +120,7 @@ fun ReceiptDetailRoute(
     }
     SnackbarOnce(reporting.message, snackbarHostState, reporting::onMessageShown) { message ->
         when (message) {
+            ReportMessage.NO_IMAGES -> stringResource(R.string.share_no_images)
             ReportMessage.FAILED -> stringResource(R.string.report_failed)
             ReportMessage.NO_BROWSER -> stringResource(R.string.report_no_browser)
         }
@@ -192,6 +193,7 @@ fun ReceiptDetailRoute(
             reporting.isQuestionOpen -> ReportingUi.QUESTION
             reporting.isPreparing -> ReportingUi.PREPARING
             reporting.isNoMailAppOpen -> ReportingUi.NO_MAIL_APP
+            reporting.isNoSpaceOpen -> ReportingUi.NO_SPACE
             else -> null
         },
         actions = remember(viewModel, context, onBack) {
@@ -251,6 +253,7 @@ private fun MistakeReporting.actions(context: Context) = ReportingActions(
     onDismiss = ::onDismiss,
     onCancel = ::onCancel,
     onNoMailAppOk = ::onNoMailAppOk,
+    onNoSpaceOk = ::onNoSpaceOk,
 )
 
 /** Shows the snackbar [text] of [message] while there is one, then calls [onShown], which clears it. */

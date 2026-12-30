@@ -15,7 +15,7 @@ Only to find and fix mistakes in how the app reads receipts. Sending is voluntar
 | In the mail | Not in the mail |
 |---|---|
 | Text: what you corrected (old → new), and your message if you write one | Your note |
-| The pictures of the receipt as they are stored, with their hidden data (time, camera, rarely the place) and the date and time in the file name | Other receipts |
+| The images of the receipt as they are stored, with their hidden data (time, camera, rarely the place) and the date and time in the file name | Other receipts |
 | A text file: what the app read and what you corrected, how sure the app was, the times of the receipt, every word on it and where it stands | The app's internal numbers of the receipt and its files |
 | In the same file: the versions of the app, Android and Google Play services, the phone's model and its region | |
 
@@ -30,13 +30,13 @@ A receipt can show names, addresses and the last digits of a card. Please don't 
 - AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
 - Your mail service, and that of the developer's own mailbox, which gets a copy of every mail.
 
+**What the AI has read cannot be deleted afterwards.** It stays in the records of the developer's AI sessions, which are kept. If you don't want that, don't send the report.
+
 Reports are never published. E-mail is not encrypted from end to end.
 
 ## How long it is kept
 
-**What the AI has read cannot be deleted afterwards.** It stays in the records of the developer's AI sessions, which are kept. If you don't want that, don't send the report.
-
-The mail itself is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer. If you ask for it, both are deleted at once. AgentMail does not say how long its backups last.
+The mail is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer. If you ask for it, both are deleted at once. AgentMail does not say how long its backups last.
 
 ## Transfer to the USA
 
