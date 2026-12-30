@@ -125,6 +125,7 @@ class ReceiptEditorTest {
         assertEquals(PaperPosition(0, 0f), editor.on(EditorTab.MERCHANT, "Typed").position)
         assertEquals(PaperPosition(0, 1f), editor.copy(tab = EditorTab.TOTAL).position)
         assertEquals(PaperPosition(0, 0f), editor.copy(tab = EditorTab.DATE).position)
+        assertNull(editor.copy(tab = EditorTab.NOTE).position)
     }
 
     @Test

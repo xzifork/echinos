@@ -217,11 +217,15 @@ data class ReceiptEditor(
 
     /**
      * Where the receipt is shown for the current tab: near the row the value was read from, otherwise on the first page, at
-     * its end for the total and at its top for the rest.
+     * its end for the total and at its top for the rest. Null for the note: the receipt stays where the user left it.
      */
-    val position: PaperPosition
-        get() = value(tab).suggestions.getOrNull(selectedSuggestion(tab))?.position
-            ?: PaperPosition(page = 0, fraction = if (tab == EditorTab.TOTAL) 1f else 0f)
+    val position: PaperPosition?
+        get() = if (tab == EditorTab.NOTE) {
+            null
+        } else {
+            value(tab).suggestions.getOrNull(selectedSuggestion(tab))?.position
+                ?: PaperPosition(page = 0, fraction = if (tab == EditorTab.TOTAL) 1f else 0f)
+        }
 
     companion object {
         /** The editor for a receipt with [values] and [note], on [tab] or on the value "Edit" opens. */
