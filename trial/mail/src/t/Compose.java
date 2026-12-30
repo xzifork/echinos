@@ -20,7 +20,7 @@ public class Compose extends Activity {
         super.onCreate(state);
         page = new LinearLayout(this);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(40, 160, 40, 40);
+        page.setPadding(40, 420, 40, 40);
         ScrollView scroll = new ScrollView(this);
         scroll.addView(page);
         setContentView(scroll);

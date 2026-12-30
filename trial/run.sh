@@ -30,6 +30,7 @@ adb start-server
 emulator -avd e -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 > "$OUT/emulator.txt" 2>&1 &
 trap finish EXIT
 timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ] || [ ! -d /sdcard/Pictures ]; do sleep 1; done'
+adb root || true; sleep 5; adb wait-for-device
 adb shell cmd connectivity airplane-mode enable || true
 curl -fsSL --retry 3 -o "$WORK/m.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$V/maestro.zip"
 echo "$SHA  $WORK/m.zip" | sha256sum -c -; unzip -q "$WORK/m.zip" -d "$WORK"
@@ -38,7 +39,7 @@ adb shell content call --method scan_volume --uri content://media --arg external
 
 say "apps for mailto and for SEND_MULTIPLE */* on this image"
 adb shell cmd package query-activities --brief -a android.intent.action.SENDTO -d mailto: || true
-adb shell cmd package query-activities --brief -a android.intent.action.SEND_MULTIPLE -t '*/*' || true
+adb shell cmd package query-activities --brief -a android.intent.action.SEND_MULTIPLE -t "'*/*'" || true
 adb install "$APK"
 app files files; app address address
 GMAIL=com.google.android.gm; HAS_GMAIL=no
