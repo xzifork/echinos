@@ -30,13 +30,11 @@ A receipt can show names, addresses and the last digits of a card. Please don't 
 - AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
 - Your mail service, and that of the developer's own mailbox, which gets a copy of every mail.
 
-**What the AI has read cannot be deleted afterwards.** It stays in the records of the developer's AI sessions, which are kept. If you don't want that, don't send the report.
-
 Reports are never published. E-mail is not encrypted from end to end.
 
 ## How long it is kept
 
-The mail is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer. If you ask for it, both are deleted at once. AgentMail does not say how long its backups last.
+Reports, and the records of the AI that read them, are kept as long as they are useful for improving the app.
 
 ## Transfer to the USA
 
@@ -44,4 +42,4 @@ AgentMail and Anthropic process the data in the USA and may do so in other count
 
 ## Your rights
 
-You can ask to see your data, to have it corrected, restricted or handed over to you, and to have the mails deleted as described under "How long it is kept". A mail to [echinos@agentmail.to](mailto:echinos@agentmail.to) is enough. You can also complain to a data protection authority.
+People in the EU have the rights that the GDPR gives them and can write to [echinos@agentmail.to](mailto:echinos@agentmail.to).

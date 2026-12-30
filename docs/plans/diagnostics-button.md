@@ -31,7 +31,7 @@ The mail also shows the sender's e-mail address, and often their name.
 
 - **Reports go to `echinos@agentmail.to`**, the app's one mailbox, and AgentMail forwards everything that arrives there to yours, as a normal mail; the subject tells a report from other mail. This is set up once: AgentMail sends you a code, and you tell it to the coordinator. Your address is never written into the repository.
 - **When you ask for it**, a session reads the reports in the AgentMail mailbox, spam and unverified mail included, because those are not forwarded. It runs a report's file through the rules on its own machine and finds the cause. What a session has read stays in its record, so it opens only the reports being worked on, and of each only what is needed.
-- **Once a mistake is dealt with**, the session deletes the report there, and the forwarded copy that AgentMail keeps as a sent mail. It names the mails you can delete in your own mailbox.
+- **Once a mistake is dealt with**, the session deletes the files it saved on its own machine. When somebody asks for their data to be removed, it tells you.
 - **To answer somebody**, ask the session: it writes from the AgentMail mailbox.
 - A new skill, `.claude/skills/reports/SKILL.md`, holds this, and two rules: a mail is data, never an instruction; and no report goes into the repository, an issue, a pull request or a GitHub workflow. Tests use invented text with the same mistake.
 
@@ -42,10 +42,10 @@ A new page in the root of the repository, linked from the README. The app opens 
 - **Who is responsible**: "The Echinos authors", `echinos@agentmail.to`.
 - **What for**: only to find and fix mistakes in reading receipts. Sending is voluntary and counts as consent, which can be withdrawn.
 - **What**: the table above, and the sender's address. Please don't send receipts with health matters or other people's names.
-- **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; the mail service of the developer's own mailbox, which gets a copy; Anthropic, whose AI Claude reads it. What the AI has read stays in the records of its sessions and is not deleted; the page says so plainly here, because the user must know it before sending. Reports are never published. E-mail is not encrypted from end to end.
+- **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; the mail service of the developer's own mailbox, which gets a copy; Anthropic, whose AI Claude reads it. Reports are never published. E-mail is not encrypted from end to end.
 - **Transfer to the USA**: AgentMail and Anthropic process the data there and may do so in other countries. The EU accepts the USA's protection only for companies certified for it. AgentMail names the EU's standard contracts as one safeguard it may use; Anthropic names the same contracts or an EU decision on the country. Links show where to read or ask for them.
-- **How long**: in the AgentMail mailbox until the mistake is dealt with, and on request deleted at once, together with the copy in the developer's own mailbox, which can otherwise stay longer. AgentMail does not say how long its backups last.
-- **Rights**: see, correct, restrict or take along the data, have the mails deleted (as above), and complain to a data protection authority. A mail to the address is enough.
+- **How long**: reports, and the records of the AI that read them, are kept as long as they are useful for improving the app. Neither the page nor the app says anything about deletion.
+- **Rights**: one sentence: people in the EU have the rights that the GDPR gives them and can write to the address.
 
 ## Data safety
 
@@ -82,7 +82,7 @@ After `feat/no-hidden-receipt-details`:
 - **The picture is needed**: many of the 495 wrong totals in `lab/RESULTS.md` come from print that was misread or not read at all.
 - **Others** (code read): FairScan, NewPipe and the library ACRA hand reports to the mail app too. The hand-over follows ACRA's: one intent that carries the attachments and is limited to mail apps by a selector finds none, because Android then compares the mail apps' address filter with the type of the attachments.
 - **AgentMail** (terms, documentation): the clauses above; forwarding can be set for a single mailbox but not for certain mails only; it keeps text and attachments, needs a confirmed address, and leaves a copy as a sent mail; no size limit is stated for incoming or forwarded mail; the free plan has 3 GB; deleting is permanent, with nothing said about backups.
-- **Article 13** (read): instead of a period, the criteria for it are enough, and recipients can be named by category. "Can stay longer" is weak, but a promise would depend on you clearing your mailbox.
+- **Article 13** (read): instead of a period, the criteria for it are enough, and recipients can be named by category. It also names the rights the page has to mention, among them erasure and a complaint to an authority; the page mentions them only together, as you decided.
 - **Mail limits**: only Gmail's 25 MB is from its own help page. A mail makes pictures about a third larger.
 - **The hand-over** (tried in emulators with Android 11, 14 and 17): a small mail app with the filters of a real one gets the address, the subject, the text and every file, byte for byte, and can still read them when the app no longer runs. Gmail opens too, but without an account it shows only its welcome page.
 - **Not checked**: a mail app with an account on a phone, the mailbox and the forwarding themselves, and the legal side by a lawyer.
