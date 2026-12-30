@@ -4,9 +4,11 @@
 # screenshots and logs. PART is one of
 #
 #   use     add photos, have them read, type values, open every screen, share, save to the gallery, come back after Android
-#           ended the process, a very long receipt
-#   backup  a backup of Receipt Vault, a backup of Echinos into an empty app, uninstalling with the data kept
-#   update  over the previous release, and to the other build
+#           ended the process
+#   long    a very long receipt
+#   backup  a backup of Receipt Vault, a backup of Echinos into an empty app
+#   update  over the previous release, uninstalled with the data kept and installed again, to the other build, without
+#           Google Play services
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Run by .github/workflows/android-ci.yml.
 set -euo pipefail
@@ -120,7 +122,10 @@ use() {
   adb shell am kill "$APP"
   if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
   flow draft-back
+}
 
+long() {
+  install "$APK"
   add_photos long.jpg
   flow long "READS=$READS"
   shown long
@@ -142,50 +147,47 @@ backup() {
   adb shell pm clear "$APP"
   flow import 'FILE=echinos-backup-.*'
   check backup
-
-  adb shell am start -a android.intent.action.DELETE -d "package:$APP"
-  flow uninstall
-  if adb shell pm path "$APP"; then fail "The app is still installed"; fi
-  install "$APK"
-  check reinstalled
 }
 
 update() {
-  local TAG SIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
-  # Unlike this commit's, a release has the real key; with the same public key it can be updated.
+  local TAG
   TAG=$(gh release view --json tagName -q .tagName)
-  # TEMPORARY
-  cp "$STANDARD" "$WORK/previous.apk"
-  "$SIGNER" sign --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
+  if [ "$TAG" = v0.3.0 ]; then
+    # That release was still Receipt Vault, another app.
+    cp "$STANDARD" "$WORK/previous.apk"
+  else
+    gh release download "$TAG" -p "Echinos-${TAG#v}.apk" -O "$WORK/previous.apk"
+  fi
+  # A release has the real key. Signed like this commit's APKs, it can be updated by them.
+  "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign \
+    --ks "$HERE/../app/debug.keystore" --ks-pass pass:android "$WORK/previous.apk"
   install "$WORK/previous.apk"
   flow add
   flow type
   install "$STANDARD"
   check update
+
+  adb shell am start -a android.intent.action.DELETE -d "package:$APP"
+  flow uninstall
+  if adb shell pm path "$APP"; then fail "The app is still installed"; fi
+  install "$STANDARD"
+  check reinstalled
+
   if [ "$READS" = yes ]; then
     install "$NO_GOOGLE_PLAY"
     check other-build
+    install "$STANDARD"
   fi
-}
-
-probe() { # TEMPORARY
-  local D P
-  install "$APK"
-  add_photos long.jpg
-  flow p-add
-  for P in top end; do
-    for D in 50 100 150 200; do
-      sed "s/DELAY/$D/; s/NAME/$P$D/" "$HERE/flows/p-tap.yaml" > "$HERE/flows/p-tap-$P$D.yaml"
-      flow "p-tap-$P$D" || say "STATUS $?"
-      adb shell dumpsys input > "$OUT/input-$P$D.txt"
-    done
-    flow p-scroll || say "STATUS $?"
-  done
+  adb shell pm disable-user --user 0 com.google.android.gms
+  flow without-play-services
+  adb shell dumpsys activity activities | grep ResumedActivity | grep chrome
 }
 
 say "start"
+install_maestro &
+MAESTRO=$!
 start_emulator
-install_maestro
+wait "$MAESTRO"
 python3 "$HERE/receipts.py" "$PHOTOS"
 add_photos hardware.jpg bakery.heic florist.webp
 "$PART"

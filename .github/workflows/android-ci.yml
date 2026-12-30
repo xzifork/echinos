@@ -44,7 +44,6 @@ jobs:
           [ "$RESULTS" = "success success success" ]
 
   build:
-    if: false # TEMPORARY
     name: Debug app, unit and screenshot tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -296,8 +295,8 @@ jobs:
       fail-fast: false
       matrix:
         # minSdk and targetSdk in app/build.gradle.kts.
-        image: ["android-30;google_apis"]
-        part: [probe]
+        image: ["android-30;google_apis", "android-37.2;google_apis"]
+        part: [use, long, backup, update]
     steps:
       - name: Checkout
         uses: actions/checkout@v7
