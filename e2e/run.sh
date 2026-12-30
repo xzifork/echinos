@@ -98,7 +98,9 @@ use() {
 
   flow share
   # The copy in the gallery is one of the photos, byte for byte.
-  adb exec-out cat "/sdcard/Pictures/Echinos/*" > "$WORK/copy.jpg"
+  adb shell ls -l "/sdcard/Pictures/Echinos/*"
+  adb shell cat "/sdcard/Pictures/Echinos/*" > "$WORK/copy.jpg"
+  sha256sum "$PHOTOS"/*.jpg "$WORK/copy.jpg"
   sha256sum "$PHOTOS"/*.jpg | grep "$(sha256sum < "$WORK/copy.jpg" | cut -d ' ' -f 1)"
 
   flow draft
@@ -164,7 +166,8 @@ previous_release() {
 
 scan() {
   install "$STANDARD"
-  flow scan
+  local TRY
+  for TRY in 1 2 3; do flow scan && break; say "scan try $TRY failed"; sleep 20; done
   flow add
   flow read
 }

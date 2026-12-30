@@ -71,7 +71,7 @@ jobs:
 
   # The oldest and the newest Android the app supports: minSdk and targetSdk in app/build.gradle.kts.
   test:
-    name: ${{ matrix.part }}, ${{ matrix.image }}
+    name: ${{ matrix.part }}, ${{ matrix.image }} ${{ matrix.n }}
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -99,6 +99,12 @@ jobs:
           - image: android-37.2;google_apis_playstore
             part: scan
             n: 6
+          - image: android-37.2;google_apis_playstore
+            part: scan
+            n: 7
+          - image: android-37.2;google_apis_playstore
+            part: scan
+            n: 8
     steps:
       - uses: actions/checkout@v7
         with:
