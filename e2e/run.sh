@@ -282,6 +282,7 @@ self() {
   flow update-again STEP=damaged
   flow update-wrong-file
   github damaged=
+  flow update-by-menu
   flow update-ready STEP=repaired
   installed 0.4.0
 

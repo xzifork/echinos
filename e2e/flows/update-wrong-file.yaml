@@ -1,4 +1,4 @@
-# The downloaded file is not the published one: it is never offered. Trying again gets the right one.
+# The downloaded file is not the published one: it is never offered. The menu offers it again.
 appId: ${APP}
 ---
 - extendedWaitUntil:

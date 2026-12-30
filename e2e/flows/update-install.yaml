@@ -3,6 +3,6 @@ appId: ${APP}
 ---
 - tapOn: Install
 - extendedWaitUntil:
-    visible: Do you want to .*
+    visible: Do you want to .*|Update this app.*
     timeout: 60000
 - takeScreenshot: installer-${STEP}

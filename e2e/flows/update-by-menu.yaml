@@ -1,0 +1,7 @@
+# Update in the menu tries again.
+appId: ${APP}
+---
+- tapOn: More options.*
+- waitForAnimationToEnd
+- takeScreenshot: by-menu
+- tapOn: Update

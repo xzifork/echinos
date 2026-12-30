@@ -4,5 +4,5 @@ appId: ${APP}
 - launchApp:
     stopApp: false
 - extendedWaitUntil:
-    visible: Do you want to .*
+    visible: Do you want to .*|Update this app.*
     timeout: 30000
