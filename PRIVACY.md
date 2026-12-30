@@ -28,15 +28,15 @@ A receipt can show names, addresses and the last digits of a card. Please don't 
 - The developer.
 - Claude, the AI of Anthropic, with which the developer reads the reports.
 - AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
-- Your mail service, and that of the developer's own mailbox, which gets a copy of every mail.
+- Your mail service.
 
 Reports are never published. E-mail is not encrypted from end to end.
 
 ## How long it is kept
 
-The mail is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer.
+The mail is deleted from the AgentMail mailbox once the mistake is dealt with.
 
-If you want your report deleted, write to [echinos@agentmail.to](mailto:echinos@agentmail.to). Both mails are then deleted. It may not all be possible, though: what the AI has read stays in the records of the developer's AI sessions, which are kept, and AgentMail does not say how long its backups last.
+If you want your report deleted, write to [echinos@agentmail.to](mailto:echinos@agentmail.to). The mail is then deleted. It may not all be possible, though: what the AI has read stays in the records of the developer's AI sessions, which are kept, and AgentMail does not say how long its backups last.
 
 ## Transfer to the USA
 
