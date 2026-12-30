@@ -21,7 +21,8 @@ import org.junit.runner.RunWith
 
 /**
  * The tap guard: for [TAP_GUARD_MILLIS] after the guarded content appears, taps on it do nothing and a deliberate tap
- * after that works as usual; while blocked, every tap on it does nothing.
+ * after that works as usual, and the same after each change of what it is guarded for; while blocked, every tap on it
+ * does nothing.
  */
 @RunWith(AndroidJUnit4::class)
 class TapGuardTest {
@@ -31,6 +32,7 @@ class TapGuardTest {
 
     private var taps = 0
     private var blocked by mutableStateOf(false)
+    private var kind by mutableStateOf("first")
 
     private fun frames(n: Int) = repeat(n) { composeRule.mainClock.advanceTimeByFrame() }
 
@@ -41,7 +43,7 @@ class TapGuardTest {
             Box(
                 Modifier
                     .fillMaxSize()
-                    .tapGuard(blocked = blocked, guardOnAppear = guardOnAppear)
+                    .tapGuard(blocked = blocked, guardOnAppear = guardOnAppear, guardOnChange = kind)
                     .clickable { taps++ },
             )
         }
@@ -98,6 +100,23 @@ class TapGuardTest {
 
         set { blocked = false }
         frames(2)
+        tapTheContent()
+        frames(2)
+        assertEquals(1, taps)
+    }
+
+    @Test
+    fun aTapRightAfterAChange_doesNothing_andOneAMomentLaterWorks() {
+        composeRule.mainClock.autoAdvance = false
+        showGuarded(guardOnAppear = false)
+        frames(2)
+        set { kind = "second" }
+        frames(2)
+        tapTheContent()
+        frames(2)
+        assertEquals(0, taps)
+
+        composeRule.mainClock.advanceTimeBy(TAP_GUARD_MILLIS + 50)
         tapTheContent()
         frames(2)
         assertEquals(1, taps)

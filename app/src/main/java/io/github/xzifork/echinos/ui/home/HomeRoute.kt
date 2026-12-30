@@ -11,9 +11,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.xzifork.echinos.R
+import io.github.xzifork.echinos.data.update.AppUpdater
+import io.github.xzifork.echinos.data.update.UpdateState
 import io.github.xzifork.echinos.ui.backup.BackupUi
-import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
+import io.github.xzifork.echinos.ui.error.DatabaseErrorRoute
 import io.github.xzifork.echinos.ui.openPlayServicesUpdate
+import io.github.xzifork.echinos.ui.update.rememberUpdateActions
 
 /**
  * Connects [HomeViewModel], the document scanner and the photo picker to the stateless [HomeScreen]. The [scanLauncher]
@@ -23,6 +26,8 @@ import io.github.xzifork.echinos.ui.openPlayServicesUpdate
  * menu's "Export" and "Import" to the save and open screens. Both are off together: while a job is not idle (running or
  * its result is showing), and while a receipt is being saved, because an export would miss it. When no app can show those
  * screens, the job surface's route shows a dialog (BackupRoute), not the list.
+ *
+ * [updater] gives the update's card and menu entry; "Install" is off while [canInstall] is false.
  *
  * [viewModel] is the activity-scoped instance, passed in explicitly: an instance created here with viewModel()
  * would be scoped to the navigation entry and would never see a scan or picker result delivered to the activity's
@@ -36,6 +41,8 @@ fun HomeRoute(
     onReceiptClick: (receiptId: Long) -> Boolean,
     onTrashClick: () -> Unit,
     backup: BackupUi? = null,
+    updater: AppUpdater? = null,
+    canInstall: Boolean = true,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -53,7 +60,7 @@ fun HomeRoute(
         // The list query failed after the database opened (logged by HomeViewModel under "HomeListLoad"). The view
         // model has also set the database status to Failed, so AppContent switches to the same screen; this
         // covers the frame in between. An open failure never gets here, AppContent shows the error screen for it.
-        DatabaseErrorScreen()
+        DatabaseErrorRoute(updater, canInstall)
         return
     }
     val search = viewModel.search
@@ -61,9 +68,10 @@ fun HomeRoute(
     // Nothing is left to search: receipts that come later start with the whole list.
     val hasNone = state.receipts?.isEmpty() == true
     LaunchedEffect(hasNone) { if (hasNone) search.close() }
+    val updateActions = rememberUpdateActions(updater, onList = true)
     HomeScreen(
         state = state,
-        actions = remember(viewModel, scanLauncher, showPhotoPicker, onReceiptClick, onTrashClick, backup, context) {
+        actions = remember(viewModel, scanLauncher, showPhotoPicker, onReceiptClick, onTrashClick, backup, updateActions, context) {
             HomeActions(
                 onReceiptClick = { id ->
                     if (onReceiptClick(id)) {
@@ -92,11 +100,14 @@ fun HomeRoute(
                     onTrashClick = onTrashClick,
                 ),
                 search = SearchActions(onOpen = viewModel::onSearchClick, onChange = search::change, onClose = search::close),
+                update = updateActions,
             )
         },
         search = search.current,
         searchResults = searchResults,
         backupEnabled = backup != null && backupSurface == null && !state.isSaving,
+        update = updater?.state?.collectAsStateWithLifecycle()?.value ?: UpdateState(),
+        canInstall = canInstall,
         snackbarHostState = snackbarHostState,
     )
 }

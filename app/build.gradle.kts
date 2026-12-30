@@ -151,6 +151,8 @@ android {
 
     buildFeatures {
         compose = true
+        // BUILD_TYPE and FLAVOR say which APK updates this one.
+        buildConfig = true
     }
 
     sourceSets {
@@ -172,6 +174,10 @@ android {
                 // ReleaseScriptsTest runs the release scripts, so changing one reruns the unit tests.
                 it.inputs.dir(layout.projectDirectory.dir("../scripts"))
                     .withPropertyName("releaseScripts")
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                // UpdateFileNamesTest reads the names the workflows give the APKs.
+                it.inputs.dir(layout.projectDirectory.dir("../.github/workflows"))
+                    .withPropertyName("workflows")
                     .withPathSensitivity(PathSensitivity.RELATIVE)
             }
         }
@@ -216,7 +222,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.play.services)
     "noGooglePlayImplementation"(libs.mlkit.text.recognition.bundled)
     implementation(libs.androidx.work.runtime)
-    // Only coil-compose: never add coil-network-*, which needs the INTERNET permission.
+    // Only coil-compose: never add coil-network-*; the network is for updates only.
     implementation(libs.coil.compose)
     // Reads an imported photo's capture time (EXIF); already a runtime dependency of Coil.
     implementation(libs.androidx.exifinterface)

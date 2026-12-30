@@ -1,6 +1,7 @@
 package io.github.xzifork.echinos
 
 import android.content.Context
+import android.content.pm.PackageInfo
 import android.graphics.Bitmap
 import android.util.Log
 import io.github.xzifork.echinos.data.AppPreferences
@@ -26,6 +27,12 @@ import io.github.xzifork.echinos.data.archive.ArchiveImporter
 import io.github.xzifork.echinos.data.archive.ArchiveJobState
 import io.github.xzifork.echinos.data.archive.ArchiveJobs
 import io.github.xzifork.echinos.data.regionCurrency
+import io.github.xzifork.echinos.data.update.AppUpdater
+import io.github.xzifork.echinos.data.update.GitHubReleases
+import io.github.xzifork.echinos.data.update.ReleaseAnswer
+import io.github.xzifork.echinos.data.update.UpdateChannel
+import io.github.xzifork.echinos.data.update.UpdateDownloads
+import io.github.xzifork.echinos.data.update.UpdateMemory
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
@@ -74,6 +81,10 @@ class AppContainer(
     ensureRecognizerModel: (suspend () -> ReadingState)? = null,
     /** Starts a text recognition run ([RecognitionWorker.enqueue]); replaceable only so tests can watch or fail it. */
     private val enqueueRecognition: (Context) -> Unit = RecognitionWorker::enqueue,
+    /** What GitHub answers about the newest version; replaceable only so tests never ask the real one. */
+    askGitHub: (() -> ReleaseAnswer)? = null,
+    /** Android's download service for updates; replaceable only so tests can play it. */
+    updateDownloads: UpdateDownloads? = null,
 ) {
     private val appContext: Context = context.applicationContext
 
@@ -129,18 +140,19 @@ class AppContainer(
      */
     val gallerySaver: GallerySaver = gallerySaver ?: GallerySaver(appContext)
 
+    private val version: PackageInfo? = try {
+        appContext.packageManager.getPackageInfo(appContext.packageName, 0)
+    } catch (e: Exception) {
+        Log.w(TAG, "Could not read the app version", e)
+        null
+    }
+
     /**
      * Backup export and import: one job at a time, in [appScope], so it keeps running when the activity is recreated.
      * No service, no wake lock: it runs while the app is open.
      */
     val archiveJobs: ArchiveJobs = run {
         val documents = archiveDocuments ?: ArchiveDocuments.of(appContext.contentResolver)
-        val version = try {
-            appContext.packageManager.getPackageInfo(appContext.packageName, 0)
-        } catch (e: Exception) {
-            Log.w(TAG, "Could not read the app version for backups", e)
-            null
-        }
         ArchiveJobs(
             scope = appScope,
             exporter = ArchiveExporter(
@@ -161,6 +173,24 @@ class AppContainer(
                 awaitRecognitionIdle = { pageRecognition.awaitNoPageInFlight() },
             ),
             onRecognitionStuck = { preferences.recognitionStuck = true },
+        )
+    }
+
+    /**
+     * The app's own updates. Created with the app's screen ([MainActivity]), never in a process without it, and independent
+     * of the database: a phone whose receipts cannot be opened still finds its update.
+     */
+    val updater: AppUpdater by lazy(LazyThreadSafetyMode.NONE) {
+        val channel = UpdateChannel(isDebug = BuildConfig.BUILD_TYPE == "debug", isNoGooglePlay = BuildConfig.FLAVOR == "noGooglePlay")
+        AppUpdater(
+            installed = version?.versionName.orEmpty(),
+            memory = UpdateMemory(appContext),
+            downloads = updateDownloads ?: UpdateDownloads(appContext),
+            askGitHub = askGitHub ?: GitHubReleases(channel)::newest,
+            mayInstall = appContext.packageManager::canRequestPackageInstalls,
+            hasList = { !isDatabaseFailed() },
+            clock = clock,
+            scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
         )
     }
 

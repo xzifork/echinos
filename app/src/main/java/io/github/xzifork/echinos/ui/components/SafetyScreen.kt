@@ -49,8 +49,8 @@ data class SafetyLine(
 /**
  * The layout of the safety screen: a 56 dp red icon tile, the [title], then [lines] each with an icon and a hairline
  * above. The first line is always [doNotUninstallLine]. The content scrolls when it is taller than the window; the
- * optional bottom button ([buttonLabel], [onButtonClick]) stays fixed at the bottom, full width. Showing it never
- * touches any file.
+ * optional bottom [button] stays fixed at the bottom, full width, or on the right of [otherButton]. After each change of
+ * [buttonsKind] they ignore taps for a moment. Showing it never touches any file.
  */
 @Composable
 fun SafetyScreen(
@@ -58,9 +58,9 @@ fun SafetyScreen(
     title: String,
     lines: List<SafetyLine>,
     modifier: Modifier = Modifier,
-    buttonLabel: String? = null,
-    onButtonClick: () -> Unit = {},
-    buttonTag: String? = null,
+    button: (@Composable () -> Unit)? = null,
+    otherButton: (@Composable () -> Unit)? = null,
+    buttonsKind: Any? = null,
 ) {
     val colors = EchinosTheme.colors
     Column(
@@ -100,16 +100,16 @@ fun SafetyScreen(
             Spacer(Modifier.height(16.dp))
             lines.forEach { line -> SafetyLineRow(line) }
         }
-        if (buttonLabel != null) {
-            AppButton(
-                text = buttonLabel,
-                onClick = onButtonClick,
-                style = AppButtonStyle.Accent,
-                modifier = Modifier
+        if (button != null) {
+            Box(
+                Modifier
                     .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 16.dp)
                     .fillMaxWidth()
-                    .let { if (buttonTag != null) it.testTag(buttonTag) else it },
-            )
+                    .tapGuard(guardOnAppear = false, guardOnChange = buttonsKind),
+                propagateMinConstraints = true,
+            ) {
+                if (otherButton == null) button() else SurfaceButtons(dismiss = otherButton, confirm = button)
+            }
         }
     }
 }

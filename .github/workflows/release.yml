@@ -149,21 +149,20 @@ jobs:
           VERSION_RELEASE_TAG: ${{ env.RELEASE_TAG }}
         run: ./gradlew assembleRelease --stacktrace
 
-      # No network permission (fully offline), and none of the permissions WorkManager's manifest adds (wake lock, boot,
-      # foreground service), which app/src/main/AndroidManifest.xml removes.
-      - name: Verify APKs have no network, wake lock, boot or foreground service permission
+      # Only the two permissions the app's own updates need, and androidx.core's private one (docs/CONSTRAINTS.md, rules 1
+      # and 2). Libraries add others, which app/src/main/AndroidManifest.xml removes.
+      - name: Verify APKs request no permission but the two for updates
         shell: bash
         run: |
           set -euo pipefail
           for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
             "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt2" dump permissions "$APK" | tee permissions.txt
             grep -q '^package:' permissions.txt || { echo "::error::aapt2 output empty for $APK"; exit 1; }
-            if grep -E "android.permission.(INTERNET|ACCESS_NETWORK_STATE)" permissions.txt; then
-              echo "::error::$APK requests a network permission, which violates the fully-offline constraint"
-              exit 1
-            fi
-            if grep -E "android.permission.(WAKE_LOCK|RECEIVE_BOOT_COMPLETED|FOREGROUND_SERVICE)" permissions.txt; then
-              echo "::error::$APK requests a wake lock, boot or foreground service permission"
+            for NAME in INTERNET REQUEST_INSTALL_PACKAGES; do
+              grep -qF "uses-permission: name='android.permission.$NAME'" permissions.txt || { echo "::error::$APK lacks $NAME"; exit 1; }
+            done
+            if grep '^uses-permission' permissions.txt | grep -vE "name='(android\.permission\.(INTERNET|REQUEST_INSTALL_PACKAGES)|io\.github\.xzifork\.echinos(\.debug)?\.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION)'"; then
+              echo "::error::$APK requests another permission"
               exit 1
             fi
           done

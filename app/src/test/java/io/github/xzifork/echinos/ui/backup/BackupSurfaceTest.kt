@@ -38,7 +38,11 @@ import io.github.xzifork.echinos.data.archive.ImportSummary
 import io.github.xzifork.echinos.testutil.keepsScreenOn
 import io.github.xzifork.echinos.ui.components.DialogTestTags
 import io.github.xzifork.echinos.ui.components.StatRowsTestTags
+import io.github.xzifork.echinos.data.update.UpdateState
+import io.github.xzifork.echinos.data.update.UpdateStatus
+import io.github.xzifork.echinos.testutil.appRelease
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
+import io.github.xzifork.echinos.ui.update.UpdateTestTags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +65,9 @@ class BackupSurfaceTest {
     private var cancels = 0
     private var oks = 0
     private var imports = 0
+    private var checks = 0
+    private var updates = 0
+    private var appUpdate by mutableStateOf(UpdateState())
 
     /** Back and pointer events that reached the "screen beneath" (a stand-in for NavDisplay and its list). */
     private var backsBeneath = 0
@@ -92,6 +99,9 @@ class BackupSurfaceTest {
                         onCancel = { cancels++ },
                         onDone = { oks++ },
                         onImport = { imports++ },
+                        update = appUpdate,
+                        onCheckForUpdates = { checks++ },
+                        onUpdate = { updates++ },
                     )
                 }
             }
@@ -481,7 +491,7 @@ class BackupSurfaceTest {
     fun importError_everyReason_withItsProblemCode() {
         val expected = mapOf(
             ImportRefusal.NOT_BACKUP to "This isn't a file exported by Echinos.",
-            ImportRefusal.NEWER to "It was made by a newer version. Install the newest version, then import again.",
+            ImportRefusal.NEWER to "It was made by a newer version. Update the app, then import again.",
             ImportRefusal.DAMAGED to "The file is damaged.",
             ImportRefusal.UNREADABLE to "The file couldn't be read. If it's stored online, make it available and try again.",
             ImportRefusal.NO_SPACE to "Free 250 MB, then try again.",
@@ -499,6 +509,33 @@ class BackupSurfaceTest {
         }
         pressBack()
         assertEquals(0, oks + backsBeneath)
+        composeRule.onNodeWithTag(BackupTestTags.OK).assertTextEquals("OK").performClick()
+        assertEquals(1, oks)
+    }
+
+    /** Only an update helps with a newer file, so its button is the one to tap. */
+    @Test
+    fun importOfANewerFile_offersTheUpdate() {
+        show(BackupDialogState.ImportError(ImportRefusal.NEWER, null))
+        val button = { composeRule.onNodeWithTag(UpdateTestTags.BUTTON) }
+        assertText("It was made by a newer version. Update the app, then import again.")
+        button().assertTextEquals("Check for updates").performClick()
+        assertEquals(1, checks)
+
+        appUpdate = UpdateState(isChecking = true)
+        composeRule.waitForIdle()
+        button().assertTextEquals("Checking for updates…").assertIsNotEnabled()
+
+        appUpdate = UpdateState(UpdateStatus.Available(appRelease("0.5.0")))
+        composeRule.waitForIdle()
+        assertText("It was made by a newer version. Update to 0.5.0 (33\u00A0MB), then import again.")
+        button().assertTextEquals("Update").performClick()
+        assertEquals(1, updates)
+
+        appUpdate = UpdateState(isNewest = true)
+        composeRule.waitForIdle()
+        assertText("It was made by a newer version. No update is available yet.")
+        composeRule.onAllNodesWithTag(UpdateTestTags.BUTTON).assertCountEquals(0)
         composeRule.onNodeWithTag(BackupTestTags.OK).assertTextEquals("OK").performClick()
         assertEquals(1, oks)
     }

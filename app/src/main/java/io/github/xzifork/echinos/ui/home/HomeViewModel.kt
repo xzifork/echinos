@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -154,6 +155,10 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val savesInProgress = MutableStateFlow(0)
+
+    /** How many saves run; unlike [uiState], known without the database. */
+    val runningSaves: StateFlow<Int> = savesInProgress.asStateFlow()
+
     private val scanHintVisible = MutableStateFlow(false)
     private val pendingMessages = MutableStateFlow<List<HomeMessage>>(emptyList())
 

@@ -3,7 +3,6 @@ package io.github.xzifork.echinos.ui.backup
 import android.content.Context
 import android.net.Uri
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
@@ -20,6 +19,7 @@ import io.github.xzifork.echinos.data.archive.ArchiveProgress
 import io.github.xzifork.echinos.data.archive.ExportResult
 import io.github.xzifork.echinos.data.archive.ImportRefusal
 import io.github.xzifork.echinos.data.archive.ImportSummary
+import io.github.xzifork.echinos.ui.fileSize
 import io.github.xzifork.echinos.ui.savedState
 import java.time.Clock
 import java.time.format.DateTimeFormatter
@@ -230,8 +230,7 @@ class BackupViewModel(
                     BackupViewModel(
                         jobs = container.archiveJobs,
                         clock = container.clock,
-                        // A no-break space keeps "250 MB" on one line.
-                        formatSize = { bytes -> Formatter.formatShortFileSize(appContext, bytes).replace(' ', '\u00A0') },
+                        formatSize = { bytes -> fileSize(appContext, bytes) },
                         // "5 Dec 2026, 14:03" in the phone's zone, locale and 12/24-hour setting.
                         formatDate = { millis ->
                             DateUtils.formatDateTime(

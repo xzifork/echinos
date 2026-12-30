@@ -13,7 +13,7 @@ fun openPlayServicesUpdate(context: Context) =
 /** "Open download page": the app's latest release, in the browser. */
 fun openDownloadPage(context: Context) = openPage(context, "https://github.com/xzifork/echinos/releases/latest")
 
-/** Another app opens [url]; this app has no internet access. A phone without one that can does nothing. */
+/** Another app opens [url]. A phone without one that can does nothing. */
 private fun openPage(context: Context, url: String) {
     try {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))

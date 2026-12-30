@@ -2,9 +2,7 @@ package io.github.xzifork.echinos.ui.home
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -16,12 +14,15 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -52,6 +53,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.ReadingState
+import io.github.xzifork.echinos.data.update.UpdateState
+import io.github.xzifork.echinos.data.update.UpdateStatus
 import io.github.xzifork.echinos.ui.ReceiptRow
 import io.github.xzifork.echinos.ui.components.AppBar
 import io.github.xzifork.echinos.ui.components.AppButton
@@ -61,12 +64,20 @@ import io.github.xzifork.echinos.ui.components.AppIconButton
 import io.github.xzifork.echinos.ui.components.AppSnackbarHost
 import io.github.xzifork.echinos.ui.components.CaptureBar
 import io.github.xzifork.echinos.ui.components.CaptureBarTestTags
+import io.github.xzifork.echinos.ui.components.ListCard
 import io.github.xzifork.echinos.ui.components.ListMessage
 import io.github.xzifork.echinos.ui.components.LocalScreenInert
 import io.github.xzifork.echinos.ui.components.ReceiptValueTestTags
-import io.github.xzifork.echinos.ui.components.isLargeFont
+import io.github.xzifork.echinos.ui.components.tapGuard
 import io.github.xzifork.echinos.ui.theme.EchinosShapes
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
+import io.github.xzifork.echinos.ui.update.UpdateActions
+import io.github.xzifork.echinos.ui.update.UpdateCard
+import io.github.xzifork.echinos.ui.update.cardKind
+import io.github.xzifork.echinos.ui.update.isButtonEnabled
+import io.github.xzifork.echinos.ui.update.releaseSize
+import io.github.xzifork.echinos.ui.update.updateProgress
+import io.github.xzifork.echinos.ui.update.updateTitle
 import java.time.ZoneId
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
@@ -75,12 +86,14 @@ object HomeTestTags {
     const val SCAN_FAB = CaptureBarTestTags.SCAN
     const val IMPORT = CaptureBarTestTags.IMPORT
     const val SAVING = CaptureBarTestTags.SAVING
-    /** The app bar's ⋮ button, and its menu with Export, Import and Trash. */
+    /** The app bar's ⋮ button, its dot, and its menu with Export, Import, Trash and the update. */
     const val MORE = "home_more"
+    const val UPDATE_DOT = "home_update_dot"
     const val MENU = "home_menu"
     const val MENU_EXPORT = "home_menu_export"
     const val MENU_IMPORT = "home_menu_import"
     const val MENU_TRASH = "home_menu_trash"
+    const val MENU_UPDATE = "home_menu_update"
     const val IMPORT_CHOICE = "home_import_choice"
     const val IMPORT_COMBINE = "home_import_combine"
     const val IMPORT_SEPARATELY = "home_import_separately"
@@ -113,6 +126,7 @@ class HomeActions(
     val capture: CaptureActions,
     val menu: HomeMenuActions,
     val search: SearchActions,
+    val update: UpdateActions,
 )
 
 /** The capture bar, the scan hint and the question after picking several photos. */
@@ -140,8 +154,9 @@ class SearchActions(
 
 /**
  * The list: the search field, or the app's name while there are no receipts, with one ⋮ button whose menu has Export,
- * Import and Trash; the receipts (none in the trash) under sticky headers, "Last added" and the months, with day stubs
- * ([ReceiptList]); the capture bar at the bottom (Photos, Scan, the saving line) and short messages just above it.
+ * Import, Trash and the app's update; the cards about reading and about the update; the receipts (none in the trash)
+ * under sticky headers, "Last added" and the months, with day stubs ([ReceiptList]); the capture bar at the bottom
+ * (Photos, Scan, the saving line) and short messages just above it.
  * Tapping a row opens the receipt. During a [search] the results take the list's place, and the filters stand above the
  * capture bar. Stateless apart from whether the menu is open and where the lists are scrolled to (saveable); all events
  * go to [actions].
@@ -149,6 +164,7 @@ class SearchActions(
  * @param search the open search, or null; [searchResults] is what it, or the search just before the last letter, found.
  * @param backupEnabled false while a receipt is being saved or an export or import job is not idle (running or
  *   its result is showing): the menu's Export and Import are off.
+ * @param canInstall false while a receipt is being saved or an export or import runs: "Install" is off.
  * @param initialMenuOpen whether the ⋮ menu starts open (it is saveable state); used by screenshots.
  */
 @Composable
@@ -159,6 +175,8 @@ fun HomeScreen(
     search: Search? = null,
     searchResults: SearchResults? = null,
     backupEnabled: Boolean = true,
+    update: UpdateState = UpdateState(),
+    canInstall: Boolean = true,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     listState: LazyListState = rememberLazyListState(),
     initialMenuOpen: Boolean = false,
@@ -186,6 +204,10 @@ fun HomeScreen(
         }
         LeaveKeyboardAndPanel(openSearch, listOf(listState, resultsState), actions.search.onChange)
     }
+    val readingNotice = state.readingNotice.takeUnless { items.isNullOrEmpty() }
+    // During a search the results need the room; one card above the list is enough, unless the user asked for both.
+    val showsUpdateCard = update.showsCard && items != null && !isSearching &&
+        (readingNotice == null || update.isCardAskedFor)
     BoxWithConstraints(
         modifier
             .fillMaxSize()
@@ -198,7 +220,11 @@ fun HomeScreen(
                     open = menuOpen,
                     onOpenChange = { menuOpen = it },
                     backupEnabled = backupEnabled,
+                    update = update,
+                    canInstall = canInstall,
+                    showsDot = update.isUnseen && !showsUpdateCard,
                     actions = actions.menu,
+                    updateActions = actions.update,
                 )
             }
             when {
@@ -223,11 +249,12 @@ fun HomeScreen(
                 Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clipToBounds(),
+                    .clipToBounds()
+                    // The card changes in place and moves the list: a tap meant for what was there does nothing.
+                    .tapGuard(guardOnAppear = false, guardOnChange = if (showsUpdateCard) cardKind(update.status) else null),
             ) {
-                if (state.readingNotice != null && !items.isNullOrEmpty()) {
-                    ReadingNotice(state.readingNotice, actions.onUpdatePlayServicesClick)
-                }
+                if (showsUpdateCard) UpdateCard(update, canInstall, actions.update)
+                if (readingNotice != null) ReadingNotice(readingNotice, actions.onUpdatePlayServicesClick)
                 Box(
                     Modifier
                         .fillMaxSize()
@@ -317,106 +344,141 @@ private fun LeaveKeyboardAndPanel(search: Search, lists: List<LazyListState>, on
 /** The card above the list: why receipts are not read yet, and "Update" when Google Play services are too old. */
 @Composable
 private fun ReadingNotice(reading: ReadingState, onUpdateClick: () -> Unit) {
-    val colors = EchinosTheme.colors
     val outdated = reading == ReadingState.PLAY_SERVICES_OUTDATED
-    val update = @Composable {
-        AppButton(
-            text = stringResource(R.string.reading_update),
-            onClick = onUpdateClick,
-            style = AppButtonStyle.Tonal,
-            size = AppButtonSize.Small,
-            modifier = Modifier.testTag(HomeTestTags.READING_UPDATE),
-        )
-    }
-    val beside = !isLargeFont()
-    Row(
-        Modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .fillMaxWidth()
-            .background(colors.surface, EchinosShapes.card)
-            .testTag(HomeTestTags.READING_NOTICE)
-            .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(painterResource(R.drawable.ic_info), contentDescription = null, tint = colors.ink)
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = stringResource(if (outdated) R.string.reading_update_title else R.string.reading_internet_title),
-                style = EchinosTheme.type.body.copy(fontWeight = FontWeight.Bold),
-                color = colors.ink,
-            )
-            Text(
-                text = stringResource(if (outdated) R.string.reading_update_message else R.string.reading_internet_message),
-                style = EchinosTheme.type.meta,
-                color = colors.fadedInk,
-            )
-            if (outdated && !beside) update()
-        }
-        if (outdated && beside) update()
-    }
+    ListCard(
+        icon = R.drawable.ic_info,
+        title = stringResource(if (outdated) R.string.reading_update_title else R.string.reading_internet_title),
+        message = stringResource(if (outdated) R.string.reading_update_message else R.string.reading_internet_message),
+        modifier = Modifier.testTag(HomeTestTags.READING_NOTICE),
+        button = if (outdated) {
+            {
+                AppButton(
+                    text = stringResource(R.string.reading_update),
+                    onClick = onUpdateClick,
+                    style = AppButtonStyle.Tonal,
+                    size = AppButtonSize.Small,
+                    modifier = Modifier.testTag(HomeTestTags.READING_UPDATE),
+                )
+            }
+        } else {
+            null
+        },
+    )
 }
 
 /**
- * The ⋮ button (TalkBack "More options") and its menu: Export, Import and Trash. Each entry closes the menu first.
- * Export and Import are off while [backupEnabled] is false. The menu is a separate window, so it is
- * not shown on a screen that no longer takes input ([LocalScreenInert]).
+ * The ⋮ button (TalkBack "More options") and its menu: Export, Import, Trash and the update. Each entry closes the menu
+ * first. Export and Import are off while [backupEnabled] is false. [showsDot]: an update the user has not seen yet. The
+ * menu is a separate window, so it is not shown on a screen that no longer takes input ([LocalScreenInert]).
  */
 @Composable
 private fun MoreMenu(
     open: Boolean,
     onOpenChange: (Boolean) -> Unit,
     backupEnabled: Boolean,
+    update: UpdateState,
+    canInstall: Boolean,
+    showsDot: Boolean,
     actions: HomeMenuActions,
+    updateActions: UpdateActions,
 ) {
+    val colors = EchinosTheme.colors
     Box {
         AppIconButton(
             icon = R.drawable.ic_more,
-            contentDescription = stringResource(R.string.home_more_options),
-            onClick = { onOpenChange(true) },
+            contentDescription = stringResource(if (showsDot) R.string.update_more_options else R.string.home_more_options),
+            onClick = {
+                onOpenChange(true)
+                updateActions.onMenuOpened()
+            },
             modifier = Modifier.testTag(HomeTestTags.MORE),
         )
+        if (showsDot) {
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .offset(x = 9.dp, y = (-8).dp)
+                    .size(10.dp)
+                    .background(colors.accent, CircleShape)
+                    .testTag(HomeTestTags.UPDATE_DOT),
+            )
+        }
         DropdownMenu(
             expanded = open && !LocalScreenInert.current,
             onDismissRequest = { onOpenChange(false) },
             shape = EchinosShapes.card,
-            containerColor = EchinosTheme.colors.surface,
+            containerColor = colors.surface,
             modifier = Modifier.testTag(HomeTestTags.MENU),
         ) {
-            MoreMenuItem(R.drawable.ic_up, R.string.home_menu_export, HomeTestTags.MENU_EXPORT, enabled = backupEnabled) {
+            MoreMenuItem(R.drawable.ic_up, stringResource(R.string.home_menu_export), HomeTestTags.MENU_EXPORT, enabled = backupEnabled) {
                 onOpenChange(false)
                 actions.onExportClick()
             }
-            MoreMenuItem(R.drawable.ic_down, R.string.home_menu_import, HomeTestTags.MENU_IMPORT, enabled = backupEnabled) {
+            MoreMenuItem(R.drawable.ic_down, stringResource(R.string.home_menu_import), HomeTestTags.MENU_IMPORT, enabled = backupEnabled) {
                 onOpenChange(false)
                 actions.onImportClick()
             }
-            MoreMenuItem(R.drawable.ic_trash, R.string.home_menu_trash, HomeTestTags.MENU_TRASH) {
+            MoreMenuItem(R.drawable.ic_trash, stringResource(R.string.home_menu_trash), HomeTestTags.MENU_TRASH) {
                 onOpenChange(false)
                 actions.onTrashClick()
+            }
+            val status = update.status
+            val version = status.release?.version.orEmpty()
+            val (text, detail) = when (status) {
+                UpdateStatus.None -> stringResource(R.string.update_check) to null
+                is UpdateStatus.Available, is UpdateStatus.Failed -> stringResource(R.string.update_update) to
+                    status.release?.let { stringResource(R.string.update_version_short, version, releaseSize(it)) }
+                is UpdateStatus.Downloading -> updateTitle(status).orEmpty() to updateProgress(status)
+                is UpdateStatus.Ready, is UpdateStatus.NotUpdated -> stringResource(R.string.update_install_menu) to version
+            }
+            MoreMenuItem(
+                icon = R.drawable.ic_update,
+                text = text,
+                tag = HomeTestTags.MENU_UPDATE,
+                enabled = status !is UpdateStatus.Downloading && update.isButtonEnabled(canInstall),
+                detail = detail,
+                accented = status != UpdateStatus.None,
+            ) {
+                onOpenChange(false)
+                when (status) {
+                    UpdateStatus.None -> updateActions.onCheck()
+                    is UpdateStatus.Ready, is UpdateStatus.NotUpdated -> updateActions.onInstall()
+                    else -> updateActions.onUpdate()
+                }
             }
         }
     }
 }
 
+/** One entry of the menu, with an optional second line ([detail]); [accented] for the update that waits. */
 @Composable
 private fun MoreMenuItem(
     @DrawableRes icon: Int,
-    @StringRes text: Int,
+    text: String,
     tag: String,
     enabled: Boolean = true,
+    detail: String? = null,
+    accented: Boolean = false,
     onClick: () -> Unit,
 ) {
     val colors = EchinosTheme.colors
+    val color = if (accented) colors.accent else colors.ink
     DropdownMenuItem(
-        text = { Text(stringResource(text), style = EchinosTheme.type.body) },
+        text = {
+            Column {
+                val style = EchinosTheme.type.body
+                Text(text, style = if (accented && enabled) style.copy(fontWeight = FontWeight.Bold) else style)
+                if (detail != null) {
+                    Text(detail, style = EchinosTheme.type.meta, color = if (enabled) colors.fadedInk else colors.disabled)
+                }
+            }
+        },
         onClick = onClick,
         leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
         enabled = enabled,
         colors = MenuDefaults.itemColors(
-            textColor = colors.ink,
-            leadingIconColor = colors.ink,
+            textColor = color,
+            leadingIconColor = color,
             disabledTextColor = colors.disabled,
             disabledLeadingIconColor = colors.disabled,
         ),
@@ -442,6 +504,7 @@ private fun HomeScreenPreview() {
                 capture = CaptureActions({}, {}, {}, {}, {}, {}, {}),
                 menu = HomeMenuActions({}, {}, {}),
                 search = SearchActions({}, {}, {}),
+                update = UpdateActions({}, {}, {}, {}, {}, {}),
             ),
         )
     }

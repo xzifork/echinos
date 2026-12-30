@@ -17,6 +17,7 @@ import io.github.xzifork.echinos.testutil.MutableClock
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.installV1Fixture
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.noGitHub
 import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.readOnlyRows
 import io.github.xzifork.echinos.testutil.scannerOutputFile
@@ -437,7 +438,8 @@ class TrashPurgeStartTest {
             super.onCreate()
         }
 
-        override fun createContainer(): AppContainer = AppContainer(this, clock = Clock.fixed(NOW, ZoneOffset.UTC))
+        override fun createContainer(): AppContainer =
+            AppContainer(this, clock = Clock.fixed(NOW, ZoneOffset.UTC), askGitHub = noGitHub)
     }
 
     @Test

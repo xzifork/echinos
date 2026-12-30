@@ -21,7 +21,6 @@ import io.github.xzifork.echinos.testutil.captureScreen
 import io.github.xzifork.echinos.testutil.fakeReceiptBitmap
 import io.github.xzifork.echinos.testutil.homeActions
 import io.github.xzifork.echinos.ui.ReceiptRow
-import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
 import java.time.ZoneId
 import java.util.Locale
 import java.util.TimeZone
@@ -34,8 +33,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Roborazzi screenshots of every list state and the database-error screen, in light and dark mode. Output goes to
- * app/build/outputs/roborazzi/ and CI uploads it.
+ * Roborazzi screenshots of every list state (UpdateScreenshotTest has those of an update), in light and dark mode.
+ * Output goes to app/build/outputs/roborazzi/ and CI uploads it.
  *
  * Locale and time zone are fixed so the dates are deterministic. Thumbnails come from Coil's preview handler (a drawn
  * receipt), so no image loading races the capture.
@@ -309,19 +308,6 @@ class HomeScreenScreenshotTest {
     @Test
     @Config(qualifiers = "+night")
     fun home_moved_to_trash_message_dark() = movedToTrashMessage(night = true)
-
-    @Test
-    fun database_error_light() {
-        setScreen { DatabaseErrorScreen() }
-        capture("database_error_light")
-    }
-
-    @Test
-    @Config(qualifiers = "+night")
-    fun database_error_dark() {
-        setScreen { DatabaseErrorScreen() }
-        capture("database_error_dark")
-    }
 
     private fun homeScreen(
         receipts: List<ReceiptRow>,

@@ -26,6 +26,7 @@ import io.github.xzifork.echinos.testutil.awaitTheList
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.installV1Fixture
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.noGitHub
 import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.pngBytes
 import io.github.xzifork.echinos.testutil.readOnlyUserVersion
@@ -194,6 +195,7 @@ class MainActivityTest {
         override fun createContainer(): AppContainer = AppContainer(
             this,
             buildDatabase = { c, name, hooks -> ReceiptDatabase.build(c, name, hooks, backup = backup(c, name)) },
+            askGitHub = noGitHub,
         )
 
         override fun endProcess() {

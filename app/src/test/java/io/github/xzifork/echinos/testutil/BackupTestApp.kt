@@ -10,5 +10,6 @@ import io.github.xzifork.echinos.EchinosApp
 class BackupTestApp : EchinosApp() {
     val docs = TempDocuments()
 
-    override fun createContainer(): AppContainer = AppContainer(this, archiveDocuments = docs.documents)
+    override fun createContainer(): AppContainer =
+        AppContainer(this, archiveDocuments = docs.documents, askGitHub = noGitHub)
 }

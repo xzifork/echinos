@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Standard build: text recognition uses the model Google Play services keeps and updates. Play services downloads it
- * once (the phone needs internet once; the app itself stays offline). When it is missing, this requests the download
+ * once (the phone needs internet once; the app itself downloads nothing). When it is missing, this requests the download
  * from Play services (an urgent install) and, once it finishes, [onInstalled] starts a new run; until then the pages stay
  * pending. A new request is made only after the previous one ended without the model.
  *

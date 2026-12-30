@@ -3,6 +3,9 @@ package io.github.xzifork.echinos.ui
 import android.content.Context
 import android.text.format.Formatter
 
+/** "33 MB", with a no-break space that keeps it on one line. */
+fun fileSize(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes).replace(' ', '\u00A0')
+
 /** How much storage a "Not enough space" message asks the user to free ("15 MB") when [missingBytes] are missing. */
 fun spaceToFree(context: Context, missingBytes: Long): String =
     Formatter.formatShortFileSize(context, roundUpToWholeMegabytes(missingBytes))

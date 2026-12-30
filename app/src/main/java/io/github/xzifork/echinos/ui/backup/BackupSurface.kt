@@ -35,6 +35,8 @@ import io.github.xzifork.echinos.data.archive.ArchivePhase
 import io.github.xzifork.echinos.data.archive.ExportResult
 import io.github.xzifork.echinos.data.archive.ImportRefusal
 import io.github.xzifork.echinos.data.archive.ImportSummary
+import io.github.xzifork.echinos.data.update.AppUpdater
+import io.github.xzifork.echinos.data.update.UpdateState
 import io.github.xzifork.echinos.ui.components.AppButton
 import io.github.xzifork.echinos.ui.components.AppButtonStyle
 import io.github.xzifork.echinos.ui.components.BlockingDialog
@@ -54,6 +56,10 @@ import io.github.xzifork.echinos.ui.components.StatRows
 import io.github.xzifork.echinos.ui.components.SurfaceButtons
 import io.github.xzifork.echinos.ui.components.tapGuard
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
+import io.github.xzifork.echinos.ui.update.CheckForUpdatesButton
+import io.github.xzifork.echinos.ui.update.CheckForUpdatesWhenShown
+import io.github.xzifork.echinos.ui.update.UpdateTestTags
+import io.github.xzifork.echinos.ui.update.versionAndSize
 
 object BackupTestTags {
     const val SURFACE = "backup_surface"
@@ -80,17 +86,25 @@ object BackupTestTags {
 /**
  * [BackupViewModel]'s job surface while a job, the import's preview or a result is showing, and the dialogs when the
  * save or open screen cannot be shown. Drawn by AppContent above the back stack while the database is Ready, so it
- * covers every screen; its BackHandler is composed after NavDisplay's, so Back never reaches the screen beneath.
+ * covers every screen; an import refused because the file is newer offers [updater]'s update, which the list's card then
+ * shows; its BackHandler is composed after NavDisplay's, so Back never reaches the screen beneath.
  */
 @Composable
-fun BackupRoute(viewModel: BackupViewModel) {
+fun BackupRoute(viewModel: BackupViewModel, updater: AppUpdater? = null) {
     val state by viewModel.dialog.collectAsStateWithLifecycle()
+    if ((state as? BackupDialogState.ImportError)?.reason == ImportRefusal.NEWER) CheckForUpdatesWhenShown(updater)
     state?.let {
         BackupSurface(
             state = it,
             onCancel = viewModel::onCancel,
             onDone = viewModel::onOk,
             onImport = viewModel::onConfirmImport,
+            update = updater?.state?.collectAsStateWithLifecycle()?.value ?: UpdateState(),
+            onCheckForUpdates = { updater?.check(withDialogs = false) },
+            onUpdate = {
+                viewModel.onOk()
+                updater?.update()
+            },
         )
     }
     viewModel.blockingProblem?.let { BackupBlockingDialog(it, onOk = viewModel::onBlockingProblemAcknowledged) }
@@ -137,6 +151,9 @@ fun BackupSurface(
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
     onImport: () -> Unit = {},
+    update: UpdateState = UpdateState(),
+    onCheckForUpdates: () -> Unit = {},
+    onUpdate: () -> Unit = {},
 ) {
     if (state is BackupDialogState.ReadingFile) {
         // Not importing yet: a progress dialog over the screen, not the job surface.
@@ -187,7 +204,7 @@ fun BackupSurface(
                 is BackupDialogState.ExportNotSaved -> ExportNotSavedContent(target, onDone)
                 BackupDialogState.ExportCancelled -> CancelledContent(R.string.export_cancelled_title, onDone) {}
                 is BackupDialogState.ImportDone -> ImportDoneContent(target.summary, onDone)
-                is BackupDialogState.ImportError -> ImportErrorContent(target, onDone)
+                is BackupDialogState.ImportError -> ImportErrorContent(target, onDone, update, onCheckForUpdates, onUpdate)
             }
         }
     }
@@ -402,7 +419,32 @@ private fun ImportDoneContent(summary: ImportSummary, onDone: () -> Unit) {
 }
 
 @Composable
-private fun ImportErrorContent(state: BackupDialogState.ImportError, onOk: () -> Unit) {
+private fun ImportErrorContent(
+    state: BackupDialogState.ImportError,
+    onOk: () -> Unit,
+    update: UpdateState,
+    onCheckForUpdates: () -> Unit,
+    onUpdate: () -> Unit,
+) {
+    // Only an update helps with a newer file: its button is the one to tap, and OK leaves.
+    val isNewer = state.reason == ImportRefusal.NEWER
+    val release = update.status.release
+    val updateButton: (@Composable () -> Unit)? = when {
+        !isNewer || update.isNewest -> null
+        release == null -> {
+            { CheckForUpdatesButton(update.isChecking, onCheckForUpdates) }
+        }
+        else -> {
+            {
+                AppButton(
+                    text = stringResource(R.string.update_update),
+                    onClick = onUpdate,
+                    enabled = !update.isChecking,
+                    modifier = Modifier.testTag(UpdateTestTags.BUTTON),
+                )
+            }
+        }
+    }
     ResultSurface(
         title = stringResource(
             if (state.reason == ImportRefusal.NO_SPACE) R.string.no_space_title else R.string.backup_import_error_title,
@@ -411,10 +453,17 @@ private fun ImportErrorContent(state: BackupDialogState.ImportError, onOk: () ->
         tone = JobTone.Problem,
         button = stringResource(R.string.ok),
         onButton = onOk,
+        buttonStyle = if (isNewer) AppButtonStyle.Tonal else AppButtonStyle.Accent,
+        actionButton = updateButton,
+        modifier = Modifier.tapGuard(guardOnAppear = false, guardOnChange = (release != null) to update.isChecking),
     ) {
         val (icon, text) = when (state.reason) {
             ImportRefusal.NOT_BACKUP -> R.drawable.ic_file to stringResource(R.string.backup_import_error_not_backup)
-            ImportRefusal.NEWER -> R.drawable.ic_info to stringResource(R.string.backup_import_error_newer)
+            ImportRefusal.NEWER -> R.drawable.ic_info to when {
+                release != null -> stringResource(R.string.backup_import_error_newer_update, versionAndSize(release))
+                update.isNewest -> stringResource(R.string.backup_import_error_newer_newest)
+                else -> stringResource(R.string.backup_import_error_newer)
+            }
             ImportRefusal.DAMAGED -> R.drawable.ic_broken_image to stringResource(R.string.backup_import_error_damaged)
             ImportRefusal.UNREADABLE -> R.drawable.ic_file to stringResource(R.string.backup_import_error_unreadable)
             ImportRefusal.NO_SPACE ->
@@ -434,15 +483,30 @@ private fun ResultSurface(
     @DrawableRes icon: Int,
     button: String,
     onButton: () -> Unit,
+    modifier: Modifier = Modifier,
     tone: JobTone = JobTone.Normal,
     buttonStyle: AppButtonStyle = AppButtonStyle.Accent,
+    actionButton: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     JobSurface(
         title = title,
         icon = icon,
         tone = tone,
-        bottomBar = { FullWidthButton(button, onButton, buttonStyle) },
+        modifier = modifier,
+        bottomBar = {
+            if (actionButton == null) {
+                FullWidthButton(button, onButton, buttonStyle)
+            } else {
+                SurfaceButtons(
+                    dismiss = {
+                        AppButton(button, onButton, Modifier.testTag(BackupTestTags.OK), buttonStyle)
+                    },
+                    confirm = actionButton,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        },
         content = content,
     )
 }
