@@ -1,0 +1,15 @@
+# Yes to the installer, and Open: the new version has the receipts, and the card is gone.
+appId: ${APP}
+---
+- tapOn: (?i)Install|Update
+- extendedWaitUntil:
+    visible: App installed.*
+    timeout: 90000
+- takeScreenshot: installed-${STEP}
+- tapOn: (?i)Open
+- extendedWaitUntil:
+    visible: Shop A, .*, 1 page.*
+    timeout: 60000
+- assertVisible: 'Shop B, .*, 1 page, note: Typed note.*'
+- assertNotVisible: Update available|Ready to install|Not updated
+- takeScreenshot: opened-${STEP}

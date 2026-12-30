@@ -1,0 +1,15 @@
+# The app looks for an update by itself: a dot on More options, and at the next opening the card.
+appId: ${APP}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: More options, update available
+    timeout: 60000
+- assertNotVisible: Update available
+- takeScreenshot: found-dot
+- pressKey: Home
+- launchApp:
+    stopApp: false
+- assertVisible: Update available
+- assertVisible: Version ${VERSION}.*
+- takeScreenshot: found-card

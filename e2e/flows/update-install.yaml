@@ -1,0 +1,8 @@
+# Install opens Android's installer with its question.
+appId: ${APP}
+---
+- tapOn: Install
+- extendedWaitUntil:
+    visible: Do you want to .*
+    timeout: 60000
+- takeScreenshot: installer-${STEP}

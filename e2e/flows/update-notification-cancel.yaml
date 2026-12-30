@@ -1,0 +1,19 @@
+# Cancel in Android's notification stops the download; Update starts it again.
+appId: ${APP}
+---
+- extendedWaitUntil:
+    visible: .*Echinos ${VERSION}.*
+    timeout: 30000
+- takeScreenshot: notification-cancel
+- runFlow:
+    when:
+      notVisible: (?i)Cancel
+    commands:
+      - tapOn: Expand
+- tapOn: (?i)Cancel
+- pressKey: Back
+- extendedWaitUntil:
+    visible: Update available
+    timeout: 30000
+- takeScreenshot: notification-cancelled
+- tapOn: Update

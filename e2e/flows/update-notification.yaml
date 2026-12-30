@@ -1,0 +1,12 @@
+# A tap on Android's notification of the download opens the app.
+appId: ${APP}
+---
+- extendedWaitUntil:
+    visible: .*Echinos ${VERSION}.*
+    timeout: 30000
+- takeScreenshot: notification
+- tapOn: .*Echinos ${VERSION}.*
+- extendedWaitUntil:
+    visible: Downloading update|Ready to install
+    timeout: 30000
+- takeScreenshot: notification-opened

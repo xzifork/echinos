@@ -1,0 +1,48 @@
+# Opens every screen the other flows do not, and takes a receipt out of the trash both ways.
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: Search receipts
+- inputText: typed note
+- assertVisible: Shop B, .*
+- takeScreenshot: search
+- tapOn: Date
+- assertVisible: All of 20..
+- takeScreenshot: search-date
+- pressKey: Back
+- tapOn: Total
+- assertVisible: From
+- takeScreenshot: search-total
+- pressKey: Back
+- tapOn: Shop B, .*
+- tapOn: Edit
+- tapOn: Total
+- hideKeyboard
+- tapOn: Currency.*
+- tapOn: More…
+- assertVisible: US Dollar
+- takeScreenshot: currencies
+- tapOn: Back
+- tapOn: Date
+- waitForAnimationToEnd
+- takeScreenshot: edit-date
+- tapOn: Cancel
+- tapOn: Back
+- tapOn: End search
+- tapOn: More options
+- tapOn: Trash
+- tapOn: .* days left
+- tapOn: Restore
+- assertVisible: Receipt restored
+- tapOn: Back
+- tapOn: (?!Shop [AB]).*, 1 page.*
+- tapOn: Move to trash
+- tapOn: Move to trash
+- tapOn: More options
+- tapOn: Trash
+- tapOn: .* days left
+- tapOn: Delete permanently
+- takeScreenshot: delete
+- tapOn: Delete
+- assertVisible: The trash is empty

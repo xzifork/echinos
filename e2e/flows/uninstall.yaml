@@ -1,0 +1,8 @@
+# Android's own uninstall question, with "Keep … of app data" ticked.
+appId: ${APP}
+---
+- takeScreenshot: uninstall
+- tapOn: Keep .*app data.*
+- takeScreenshot: uninstall-ticked
+- tapOn: OK|Uninstall
+- waitForAnimationToEnd

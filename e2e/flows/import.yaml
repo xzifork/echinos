@@ -1,0 +1,18 @@
+# Imports the backup whose name matches FILE with the system's open screen into the empty app.
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- assertVisible: No receipts yet
+- tapOn: More options
+- tapOn: Import
+- waitForAnimationToEnd
+- takeScreenshot: import-picker
+- tapOn: ${FILE}
+- assertVisible: Import this file\?
+- assertVisible: Adds 3 receipts\.
+- tapOn: Import
+- extendedWaitUntil:
+    visible: Import finished
+    timeout: 60000
+- tapOn: Done

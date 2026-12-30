@@ -1,0 +1,13 @@
+# The real GitHub answers that there is no release under the new name yet.
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: More options
+- tapOn: Check for updates
+- extendedWaitUntil:
+    visible: Couldn't check for updates
+    timeout: 60000
+- takeScreenshot: real-check
+- assertVisible: .*Try again later.*
+- tapOn: OK

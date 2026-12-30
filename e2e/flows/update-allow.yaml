@@ -1,0 +1,25 @@
+# Update needs Android's switch. Coming back without it asks again; with it the download starts by itself.
+appId: ${APP}
+---
+- tapOn: Update
+- assertVisible: Let Echinos install updates
+- takeScreenshot: allow-question
+- tapOn: Open settings
+- extendedWaitUntil:
+    visible: Allow from this source
+    timeout: 30000
+- takeScreenshot: allow-settings
+- tapOn: Back|Navigate up
+- assertVisible: Let Echinos install updates
+- tapOn: Open settings
+- tapOn: Allow from this source
+- waitForAnimationToEnd
+- takeScreenshot: allow-settings-on
+- tapOn: Back|Navigate up
+- extendedWaitUntil:
+    visible: Downloading update
+    timeout: 30000
+- extendedWaitUntil:
+    visible: .* of .*B
+    timeout: 60000
+- takeScreenshot: downloading

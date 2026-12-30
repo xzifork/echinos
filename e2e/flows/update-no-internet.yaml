@@ -1,0 +1,10 @@
+# The internet goes during the download, then Android ends the app.
+appId: ${APP}
+---
+- setAirplaneMode: enabled
+- extendedWaitUntil:
+    visible: Waiting for internet
+    timeout: 60000
+- takeScreenshot: waiting
+- pressKey: Home
+- killApp

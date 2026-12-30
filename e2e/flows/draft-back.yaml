@@ -1,0 +1,8 @@
+# After Android ended the process: the same receipt, the same editor and the same text.
+appId: ${APP}
+---
+- launchApp:
+    stopApp: false
+- assertVisible: Half typed
+- assertVisible: Page 1 of 1
+- takeScreenshot: draft-back

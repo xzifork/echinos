@@ -1,0 +1,11 @@
+# Leaves the app with a note half typed.
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: Shop A, .*
+- tapOn: Edit
+- tapOn: Note
+- inputText: Half typed
+- assertVisible: Half typed
+- pressKey: Home

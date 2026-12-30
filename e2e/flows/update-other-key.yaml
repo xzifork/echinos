@@ -1,0 +1,17 @@
+# The installer refuses a file with another key, and says so.
+appId: ${APP}
+---
+- tapOn: Install
+- extendedWaitUntil:
+    visible: Do you want to .*
+    timeout: 60000
+- tapOn: (?i)Install|Update
+- extendedWaitUntil:
+    visible: App not installed.*
+    timeout: 60000
+- takeScreenshot: other-key-refused
+- tapOn: (?i)Done|Close|OK
+- extendedWaitUntil:
+    visible: Not updated
+    timeout: 30000
+- takeScreenshot: other-key-not-updated
