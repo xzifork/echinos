@@ -107,7 +107,10 @@ else
     # The copy in the gallery is the photo, byte for byte.
     adb shell cat "/sdcard/Pictures/Echinos/*" | cmp - "$PHOTOS/bakery.heic"
     # Maestro's killApp does nothing and says nothing when the app is still in the foreground.
-    adb logcat -b events -d | grep "am_kill.*$APP.*kill background"
+    adb logcat -b events -d | grep "am_kill.*$APP.*kill background" || {
+      echo "process_death: Android did not kill the app"
+      exit 1
+    }
   fi
 fi
 python3 .maestro/scripts/shown.py "$PHOTOS" "$OUT"
