@@ -173,8 +173,8 @@ class ManifestPermissionsTest {
 
     /**
      * Unit tests run against the debug build, which is a separate app with its own id and launcher label (owner
-     * decision, 2026-12-05). The release APK's id (`io.github.xzifork.echinos`) and label ("Echinos") are checked
-     * on the APK itself by the release workflow (`release.yml`, "Verify APK id, version and label").
+     * decision, 2026-12-30). The release APK's id (`io.github.xzifork.echinos`) and label ("Echinos") are checked
+     * on the APK itself by the release workflow (`release.yml`, "Check the APKs").
      */
     @Test
     fun applicationIdAndName() {

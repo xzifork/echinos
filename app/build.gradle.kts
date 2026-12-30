@@ -109,7 +109,7 @@ android {
             signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
         }
         // Debug builds are a separate app ("Echinos Debug", io.github.xzifork.echinos.debug), so test builds never
-        // replace the real app or touch its receipts (owner decision, 2026-12-05). Its launcher label comes from
+        // replace the real app or touch its receipts (owner decision, 2026-12-30). Its launcher label comes from
         // src/debug/res/values/strings.xml.
         debug {
             applicationIdSuffix = ".debug"
