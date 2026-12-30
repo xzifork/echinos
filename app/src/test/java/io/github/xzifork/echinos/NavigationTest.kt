@@ -5,10 +5,7 @@ import android.app.Application
 import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -31,7 +28,6 @@ import androidx.compose.ui.test.percentOffset
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -443,85 +439,6 @@ class NavigationTest {
         runBlocking { repository.observeTrash().first().forEach { repository.restoreFromTrash(it.id) } }
         composeRule.waitUntilExactlyOneExists(hasTestTag(SearchTestTags.OPEN), timeoutMillis = 10_000)
         awaitRows(2)
-    }
-
-    // --- The info strip remembers whether it was expanded ---
-
-    private fun stripSays(label: String) = SemanticsMatcher("strip click label \"$label\"") { node ->
-        node.config.getOrNull(SemanticsActions.OnClick)?.label == label
-    }
-
-    private fun assertStrip(expanded: Boolean) {
-        composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.INFO_STRIP), timeoutMillis = 10_000)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP)
-            .assert(stripSays(if (expanded) "Show less" else "Show details"))
-    }
-
-    private fun toggleTheStrip() {
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitForIdle()
-    }
-
-    @Test
-    fun theExpandedStrip_carriesToTheNextReceipt_andAcrossRecreation() {
-        listWithOneReceipt(pages = 1)
-        saveReceipts(1, "second")
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == 2 }
-
-        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW)[0].performClick()
-        assertStrip(expanded = false)
-        toggleTheStrip()
-        assertStrip(expanded = true)
-        Espresso.pressBack()
-        assertOnTheListWithRows()
-
-        // Another receipt opens expanded.
-        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW)[1].performClick()
-        assertStrip(expanded = true)
-
-        recreate()
-        assertStrip(expanded = true)
-        recreateWithNewViewModels()
-        assertStrip(expanded = true)
-
-        // Collapsing is remembered too.
-        toggleTheStrip()
-        Espresso.pressBack()
-        assertOnTheListWithRows()
-        composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().size == 2 }
-        composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW)[0].performClick()
-        assertStrip(expanded = false)
-    }
-
-    @Test
-    fun aReceiptInTheTrash_opensCollapsed_evenWhenTheFlagIsExpanded_andExpandingItThereLeavesTheFlag() {
-        listWithOneReceipt(pages = 1)
-        receiptInTheTrash(pages = 1)
-
-        // The list's flag: collapsed. Expanding a trashed receipt's strip does not change it.
-        openTheTrash()
-        openTheTrashedReceipt()
-        assertStrip(expanded = false)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.RESTORE).assertIsDisplayed()
-        toggleTheStrip()
-        assertStrip(expanded = true)
-        Espresso.pressBack()
-        composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.SCREEN), timeoutMillis = 10_000)
-        Espresso.pressBack()
-        composeRule.waitUntilExactlyOneExists(hasTestTag(HomeTestTags.RECEIPT_ROW), timeoutMillis = 10_000)
-        openTheReceipt()
-        assertStrip(expanded = false)
-
-        // The list's flag: expanded. A trashed receipt still opens collapsed, with its banner and Restore.
-        toggleTheStrip()
-        assertStrip(expanded = true)
-        Espresso.pressBack()
-        assertOnTheList()
-        openTheTrash()
-        openTheTrashedReceipt()
-        assertStrip(expanded = false)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.TRASH_BANNER).assertIsDisplayed()
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.RESTORE).assertIsDisplayed()
     }
 
     @Test

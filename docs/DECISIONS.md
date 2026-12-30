@@ -2,6 +2,7 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
+- 2026-12-30: The receipt screen's panel no longer opens to show more, also for a receipt in the trash: the note is shown whole at once, and the times it was scanned, photographed and added are no longer shown, because the owner never found that a tap opens it, nothing on screen says so, and those times are not needed there; a receipt without a date always shows "Added <day>" there, whatever else is missing, instead of sometimes "No date" (owner decision).
 - 2026-12-30: Backups carry the format marker `echinos-archive`, and import accepts the old one, `receipt-vault-archive`, as well, for good, so every backup made under the old name can still be imported (owner decision).
 - 2026-12-30: The public receipt photos used for testing, the text ML Kit reads from them, their right answers and the raw test results are kept in the private repository `xzifork/echinos-photos`, because part of the photos has no clear license; the programs, the rules for the answers and what was learned are in `lab/` (owner decision). The owner's own receipts stay out of both.
 - 2026-12-30: The copyright holder is "The Echinos authors" (owner decision).

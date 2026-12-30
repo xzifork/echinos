@@ -477,10 +477,8 @@ class ReceiptDetailViewModel(
         return ReceiptDetail(
             id = receipt.id,
             uuid = receipt.uuid,
-            source = receipt.source,
             capturedAtMillis = receipt.capturedAt,
             addedAtMillis = receipt.addedAt,
-            timeLines = receiptTimeLines(receipt.source, receipt.capturedAt, receipt.addedAt),
             values = receipt.values.shown(),
             status = statusOf(this, stored, reading, readAgain),
             note = receipt.note,

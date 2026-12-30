@@ -176,21 +176,12 @@
     <string name="detail_page_label">Page %1$d of %2$d</string>
     <!-- The pill at the bottom of the page for receipts with several pages, for example "2 / 3". -->
     <string name="detail_page_pill">%1$d / %2$d</string>
-    <!-- Labels of the info strip's time lines; the date and time follow on the right in the phone's own format. -->
-    <string name="detail_scanned">Scanned</string>
-    <!-- An imported photo's own capture time. -->
-    <string name="detail_photo_taken">Photo taken</string>
-    <!-- When a photo was added to the app. -->
-    <string name="detail_added">Added</string>
     <string name="detail_page_unavailable">This page can\'t be shown.</string>
     <string name="detail_edit">Edit</string>
     <!-- The one link beside the date: a total or date that may be wrong, or no note yet. -->
     <string name="detail_check_total">Check total</string>
     <string name="detail_check_date">Check date</string>
     <string name="detail_add_note">Add note</string>
-    <!-- TalkBack's names for tapping the info strip: expand it, or collapse it again. -->
-    <string name="detail_show_details">Show details</string>
-    <string name="detail_show_less">Show less</string>
     <string name="detail_move_to_trash_failed">Couldn\'t move to trash. Try again.</string>
     <!-- When a receipt in the trash was moved there, for example "Moved Tue, Nov 10, 2026, 9:30 PM". -->
     <string name="detail_moved_to_trash_at">Moved %1$s</string>
