@@ -3,6 +3,7 @@ package io.github.xzifork.echinos.ui.detail
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.compose.runtime.Immutable
@@ -57,13 +58,17 @@ object ReportMailRequest {
      * selector, find no app: Android then compares the mail filter with the type as well.
      */
     private fun toMailApps(context: Context, send: Intent): List<Intent> {
-        val packageManager = context.packageManager
-        return packageManager
-            .queryIntentActivities(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")), PackageManager.MATCH_DEFAULT_ONLY)
-            .map { it.activityInfo.packageName }
-            .distinct()
-            .map { Intent(send).setPackage(it) }
-            .filter { it.resolveActivity(packageManager) != null }
+        fun activitiesFor(intent: Intent): List<ActivityInfo> = context.packageManager
+            .queryIntentActivities(intent, PackageManager.MATCH_DEFAULT_ONLY).map { it.activityInfo }
+        return activitiesFor(Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")))
+            .groupBy({ it.packageName }, { it.name })
+            .mapNotNull { (app, mailActivities) ->
+                val toApp = Intent(send).setPackage(app)
+                val takers = activitiesFor(toApp).map { it.name }
+                // An app can take files for something else as well: Gmail also holds Google Chat.
+                takers.firstOrNull { it in mailActivities }?.let { toApp.setClassName(app, it) }
+                toApp.takeIf { takers.isNotEmpty() }
+            }
     }
 
     private fun subject(context: Context): String = context.getString(

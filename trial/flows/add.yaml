@@ -15,7 +15,16 @@ appId: ${APP}
       - tapOn: Open|Select
 - runFlow:
     when:
-      visible: Collections|Albums
+      visible: Albums
+    commands:
+      - tapOn:
+          point: 16%,35%
+      - tapOn:
+          point: 50%,35%
+      - tapOn: Add.*|Done
+- runFlow:
+    when:
+      visible: Collections
     commands:
       - tapOn: Photo taken on .* 2:00.PM
       - tapOn: Photo taken on .* 9:00.AM

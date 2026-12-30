@@ -1,0 +1,13 @@
+appId: ${APP}
+---
+- pressKey: Back
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: .*, 2 pages.*
+    commands:
+      - tapOn: .*, 2 pages.*
+      - waitForAnimationToEnd
+- assertVisible: Edit
+- assertNotVisible: Report mistake
+- takeScreenshot: ${NAME}

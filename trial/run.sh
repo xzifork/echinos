@@ -20,7 +20,7 @@ check() {
   for F in "$WORK"/photos/*.jpg; do cat "$WORK"/got/*.jpg > /dev/null; sha256sum "$WORK"/got/*.jpg | grep -q "$(sha256sum < "$F" | cut -d' ' -f1)" || { echo "PICTURE DIFFERS $F"; return 1; }; done
   grep -q '^to: \[echinos@agentmail.to\]$' "$WORK/got/mail.txt"; grep -q '^subject: Misread receipt, Echinos Debug ' "$WORK/got/mail.txt"
   ! grep -E "ERROR|WRITABLE" "$WORK/got/mail.txt"
-  echo "--- text file"; cat "$WORK"/got/*.txt | tail -n +1 | grep -v "^file:" | head -90; grep -q "^#V app" "$WORK"/got/receipt-*.txt
+  echo "--- text file"; cat "$WORK"/got/*.txt | tail -n +1 | grep -v "^file:" | sed -n 1,20p; grep -q "^#V app" "$WORK"/got/receipt-*.txt
 }
 
 yes | sdkmanager --licenses > /dev/null || true
@@ -58,10 +58,9 @@ top; adb shell am force-stop com.example.one; flow back NAME=before-one
 say "ONE MAIL APP"
 flow open NAME=one-mail; top; check one first
 say "Echinos no longer runs, the mail app reads the files again"
-adb shell am kill "$APP"; sleep 2; adb shell pidof "$APP" || echo "Echinos is not running"
+for i in 1 2 3 4 5; do adb shell am kill "$APP"; sleep 3; done; adb shell pidof "$APP" || echo "Echinos is not running"
 flow again; check one again
-flow back NAME=one-back
-adb exec-out uiautomator dump /dev/tty | grep -c "Report mistake" && { echo "LINE STILL THERE"; exit 1; } || true
+flow gone NAME=one-back
 
 say "SEVERAL"
 app two mail; app three mail; app four mail
@@ -73,6 +72,6 @@ if [ $HAS_GMAIL = yes ]; then
   say "GMAIL ALONE"
   for N in one two three four; do adb uninstall com.example.$N; done
   flow correct "NAME=Shop C"
-  flow open NAME=gmail; top; sleep 5; adb exec-out screencap -p > "$OUT/gmail-later.png"
+  flow open NAME=gmail; top; sleep 10; adb exec-out screencap -p > "$OUT/gmail-later.png"; top
 fi
 say "ALL DONE"
