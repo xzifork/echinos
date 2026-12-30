@@ -462,7 +462,7 @@
     <!-- %1$s: the app's name. -->
     <string name="update_permission_title">Let %1$s install updates</string>
     <!-- Android's settings have either a switch or, since a later update of Android 17, two choices with "Ask every time" set. -->
-    <string name="update_permission_message">In Android\'s settings, turn on the switch or choose \"Always allow\", then come back.</string>
+    <string name="update_permission_message">Always allow it in Android\'s settings, then come back.</string>
     <string name="update_permission_not_now">Not now</string>
     <string name="update_permission_settings">Open settings</string>
 
