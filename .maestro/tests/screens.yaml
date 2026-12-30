@@ -56,6 +56,9 @@ tags:
     visible:
       id: com\.google\.android\.inputmethod\..*
     timeout: 20000
+# scripts/editor.py checks it: with its row of suggestions the total is the tallest above the keyboard.
+- waitForAnimationToEnd
+- takeScreenshot: editor-total
 - tapOn: Cancel
 - tapOn: Back
 - tapOn: End search
