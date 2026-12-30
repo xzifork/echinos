@@ -29,7 +29,7 @@ Nothing is kept only in conversation memory.
 ## Key facts
 
 - **Simple code**: no interface layers, use-case layers or extra modules "for later".
-- **Fix the cause, change before adding**: find the cause of a problem and change that, even if it means redesigning the part, instead of treating the symptom; edit the existing code, doc entry or rule instead of adding a copy, wrapper, flag, special case or new entry beside it or a layer on top.
+- **Fix the cause, not the symptom. Rework what exists, don't patch on top of it.** This holds for EVERYTHING you do, without exception. Find the cause and change that, even if it means redesigning the part. Add something only when it is really new, never to make up for something that isn't right. When corrections to the same part pile up, stop and design it anew as a whole.
 - **Versions** live in `gradle/libs.versions.toml`; stable releases only (no alpha/beta/rc).
 - **Signing key**: the owner keeps the only backup of the signing key outside the repo; if it is lost, every future update requires an uninstall, which deletes all receipts. Never delete or regenerate the committed public `app/debug.keystore` (local builds and tests only), and never commit any other keystore.
 - **License**: after adding any library, confirm its license is compatible with GPLv3 or covered by the additional permission for the ML Kit / Google Play services libraries (`README.md`, "License"), and record it in the dependency table in `README.md` ("License").
