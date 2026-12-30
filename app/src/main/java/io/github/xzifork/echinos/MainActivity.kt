@@ -76,7 +76,7 @@ class MainActivity : ComponentActivity() {
                     onUnavailable = backupViewModel::onImportPickerUnavailable,
                 )
                 // "Install" closes the app, so it never runs into a save, an export or an import.
-                val runningSaves by homeViewModel.runningSaves.collectAsStateWithLifecycle()
+                val runningSaves by container.savesInProgress.collectAsStateWithLifecycle()
                 val archiveJob by container.archiveJobs.state.collectAsStateWithLifecycle()
                 val canInstall = runningSaves == 0 && archiveJob !is ArchiveJobState.Running
                 val fileToInstall = container.updater.state.collectAsStateWithLifecycle().value.fileToInstall

@@ -255,6 +255,20 @@ class HomeViewModelTest {
         assertEquals(2, state.receipts!!.single().pageCount)
     }
 
+    /** Back closed the list (Android 11), and the app was opened again while its save still runs. */
+    @Test
+    fun aSaveOfAnEarlierScreen_isStillSaving() {
+        val saves = MutableStateFlow(0)
+        fun screen() = observe(HomeViewModel(repository(), files, preferences, saveScope, onListLoadFailed = {}, savesInProgress = saves))
+        saveGate = CountDownLatch(1)
+        screen().onScanFinished(listOf(page("a.jpg")))
+
+        val next = screen()
+        next.awaitState { it.isSaving }
+        saveGate!!.countDown()
+        next.awaitState { !it.isSaving && it.receipts?.size == 1 }
+    }
+
     @Test
     fun saveError_emitsOneShotMessage_andSavesNothing() {
         val vm = viewModel()

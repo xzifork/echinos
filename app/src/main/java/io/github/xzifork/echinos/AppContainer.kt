@@ -91,6 +91,9 @@ class AppContainer(
     /** Application-scoped work that must outlive screens, such as saving or deleting a receipt or writing a note. */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** How many saves of receipts run in [appScope]; they outlive the screen that started them. */
+    val savesInProgress = MutableStateFlow(0)
+
     val receiptFiles: ReceiptFiles = ReceiptFiles(appContext.filesDir, appContext.cacheDir).also { it.wipeStaging() }
 
     private val openStarted = AtomicBoolean(false)
