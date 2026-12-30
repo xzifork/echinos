@@ -45,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
@@ -114,6 +115,7 @@ class ReceiptDetailViewModelTest {
         savedStateHandle: SavedStateHandle = SavedStateHandle(),
         mode: DetailMode = DetailMode.ACTIVE,
         reading: ReadingState = ReadingState.READING,
+        suggestionsFor: (ReceiptWithPages) -> Suggestions = Suggestions::of,
     ) = ReceiptDetailViewModel(
         receiptId = id,
         mode = mode,
@@ -125,6 +127,7 @@ class ReceiptDetailViewModelTest {
         onLoadFailed = { loadFailures.incrementAndGet() },
         saveToGallery = { GallerySaveResult.Failed },
         reading = MutableStateFlow(reading),
+        suggestionsFor = suggestionsFor,
     )
 
     private fun saveReceipt(pages: Int = 1): Pair<Long, String> = runBlocking {
@@ -210,6 +213,100 @@ class ReceiptDetailViewModelTest {
         assertEquals(1, receipt.pages.size)
         assertNull(receipt.pages.single().file)
         assertEquals(0, loadFailures.get())
+    }
+
+    /** On a long receipt the rules take longer than all the rest: only the editor needs what they read. */
+    @Test
+    fun theReceiptDoesNotWaitForTheEditorsValues_andEditOpensWithThem() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val canEnd = CountDownLatch(1)
+        val vm = viewModel(
+            id,
+            suggestionsFor = {
+                runs.incrementAndGet()
+                canEnd.await()
+                Suggestions(merchants = listOf(Suggestion("Harbour Books")))
+            },
+        )
+
+        vm.awaitLoaded()
+        // Before "Edit" is tapped, so that it need not wait for them.
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
+
+        vm.onEditClick()
+        canEnd.countDown()
+        awaitTrue("the editor opens") { vm.editor != null }
+        assertEquals("Harbour Books", vm.editor!!.merchant.suggestions.single().value)
+
+        // The receipt did not change: they are still right.
+        vm.onEditCancel()
+        awaitTrue("the editor opens again") {
+            // The main thread of this test is several: the first opening may not have ended yet, and then a tap does nothing.
+            vm.onEditClick()
+            vm.editor != null
+        }
+        assertEquals(1, runs.get())
+    }
+
+    /** What Room reports about a shown receipt can change without anything the screen shows ("ocr_attempts", the text). */
+    @Test
+    fun aChangeTheScreenDoesNotShow_getsTheEditorReadyAgain() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val vm = viewModel(id, suggestionsFor = { runs.incrementAndGet(); Suggestions() })
+        val shown = vm.awaitLoaded()
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
+
+        runBlocking { database.receiptDao().addOcrAttempts(repository().observeReceipt(id).first()!!.pages.single().id, 1) }
+
+        awaitTrue("they are worked out again") { runs.get() == 2 }
+        assertEquals(shown, vm.awaitLoaded())
+    }
+
+    /** A reading that ends while the editor waits for its values is in it, not the row from before. */
+    @Test
+    fun aReadingStoredWhileTheEditorOpens_isInIt() {
+        val (id, _) = saveReceipt()
+        val runs = AtomicInteger(0)
+        val canEnd = CountDownLatch(1)
+        val observersOfTheReading = AtomicInteger(0)
+        val dao = object : DelegatingReceiptDao(database.receiptDao()) {
+            override fun observeReceiptWithPages(id: Long): Flow<ReceiptWithPages?> = flow {
+                real.observeReceiptWithPages(id).collect {
+                    emit(it)
+                    if (it!!.receipt.values.extractedMerchant != null) observersOfTheReading.incrementAndGet()
+                }
+            }
+        }
+        val vm = viewModel(
+            id,
+            repository(dao),
+            suggestionsFor = { row ->
+                runs.incrementAndGet()
+                canEnd.await()
+                Suggestions(merchants = listOfNotNull(row.receipt.values.extractedMerchant).map { Suggestion(it) })
+            },
+        )
+        vm.awaitLoaded()
+        awaitTrue("the editor's values are worked out") { runs.get() == 1 }
+        vm.onEditClick()
+
+        runBlocking {
+            database.receiptDao().storeExtraction(
+                id = id, merchant = "Harbour Books", date = null, total = null, sign = null, dateUnsure = false,
+                totalUnsure = false, assumedCurrency = null, version = 1,
+            )
+        }
+        // None of them waits for the outdated run, and no other run starts before that has ended.
+        awaitTrue("the screen and the opening editor have the reading") { observersOfTheReading.get() == 2 }
+        assertEquals(1, runs.get())
+        canEnd.countDown()
+
+        awaitTrue("the editor opens") { vm.editor != null }
+        assertEquals("Harbour Books", vm.editor!!.merchant.text)
+        assertEquals("Harbour Books", vm.editor!!.merchant.suggestions.single().value)
+        assertEquals(2, runs.get())
     }
 
     @Test
@@ -456,12 +553,14 @@ class ReceiptDetailViewModelTest {
         val screens = AtomicInteger(0)
         val dao = object : DelegatingReceiptDao(database.receiptDao()) {
             // What the screen observes: the row after the Save arrives late.
-            override fun observeReceiptWithPages(id: Long): Flow<ReceiptWithPages?> =
-                if (screens.getAndIncrement() > 0) {
-                    real.observeReceiptWithPages(id)
-                } else {
-                    real.observeReceiptWithPages(id).onEach { if (it!!.receipt.values.manualMerchant != null) gate.await(10, TimeUnit.SECONDS) }
-                }
+            override fun observeReceiptWithPages(id: Long): Flow<ReceiptWithPages?> = flow {
+                val isScreen = screens.getAndIncrement() == 0
+                emitAll(
+                    real.observeReceiptWithPages(id).onEach {
+                        if (isScreen && it!!.receipt.values.manualMerchant != null) gate.await(10, TimeUnit.SECONDS)
+                    },
+                )
+            }
         }
         val vm = viewModel(id, repository(dao))
         assertEquals(EditorTab.MERCHANT, vm.open().tab)

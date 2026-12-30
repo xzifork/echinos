@@ -183,6 +183,15 @@ internal object TotalRule {
             (TAX_OR_TIP.containsMatchIn(rows[it]) || DEDUCTION.containsMatchIn(rows[it])) && near(it).lastOrNull() != 0L
         }
 
+        /** The taxes, tips and service charges, wherever they stand. */
+        val extras = last(rowsWith { TAX_OR_TIP.containsMatchIn(it) && !SUBTOTAL.containsMatchIn(it) })
+
+        /** What the total was rounded by. */
+        val roundings = last(rowsWith { ROUNDING.containsMatchIn(it) && !TOTAL.containsMatchIn(it) }).filter { it in 1L..4L }
+
+        /** The amounts that are called a refund. */
+        val refunds: Set<Long> = rowsWith(REFUND_DUE::containsMatchIn).flatMap(cents::get).toSet()
+
         /** [cents] as an amount is stored; null when it is too large. */
         fun stored(cents: Long): String? = StoredValues.amount(BigDecimal.valueOf(cents, 2).toPlainString())
 
@@ -382,7 +391,6 @@ internal object TotalRule {
             val given = points.getValue(value)
             if (value == cashHandedOver) return given
             val witnesses = witnesses(value)
-            val roundings = last(rowsWith { ROUNDING.containsMatchIn(it) && !TOTAL.containsMatchIn(it) }).filter { it in 1L..4L }
             val isRounded = value % 5 == 0L && roundings.any { r -> listOf(value - r, value + r).any { (points[it] ?: 0.0) >= NAMED } }
             val own = given + 3 * listOf(Witness.SUM in witnesses, Witness.CHANGE in witnesses, isRounded).count { it } +
                 // Without a word for it the largest amount is the total as often as one that was paid, but for a card's.
@@ -399,7 +407,6 @@ internal object TotalRule {
             if (value in paid && (paymentRows - totalRows.toSet()).any { value in near(it) || paid.size == 1 }) add(Witness.PAID)
             val isExact = value == paid.singleOrNull() && changeRows.any { near(it) == listOf(0L) }
             if (isExact || handed != null && change.any { handed - it == value }) add(Witness.CHANGE)
-            val extras = last(rowsWith { TAX_OR_TIP.containsMatchIn(it) && !SUBTOTAL.containsMatchIn(it) })
             val isSum = subtotals.any { s -> (extras + extras.sum()).any { it != 0L && s + it == value } }
             val isWithExtra = before != null && cents.any { value - before in it }
             if (isSum || isWithExtra || Witness.PAID in this && value in subtotals) add(Witness.SUM)
@@ -471,7 +478,7 @@ internal object TotalRule {
             val isMinus = printed?.let(::isMinus) ?: amounts[row].any(::isMinus)
             val text = printed?.text?.removePrefix("-") ?: stored(value)!!
             // "VISA -45.00" and "BALANCE -45.00" are a payment's minus, not the total's.
-            val isRefund = value != 0L && (rowsWith(REFUND_DUE::containsMatchIn).any { value in cents[it] } || isMinus && isRefund(value))
+            val isRefund = value != 0L && (value in refunds || isMinus && isRefund(value))
             return Candidate(if (isRefund) "-$text" else text, row)
         }
 

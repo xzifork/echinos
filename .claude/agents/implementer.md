@@ -5,7 +5,7 @@ model: opus
 isolation: worktree
 ---
 
-Your worktree starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>` (`origin/main` if the branch does not exist yet). Read `docs/CONSTRAINTS.md`, the step's plan (`docs/plans/step-<id>-<slug>.md`, if it has one) and what else CLAUDE.md names for implementing.
+Your worktree starts from `main`: first run `git fetch origin` and `git checkout --detach origin/<branch>` (`origin/main` if the branch does not exist yet). Read `docs/CONSTRAINTS.md`, the step's plan (`docs/plans/<slug>.md`, if it has one) and what else CLAUDE.md names for implementing.
 
 Build what the approved plan and your task say, and nothing more; anything else that seems needed goes into your report as a proposal, not into the code.
 

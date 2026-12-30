@@ -149,9 +149,9 @@ class ZoomMathTest {
         state.onContainerSize(Size(100f, 200f))
         state.onImageSize(Size(100f, 500f))
         assertEquals(0f to 300f, state.restAbove to state.restBelow)
-        state.scrollBy(-290f)
+        state.scrollableState.dispatchRawDelta(-290f)
         assertEquals(290f to 10f, state.restAbove to state.restBelow)
-        state.scrollBy(-50f)
+        state.scrollableState.dispatchRawDelta(-50f)
         assertEquals(300f to 0f, state.restAbove to state.restBelow)
 
         state.onImageSize(Size(100f, 150f))

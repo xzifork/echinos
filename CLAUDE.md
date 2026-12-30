@@ -14,7 +14,7 @@ Nothing is kept only in conversation memory.
 | What | Where | Read it before you … |
 |---|---|---|
 | Progress | `docs/ROADMAP.md` | plan, implement or review a step |
-| Step plans | `docs/plans/step-<id>-<slug>.md` | implement or review that step (if it has one) |
+| Step plans | `docs/plans/<slug>.md` | implement or review that step (if it has one) |
 | Rules every code change keeps | `docs/CONSTRAINTS.md` | plan, write, change or review code |
 | The owner's decisions: one line each, with its reason; a record, not a rulebook | `docs/DECISIONS.md` | plan a step, review, propose a change to how the app behaves, or change the build, signing, CI or release workflows |
 | Undecided ideas the owner raised or approved for recording | `docs/IDEAS.md` | plan a step, or discuss or propose new features |
@@ -23,13 +23,13 @@ Nothing is kept only in conversation memory.
 
 - Archived decisions, criteria and plans exist only in git history; read them only if the owner asks.
 - This file and the docs in `docs/` other than plans and `docs/DEV-ENV.md` hold only what the owner decided, nothing added. Skills and roles hold the owner's rules plus the commands, refs and paths needed to carry them out, checked to work, and no new criteria. Each kind of information lives in its own file, and docs never repeat a rule stated elsewhere; `docs/DECISIONS.md` is a record, and rules are never written only there. When something fits no file, ask the owner whether to open a new one.
-- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
+- When a decision supersedes another, rewrite the old `docs/DECISIONS.md` entry, with the new date and at the top. Keep "(supersedes X, because Y)" only when the rejected approach is likely to be proposed again, or the old way still exists on phones, in export files or in APKs.
 - Never write your own ideas or proposals into docs other than plans; raise them with the owner. New ideas and decisions always need the owner.
 
 ## Key facts
 
 - **Simple code**: no interface layers, use-case layers or extra modules "for later".
-- **Change before adding**: edit the existing code, doc entry or rule instead of adding a copy, wrapper, flag, special case or new entry beside it.
+- **Fix the cause, change before adding**: find the cause of a problem and change that, even if it means redesigning the part, instead of treating the symptom; edit the existing code, doc entry or rule instead of adding a copy, wrapper, flag, special case or new entry beside it or a layer on top.
 - **Versions** live in `gradle/libs.versions.toml`; stable releases only (no alpha/beta/rc).
 - **Signing key**: the owner keeps the only backup of the signing key outside the repo; if it is lost, every future update requires an uninstall, which deletes all receipts. Never delete or regenerate the committed public `app/debug.keystore` (local builds and tests only), and never commit any other keystore.
 - **License**: after adding any library, confirm its license is compatible with GPLv3 or covered by the additional permission for the ML Kit / Google Play services libraries (`README.md`, "License"), and record it in the dependency table in `README.md` ("License").
@@ -51,7 +51,8 @@ Nothing is kept only in conversation memory.
 
 - One PR per roadmap step. `main` is protected by a GitHub ruleset: changes reach it only through a PR with green CI, squash-merged; no push, force push or deletion.
 - Small docs or rule changes the owner approves between steps go into the current step's PR (or the next one if none is open), not a PR of their own.
-- Branches are `<prefix>/<step-id>-<slug>`, or `<prefix>/<slug>` for a PR outside a step, and the owner has allowed pushing to them: `feat/` for feature steps, `chore/` for tooling, CI, signing and docs, `fix/` for problems found after a PR was merged. Review findings and problems found while the owner is verifying are fixed on the same branch: by the `implementer`, except in a docs-only change, where the coordinator fixes them; the coordinator also removes a plan's "Draft — not approved" line once the owner approves it.
+- Open a branch only for work meant to be merged; experiments stay local, and if one needs GitHub's machines, tell the owner first.
+- Branches are `<prefix>/<slug>`, and the owner has allowed pushing to them: `feat/` for feature steps, `chore/` for tooling, CI, signing and docs, `fix/` for problems found after a PR was merged. Review findings and problems found while the owner is verifying are fixed on the same branch: by the `implementer`, except in a docs-only change, where the coordinator fixes them; the coordinator also removes a plan's "Draft — not approved" line once the owner approves it.
 - Push with `git push origin HEAD:refs/heads/<branch>`. If the push is rejected, `git fetch origin`, rebase onto `origin/<branch>` and push again. Nobody force-pushes any branch, with one exception: if content that must not be in the repository gets committed, the coordinator rewrites the branch history (amend or rebuild, then `git push --force-with-lease`) instead of adding a fix commit on top, and only while no subagent is working on that branch.
 - Never record the owner's personal details (where they live, which receipts they have, etc.) anywhere in the repository: code, docs, commit messages or PR text.
 - Rare edge cases and failure details: the `implementer` handles them with the simplest behaviour that cannot lose data, the `reviewer` checks them, and the coordinator settles disagreements; they are not owner questions and are not written into docs. The owner is asked only about what they see and use, scope, and anything that could lose data.
@@ -71,7 +72,7 @@ The main session is the coordinator: feature code is written by the `implementer
 - Any other subagent that writes or reviews code gets `docs/CONSTRAINTS.md` named in its task.
 - Reviews may question any plan, decision or rule and propose ideas; pass those that touch scope, an owner decision or a rule to the owner with your own view. None is adopted without the owner.
 - Before every reply to the owner, check that the reply and the work behind it follow this file and the skills and roles in use.
-- Keep this file, the skills, the roles and subagent prompts as short as possible; add detail only where its absence keeps causing mistakes.
+- Keep this file, the skills, the roles and subagent prompts as short as possible, and give a direction, not a list of detailed criteria: those get worked off like KPIs. Add detail only where its absence keeps causing mistakes.
 - When a big decision comes up, ask the owner whether to have a dedicated agent discuss it with them and whether to run a debate among several agents; suggest which.
 - Before recommending an option to the owner, verify the facts and the platform's usual convention, and say what was checked.
 - The roadmap is a plan, not a KPI: when a step turns out unreasonable, propose a roadmap change to the owner; change it only with approval.
