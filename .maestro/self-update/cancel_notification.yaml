@@ -11,13 +11,18 @@ appId: io.github.xzifork.echinos
       - tapOn: .*Echinos ${VERSION}.*
 - waitForAnimationToEnd
 - takeScreenshot: notification
-# Android 17 sometimes misses the tap.
+# Android 17 sometimes misses the tap. Only the notification's Cancel: the app's card has one, too, and a missed tap can open
+# the app.
 - repeat:
     times: 5
     while:
-      visible: (?i)Cancel
+      visible:
+        text: (?i)Cancel
+        below: .*Echinos ${VERSION}.*
     commands:
-      - tapOn: (?i)Cancel
+      - tapOn:
+          text: (?i)Cancel
+          below: .*Echinos ${VERSION}.*
       - waitForAnimationToEnd
 - pressKey: Back
 - extendedWaitUntil:

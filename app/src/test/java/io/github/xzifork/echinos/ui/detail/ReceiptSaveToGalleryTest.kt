@@ -318,7 +318,7 @@ class ReceiptSaveToGalleryTest {
         confirmAfterTheGuard()
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SAVE_NO_SPACE_DIALOG), timeoutMillis = 10_000)
         composeRule.onNodeWithText("Not enough space").assertIsDisplayed()
-        composeRule.onNodeWithText("Free 12 MB, then try again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Free 12\u00A0MB, then try again.").assertIsDisplayed()
 
         composeRule.mainClock.advanceTimeBy(1_000)
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_NO_SPACE_OK).performClick()
@@ -344,7 +344,7 @@ class ReceiptSaveToGalleryTest {
         assertEquals(SaveNoSpace(12_000_000), restored.sharing.saveNoSpace)
         show(restored)
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.SAVE_NO_SPACE_DIALOG), timeoutMillis = 10_000)
-        composeRule.onNodeWithText("Free 12 MB, then try again.").assertIsDisplayed()
+        composeRule.onNodeWithText("Free 12\u00A0MB, then try again.").assertIsDisplayed()
         // Tapping To gallery again is ignored while it shows (the dialog covers the screen).
         composeRule.runOnUiThread { restored.sharing.onSaveToGalleryClick() }
         composeRule.waitForIdle()

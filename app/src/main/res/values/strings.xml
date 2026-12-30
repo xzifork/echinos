@@ -350,9 +350,9 @@
         <item quantity="other">Couldn\'t delete %d receipts. Try again.</item>
     </plurals>
 
-    <!-- The size of a file, on one line. -->
-    <string name="size_megabytes">%1$.1f\u00A0MB</string>
-    <string name="size_gigabytes">%1$.1f\u00A0GB</string>
+    <!-- A size, on one line; %1$s: "5.6". -->
+    <string name="size_megabytes">%1$s\u00A0MB</string>
+    <string name="size_gigabytes">%1$s\u00A0GB</string>
 
     <!-- Export and import of a ZIP file. -->
     <!-- The name the save screen suggests; %1$s is the local date and time, for example "2026-12-02-1403". -->

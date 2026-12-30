@@ -337,7 +337,7 @@ class MainActivityUpdateTest {
         composeRule.waitUntil(10_000) { app.downloads.started == listOf(release) }
         app.downloads.state = DownloadState.Failed(isOutOfSpace = true)
         app.downloads.free = 0
-        awaitText("Not enough space. Free 99 MB, then try again.")
+        awaitText("Not enough space. Free 99\u00A0MB, then try again.")
         app.downloads.free = Long.MAX_VALUE
         tapButton("Try again")
         composeRule.waitUntil(10_000) { app.downloads.started.size == 2 }

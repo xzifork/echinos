@@ -126,7 +126,7 @@ class UpdateCardTest {
         assertCard(
             failed(UpdateFailure.WrongFile), title, "Try again later. If it keeps happening, report code update-file.", null, null,
         )
-        assertCard(failed(UpdateFailure.NoSpace(39_100_000)), "Not enough space", "Free 40 MB, then try again.", "Try again", "update")
+        assertCard(failed(UpdateFailure.NoSpace(39_100_000)), "Not enough space", "Free 40\u00A0MB, then try again.", "Try again", "update")
         composeRule.onNodeWithTag(ListCardTestTags.DISMISS, useUnmergedTree = false).assertContentDescriptionEquals("Dismiss")
     }
 

@@ -140,7 +140,7 @@ class DatabaseErrorScreenTest {
         )
         assertStep(
             failed(UpdateFailure.NoSpace(39_500_000)),
-            "Not enough space. Free 40 MB, then try again.", "Try again", "update",
+            "Not enough space. Free 40\u00A0MB, then try again.", "Try again", "update",
         )
         composeRule.onAllNodesWithTag(DatabaseErrorTestTags.CLOSE).assertCountEquals(0)
     }
@@ -170,7 +170,7 @@ class DatabaseErrorScreenTest {
     @Test
     fun missingSpace_offersNoUpdate() {
         setScreen(DatabaseBackupFailure(DatabaseBackupFailure.Reason.NO_SPACE, missingBytes = 14_200_000))
-        assertStep(UpdateState(UpdateStatus.Available(release)), "Free 15 MB, then close and reopen the app.")
+        assertStep(UpdateState(UpdateStatus.Available(release)), "Free 15\u00A0MB, then close and reopen the app.")
     }
 
     /** A tap meant for "Cancel" never presses the "Install" that takes its place. */
@@ -204,7 +204,7 @@ class DatabaseErrorScreenTest {
         setScreen(DatabaseBackupFailure(DatabaseBackupFailure.Reason.NO_SPACE, missingBytes = 14_200_000))
         assertTitleAndFirstLine()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.NEXT_STEP)
-            .assertTextEquals("Free 15 MB, then close and reopen the app.")
+            .assertTextEquals("Free 15\u00A0MB, then close and reopen the app.")
         composeRule.onNodeWithTag(DatabaseErrorTestTags.CLOSE).assertIsDisplayed()
     }
 

@@ -16,7 +16,7 @@ self_update_test() {
 prepare_updates() {
   cp app/build/outputs/apk/update/release/app-standard-release.apk "$UPDATES/update.apk"
   keytool -genkeypair -keystore "$UPDATES/other.p12" -storepass android -alias other -keyalg RSA -dname CN=Other -validity 2
-  "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks "$UPDATES/other.p12" --ks-pass pass:android \
+  "$BUILD_TOOLS/apksigner" sign --ks "$UPDATES/other.p12" --ks-pass pass:android \
     --out "$UPDATES/other-key.apk" "$UPDATES/update.apk"
 }
 
@@ -95,12 +95,13 @@ first() {
 
 # The phone restarts between the download and the installation, and Android ends the app while the installer asks.
 restart() {
+  local BOOT_ID=/proc/sys/kernel/random/boot_id OLD_BOOT
   self_update_test before_restart
+  OLD_BOOT=$(adb shell cat $BOOT_ID)
   adb reboot
-  sleep 5
-  # adb loses the emulator now and then while it starts.
-  timeout 300 bash -c \
-    'until adb shell "[ \$(getprop sys.boot_completed) = 1 ] && [ -d /sdcard/Pictures ]" 2> /dev/null; do sleep 1; done'
+  # The old system still answers for a moment, and adb loses the emulator now and then while the new one starts.
+  timeout 300 bash -c "until adb shell '[ \$(cat $BOOT_ID) != $OLD_BOOT ] && [ \$(getprop sys.boot_completed) = 1 ] && \
+    [ -d /sdcard/Pictures ]' 2> /dev/null; do sleep 1; done"
   trust_github
   online
   self_update_test after_restart

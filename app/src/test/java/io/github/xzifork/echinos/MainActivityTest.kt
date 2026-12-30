@@ -236,7 +236,7 @@ class MainActivityTest {
     fun aCopyWithoutEnoughSpace_showsTheErrorScreenWithTheAmount_andSavesNoScanResult() {
         awaitErrorScreenAfterAFailedCopy()
         composeRule.onNodeWithTag(DatabaseErrorTestTags.NEXT_STEP)
-            .assertTextEquals("Free 15 MB, then close and reopen the app.")
+            .assertTextEquals("Free 15\u00A0MB, then close and reopen the app.")
 
         // A scan result delivered now (to the activity's view model, as the scanner's launcher does) is not saved.
         val page = scannerOutputFile(composeRule.activity, "late_scan.jpg", jpegBytes())
