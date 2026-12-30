@@ -29,12 +29,12 @@ val ciPassword = nonBlankEnv("SIGNING_PASSWORD")
 val useCiSigningKey = ciKeystoreFile != null && ciKeyAlias != null && ciPassword != null
 
 // App version.
-// Debug app: android-ci.yml passes the GitHub run number and the short commit SHA through VERSION_RUN_NUMBER and
+// Debug app: debug-app.yml passes the run number of android-ci.yml and the short commit SHA through VERSION_RUN_NUMBER and
 // VERSION_COMMIT_SHA: versionCode = run number, so every CI APK installs as an update over the previous one, and
 // versionName = "run<N>-<sha7>", so the phone's app info identifies the exact build. Local builds: 1 and "dev".
 // Release app: versionCode comes from app/release.properties, which scripts/prepare-release.sh raises by 1 for each
 // release; versionName is the release tag without the "v" (tag v0.1.0 -> "0.1.0"), passed by release.yml through
-// VERSION_RELEASE_TAG. Release builds without a tag (local builds, android-ci.yml's end-to-end tests) get "dev".
+// VERSION_RELEASE_TAG. Release builds without a tag (local builds, end-to-end.yml) get "dev".
 val versionRunNumber = nonBlankEnv("VERSION_RUN_NUMBER")
 val versionCommitSha = nonBlankEnv("VERSION_COMMIT_SHA")
 val versionReleaseTag = nonBlankEnv("VERSION_RELEASE_TAG")

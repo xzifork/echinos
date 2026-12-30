@@ -43,9 +43,12 @@ If the SDK cannot be installed, rely on GitHub Actions results and confirm CI is
 - After a failed download (for example HTTP 429), the configuration cache can replay the same failure on every later run without retrying the download. Delete `.gradle/configuration-cache/` (or run once with `--no-configuration-cache`) before retrying.
 - After deleting `app/build/outputs/roborazzi/`, the screenshots are only regenerated if the tests actually run. When Gradle considers the tests up to date, force them with `--rerun`, e.g. `./gradlew :app:testStandardDebugUnitTest --rerun`.
 
-## End-to-end tests
+## Running a part of CI
 
-They run on GitHub's machines. While working on a change, run only what it needs, for example `gh workflow run end-to-end.yml --ref <branch> -f part=update -f android=11` (without a choice: everything).
+While working on a change, run on GitHub's machines only what it needs:
+
+- end-to-end tests: `gh workflow run end-to-end.yml --ref <branch> -f part=update -f android=11` (without a choice: everything)
+- debug app with its unit and screenshot tests: `gh workflow run debug-app.yml --ref <branch>`
 
 ## Testing how receipts are read
 

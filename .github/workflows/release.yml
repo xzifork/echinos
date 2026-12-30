@@ -27,7 +27,7 @@ permissions:
 
 env:
   BUILD_TOOLS: "37.0.0"
-  # SHA-256 fingerprint of the fixed CI signing certificate, the same as in android-ci.yml. This is
+  # SHA-256 fingerprint of the fixed CI signing certificate, the same as in debug-app.yml. This is
   # public, not a secret: it is embedded in every APK. Only the keystore, alias and password are secrets.
   EXPECTED_CERT_SHA256: "49:F0:7E:71:6E:D2:01:96:ED:91:A9:66:40:19:3E:64:ED:1A:66:F3:56:19:7E:52:B3:70:80:93:12:5B:69:07"
   # The tag to create, e.g. "v0.1.0". Passed to scripts through the environment, never pasted into a script.
@@ -124,7 +124,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;${BUILD_TOOLS}" > /dev/null
 
-      # Same as android-ci.yml: the key is written outside the workspace, so no artifact upload can pick it up. If the
+      # Same as debug-app.yml: the key is written outside the workspace, so no artifact upload can pick it up. If the
       # keystore secret is missing, the build falls back to the committed debug key and "Verify APK signing
       # certificate" fails, so a debug-signed APK is never published. Only secret names are printed.
       - name: Decode signing keystore
@@ -231,7 +231,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # Same comparison as android-ci.yml: every signature scheme must report the single expected certificate.
+          # Same comparison as debug-app.yml: every signature scheme must report the single expected certificate.
           EXPECTED=$(printf '%s' "$EXPECTED_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
           for APK in "$STANDARD_APK" "$NO_GOOGLE_PLAY_APK"; do
             if ! "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/apksigner" verify --print-certs "$APK" > signing.txt 2>&1; then

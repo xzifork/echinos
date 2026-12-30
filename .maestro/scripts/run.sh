@@ -7,7 +7,7 @@
 #                      without Google Play services, to the other build
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Here is what Maestro cannot do: install
-# APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/android-ci.yml starts the
+# APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/end-to-end.yml starts the
 # emulators and runs it.
 #
 # Needs adb, maestro and Python with pillow, pillow-heif and opencv-python-headless on the PATH, and for "update"
