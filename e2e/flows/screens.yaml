@@ -21,7 +21,7 @@ appId: ${APP}
 - takeScreenshot: details
 - tapOn: Edit
 - tapOn: Total
-- tapOn: Currency, .*
+- tapOn: Currency.*
 - tapOn: More…
 - assertVisible: Euro
 - takeScreenshot: currencies

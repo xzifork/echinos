@@ -1,0 +1,5 @@
+appId: ${APP}
+---
+- launchApp
+- tapOn: Scan
+- tapOn: Scan now

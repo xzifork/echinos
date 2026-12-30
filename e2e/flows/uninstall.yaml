@@ -2,7 +2,7 @@
 appId: ${APP}
 ---
 - takeScreenshot: uninstall
-- tapOn: Keep .* of app data.*
+- tapOn: Keep .*app data.*
 - takeScreenshot: uninstall-ticked
 - tapOn: OK|Uninstall
 - waitForAnimationToEnd

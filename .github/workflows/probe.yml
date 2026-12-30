@@ -19,6 +19,9 @@ jobs:
       matrix:
         image: ["android-30;google_apis", "android-37.2;google_apis"]
         part: [use, move]
+        include:
+          - {image: "android-37.2;google_apis", part: scan}
+          - {image: "android-37.2;google_apis_playstore", part: scan}
     steps:
       - uses: actions/checkout@v7
       - run: |
