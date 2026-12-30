@@ -263,17 +263,24 @@ asked_for_the_rest() {
   if tail -n "+$(($1 + 1))" "$OUT/github.txt" | grep " 200 release-assets"; then fail "The file was downloaded from its start"; fi
 }
 
+# The files the download service keeps.
+downloaded() {
+  adb shell find /data/data/com.android.providers.downloads -name "'*.apk'"
+}
+
 # The whole way, the first time.
 first() {
   adb shell appops set "$APP" REQUEST_INSTALL_PACKAGES default
   flow update-found VERSION=0.5.0
   flow update-allow
   flow update-ready STEP=first
+  [ -n "$(downloaded)" ] || fail "The download is not where it is looked for"
   flow update-install STEP=first
   flow update-accept STEP=first
   installed 0.5.0
   check first
   flow update-newest
+  [ -z "$(downloaded)" ] || fail "The used download is still there: $(downloaded)"
 }
 
 # The next update, with a restart of the phone before it, and Android ends the app while the installer asks.

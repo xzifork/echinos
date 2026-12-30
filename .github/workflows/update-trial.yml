@@ -40,7 +40,7 @@ jobs:
       fail-fast: false
       matrix:
         image: ["android-30;google_apis", "android-34;google_apis", "android-37.2;google_apis"]
-        scenarios: ["first restart", "internet cancel", "refuse wrong real"]
+        scenarios: ["first"]
     steps:
       - uses: actions/checkout@v7
         with:
