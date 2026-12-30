@@ -1,0 +1,6 @@
+# The receipts that must survive the updates, made with the previous release.
+appId: io.github.xzifork.echinos
+---
+- launchApp
+- runFlow: ../common/add_photos.yaml
+- runFlow: ../common/type_values.yaml

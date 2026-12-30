@@ -3,15 +3,17 @@
 appId: io.github.xzifork.echinos
 ---
 - launchApp
-- waitForAnimationToEnd
 - tapOn: Scan
 - assertVisible: Scanner not available
 - takeScreenshot: no-scanner
 - tapOn: OK
 - tapOn: Shop A, .*
+- assertVisible: Page 1 of 1
 - takeScreenshot: no-reading
 - tapOn: Open download page
 - extendedWaitUntil:
-    notVisible: Open download page
-    timeout: 20000
+    visible:
+      id: com.android.chrome:id/url_bar
+      text: .*github\.com/xzifork/echinos/releases/latest
+    timeout: 30000
 - takeScreenshot: download-page

@@ -1,0 +1,24 @@
+# Android ends the app in the background while a note is half typed: the same receipt, the same editor and the same text come
+# back. scripts/run.sh checks that Android really ended it.
+appId: io.github.xzifork.echinos
+tags:
+  - use
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/add_photos.yaml
+- tapOn:
+    text: .*, 1 page.*
+    index: 0
+- tapOn: Edit
+- tapOn: Note
+- inputText: Half typed
+- assertVisible: Half typed
+- pressKey: Home
+- waitForAnimationToEnd
+- killApp
+- launchApp:
+    stopApp: false
+- assertVisible: Half typed
+- assertVisible: Page 1 of 1
+- takeScreenshot: draft-back

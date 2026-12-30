@@ -1,8 +1,6 @@
 # Adds three photos as three receipts through the system's photo picker (Android 11 has the document picker instead).
 appId: io.github.xzifork.echinos
 ---
-- launchApp
-- waitForAnimationToEnd
 - tapOn: Photos
 - extendedWaitUntil:
     visible: Recent images|Collections
@@ -20,12 +18,16 @@ appId: io.github.xzifork.echinos
       visible: Collections
     commands:
       - tapOn: Photo taken on .* 2:00.PM
-      - tapOn: Photo taken on .* 9:00.AM
       - tapOn: Photo taken on .* 11:00.AM
+      - tapOn: Photo taken on .* 9:00.AM
       - takeScreenshot: photos-selected
       - tapOn: Add.*|Done
 - tapOn: 3 receipts
 - assertVisible:
     text: .*, 1 page.*
     index: 2
-- takeScreenshot: added
+# Reading sorts the list anew, so nothing there is tapped before.
+- runFlow:
+    when:
+      true: ${READS == "yes"}
+    file: read.yaml

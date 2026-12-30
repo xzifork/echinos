@@ -1,8 +1,12 @@
 # Opens every screen the other flows do not, and takes a receipt out of the trash both ways.
 appId: io.github.xzifork.echinos
+tags:
+  - use
 ---
-- launchApp
-- waitForAnimationToEnd
+- launchApp:
+    clearState: true
+- runFlow: ../common/add_photos.yaml
+- runFlow: ../common/type_values.yaml
 - tapOn: Search receipts
 - inputText: typed note
 - assertVisible: Shop B, .*

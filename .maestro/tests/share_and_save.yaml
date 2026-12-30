@@ -1,0 +1,26 @@
+# The system's share sheet shows the image, and a copy goes to the gallery (scripts/run.sh compares it with the photo).
+appId: io.github.xzifork.echinos
+tags:
+  - use
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/add_photos.yaml
+- tapOn:
+    text: .*, 1 page.*
+    index: 0
+- tapOn: Share
+- extendedWaitUntil:
+    visible: Messages
+    timeout: 20000
+- waitForAnimationToEnd
+# Android 11, where nothing is read, leaves the image out of the sheet when loading it takes over 0.2 seconds.
+- runFlow:
+    when:
+      true: ${READS == "yes"}
+    commands:
+      - takeScreenshot: bakery-shared
+- pressKey: Back
+- tapOn: Save to gallery
+- tapOn: Save
+- assertVisible: Saved to the Echinos folder\.

@@ -3,8 +3,9 @@ appId: io.github.xzifork.echinos
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: Shop A, \$30\.92, .*Oct 17, 2026, 1 page.*
+    visible: Shop A, \$9\.29, .*Nov 28, 2026, 1 page.*
     timeout: 60000
 - extendedWaitUntil:
-    visible: Shop B, \$9\.29, .*Oct 3, 2026, 1 page.*
+    visible: Shop B, \$30\.92, .*Oct 17, 2026, 1 page.*
     timeout: 60000
+- runFlow: ../common/check_receipts.yaml

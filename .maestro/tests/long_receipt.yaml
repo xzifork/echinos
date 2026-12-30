@@ -1,8 +1,10 @@
-# A very long receipt: add, open, scroll far down, zoom.
+# A very long receipt: add, open, scroll far down, zoom. scripts/shown.py compares the screenshots with the photo.
 appId: io.github.xzifork.echinos
+tags:
+  - long
 ---
-- launchApp
-- waitForAnimationToEnd
+- launchApp:
+    clearState: true
 - tapOn: Photos
 - extendedWaitUntil:
     visible: Recent images|Collections
@@ -20,7 +22,8 @@ appId: io.github.xzifork.echinos
       - tapOn: Add.*|Done
 - tapOn: .*, 1 page.*
 - assertVisible: Page 1 of 1
-- takeScreenshot: long-top
+- waitForAnimationToEnd
+- takeScreenshot: long
 - repeat:
     times: 20
     commands:
@@ -28,15 +31,13 @@ appId: io.github.xzifork.echinos
           start: 50%, 70%
           end: 50%, 15%
           duration: 60
-- waitForAnimationToEnd:
-    timeout: 3000
+- waitForAnimationToEnd
 - takeScreenshot: long-scrolled
 # From the start of the first tap: Android takes the second one from 40 to 300 ms after the first tap's end.
 - doubleTapOn:
     text: Page 1 of 1
     delay: 300
-- waitForAnimationToEnd:
-    timeout: 3000
+- waitForAnimationToEnd
 - takeScreenshot: long-zoomed
 - assertVisible: Page 1 of 1
 - tapOn: Back

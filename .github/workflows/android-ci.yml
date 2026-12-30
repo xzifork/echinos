@@ -4,7 +4,7 @@ name: Android CI
 # Google Play services) and noGooglePlay (the model bundled). The full unit and screenshot suite runs for the standard
 # build; for both, the manifest, permissions and APK contents are checked. Of the debug app only the standard APK is
 # uploaded. Beside that, the shrunk release app of both builds is built and driven in emulators, on the oldest and the
-# newest Android it supports (e2e/run.sh). Releases are built only by release.yml, from a commit whose run here passed.
+# newest Android it supports (.maestro/scripts/run.sh). Releases are built only by release.yml, from a commit whose run here passed.
 on:
   push:
     branches: [main]
@@ -286,7 +286,7 @@ jobs:
           path: app/build/outputs/apk/*/release/*.apk
 
   end-to-end:
-    name: End-to-end tests (${{ matrix.part }}, ${{ matrix.image }})
+    name: End-to-end tests (${{ matrix.part }}, Android API ${{ matrix.api-level }})
     needs: release-apks
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -294,8 +294,12 @@ jobs:
       fail-fast: false
       matrix:
         # minSdk and targetSdk in app/build.gradle.kts.
-        image: ["android-30;google_apis", "android-37.2;google_apis"]
+        api-level: ["30", "37.2"]
         part: [use, long, backup, update]
+    env:
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+      MAESTRO_CLI_NO_ANALYTICS: 1
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -309,23 +313,36 @@ jobs:
           key: release-apks-${{ github.run_id }}
           path: app/build/outputs/apk/*/release/*.apk
           fail-on-cache-miss: true
-      - name: Let the emulator use hardware acceleration
+      - name: Install Maestro
         run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Test
+          curl -fsSL -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Install Python packages
+        run: pip install -q pillow==13.0.0 pillow-heif==1.9.0 opencv-python-headless==5.1.0.95
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the tests in an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           # Only to read the releases.
           GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ matrix.image }}
-          PART: ${{ matrix.part }}
-        run: |
-          pip install -q pillow==13.0.0 pillow-heif==1.9.0
-          e2e/run.sh "$IMAGE" "$PART" out
+        with:
+          api-level: ${{ matrix.api-level }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          script: .maestro/scripts/run.sh ${{ matrix.part }} out
       - name: Upload screenshots and logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: end-to-end-${{ matrix.part }}-${{ strategy.job-index }}
+          name: end-to-end-${{ matrix.part }}-${{ matrix.api-level }}
           path: out
           retention-days: 7

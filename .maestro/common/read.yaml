@@ -2,12 +2,12 @@
 appId: io.github.xzifork.echinos
 ---
 - extendedWaitUntil:
-    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
-    timeout: 60000
-- extendedWaitUntil:
-    visible: CORNER BAKERY, \$9\.29.*Oct 3, 2026, 1 page.*
+    visible: CORNER BAKERY, \$9\.29.*Nov 28, 2026, 1 page.*
     timeout: 60000
 - extendedWaitUntil:
     visible: GREEN FLORIST, \$30\.92, .*Oct 17, 2026, 1 page.*
+    timeout: 60000
+- extendedWaitUntil:
+    visible: CITY HARDWARE, \$42\.85, .*Oct 3, 2026, 1 page.*
     timeout: 60000
 - takeScreenshot: read
