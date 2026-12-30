@@ -10,20 +10,21 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-    # Either one leaves out everything else, the debug app and its tests included. Such a run is not a passed CI: it has no
-    # check with the name of the job "passed".
     inputs:
-      part:
-        description: "Only this part of the end-to-end tests: use, long, backup or update"
+      # Leaves out everything else, the debug app and its tests included. Such a run is not a passed CI: it has no check with
+      # the name of the job "passed".
+      end-to-end:
+        description: "Only end-to-end tests: all, or some of use, long, backup and update"
         type: string
       android:
-        description: "Only the end-to-end tests on this Android: 11 or 17"
-        type: string
+        description: "Only end-to-end tests: on which Android"
+        type: choice
+        options: ["11 and 17", "11", "17"]
 
-run-name: ${{ (inputs.part || inputs.android) && format('Only end-to-end tests ({0} {1})', inputs.part, inputs.android) || '' }}
+run-name: ${{ inputs.end-to-end && format('Only end-to-end tests ({0}, Android {1})', inputs.end-to-end, inputs.android) || '' }}
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.part }}-${{ inputs.android }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}-${{ inputs.end-to-end }}-${{ inputs.android }}
   cancel-in-progress: true
 
 permissions:
@@ -42,9 +43,9 @@ jobs:
   # The ruleset of main and release.yml require the check with this name, so this job stands for all the others. GitHub
   # counts a skipped check as passed, so a run of only some end-to-end tests skips it under another name.
   passed:
-    name: ${{ (inputs.part || inputs.android) && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
+    name: ${{ inputs.end-to-end && 'Not a passed CI' || 'Build + unit tests + screenshot tests' }}
     needs: [build, release-apks, end-to-end]
-    if: always() && !(inputs.part || inputs.android)
+    if: always() && !inputs.end-to-end
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -57,7 +58,7 @@ jobs:
 
   build:
     name: Build debug app, unit and screenshot tests
-    if: ${{ !(inputs.part || inputs.android) }}
+    if: ${{ !inputs.end-to-end }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -273,7 +274,16 @@ jobs:
     name: Build release app
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    outputs:
+      parts: ${{ steps.parts.outputs.parts }}
     steps:
+      - name: List the end-to-end tests to run
+        id: parts
+        env:
+          PARTS: ${{ inputs.end-to-end || 'all' }}
+        run: |
+          [ "$PARTS" != all ] || PARTS="use long backup update"
+          echo "parts=$(jq -cn --arg parts "$PARTS" '$parts | split(" ")')" >> "$GITHUB_OUTPUT"
       - name: Checkout
         uses: actions/checkout@v7
       - name: Set up JDK 21
@@ -308,8 +318,8 @@ jobs:
       fail-fast: false
       matrix:
         # The oldest and the newest supported: minSdk and targetSdk in app/build.gradle.kts.
-        android: ${{ fromJSON(inputs.android && format('["{0}"]', inputs.android) || '["11", "17"]') }}
-        part: ${{ fromJSON(inputs.part && format('["{0}"]', inputs.part) || '["use", "long", "backup", "update"]') }}
+        android: ${{ fromJSON(inputs.end-to-end && inputs.android != '11 and 17' && format('["{0}"]', inputs.android) || '["11", "17"]') }}
+        part: ${{ fromJSON(needs.release-apks.outputs.parts) }}
     env:
       MAESTRO_VERSION: 2.14.0
       MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
