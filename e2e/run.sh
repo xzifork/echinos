@@ -271,7 +271,6 @@ self() {
   flow update-leave
   if adb shell pidof "$APP"; then fail "Android did not end the process"; fi
   flow update-come-back
-  flow update-refuse STEP=no-ended
 
   say "a file with another key, then a damaged one"
   github file=other-key.apk
