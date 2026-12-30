@@ -32,6 +32,8 @@ New photos come only from sources not used before; every source used is listed i
 
 `score.py` counts a value as right only when every letter is. `diff.py` lists every photo that got worse: look at each one.
 
+A report of a user ("Report mistake") has its words in the same form in its text file: `run.sh` reads a folder with it the same way. Reports go into neither repository.
+
 ## Checking a change
 
 1. Name, total and date are all measured, each as thoroughly.

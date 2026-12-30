@@ -127,6 +127,7 @@ class ReceiptDetailScreenshotTest {
         isSavingToGallery: Boolean = false,
         pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
+        reporting: ReportingUi? = null,
     ) = setScreen(receipt, imageHeight, isDarkImage) { shown ->
         ReceiptDetailScreen(
             receipt = shown,
@@ -142,6 +143,7 @@ class ReceiptDetailScreenshotTest {
                 pagesToSave = pagesToSave,
                 saveNoSpace = saveNoSpace,
             ),
+            reporting = reporting,
             actions = detailActions(),
         )
     }
@@ -924,6 +926,88 @@ class ReceiptDetailScreenshotTest {
         captureScreen("detail_save_no_space_dialog_dark")
     }
 
+    // --- Report mistake ---
+
+    @Test
+    fun detail_corrected_light() {
+        detail(DetailSamples.corrected)
+        capture("detail_corrected_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_corrected_dark() {
+        detail(DetailSamples.corrected)
+        capture("detail_corrected_dark")
+    }
+
+    @Test
+    fun detail_corrected_with_note_light() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_corrected_with_note_dark() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_dark")
+    }
+
+    @Test
+    fun detail_report_question_dialog_light() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_question_dialog_dark() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_dialog_dark")
+    }
+
+    @Test
+    fun detail_report_question_two_pages_dialog_light() {
+        detail(DetailSamples.scanTwoPages.copy(canReport = true), reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_two_pages_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_question_two_pages_dialog_dark() {
+        detail(DetailSamples.scanTwoPages.copy(canReport = true), reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_two_pages_dialog_dark")
+    }
+
+    @Test
+    fun detail_no_mail_app_dialog_light() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.NO_MAIL_APP)
+        captureScreen("detail_no_mail_app_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_no_mail_app_dialog_dark() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.NO_MAIL_APP)
+        captureScreen("detail_no_mail_app_dialog_dark")
+    }
+
+    private fun preparingReport(name: String) {
+        // The spinner turns forever.
+        composeRule.mainClock.autoAdvance = false
+        detail(DetailSamples.corrected, reporting = ReportingUi.PREPARING)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        captureScreen(name)
+    }
+
+    @Test
+    fun detail_preparing_report_light() = preparingReport("detail_preparing_report_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_preparing_report_dark() = preparingReport("detail_preparing_report_dark")
+
     // --- Trashed mode ---
 
     @Test
@@ -1084,6 +1168,14 @@ internal object DetailSamples {
         values = ShownValues("BIGMART", "$171.02", LocalDate.of(2026, 10, 9), isTotalUnsure = true),
         pages = files(1),
     )
+
+    /** [unsure] with the total corrected, so the mistake can be reported. */
+    val corrected = unsure.copy(
+        values = ShownValues("BIGMART", "$182.64", LocalDate.of(2026, 10, 9)),
+        canReport = true,
+    )
+
+    val correctedWithNote = corrected.copy(note = "Party supplies. Return the unopened packs by the end of the month")
 
     /** Only the date may be wrong. */
     val unsureDate = receipt(

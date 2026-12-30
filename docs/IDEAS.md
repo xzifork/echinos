@@ -8,10 +8,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 - The app checks whether a new version exists and, if so, shows an update button, the way apps usually do it.
 
-### Diagnostics button (not decided)
-
-- When the user finds a receipt with a wrong value, a button sends that receipt's data to the developer over the internet, like the usual diagnostics button. This would require lifting the no-network rule (`docs/CONSTRAINTS.md`) at that time.
-
 ### Folders (not decided)
 
 - Folders the user sorts receipts into, for whatever they like, for example to keep personal receipts apart from those to be reimbursed. The app only offers the folders and sets no purpose.

@@ -1,0 +1,47 @@
+# Privacy: "Report mistake"
+
+Echinos has no internet access and sends nothing by itself. Only when you tap **Report mistake** and send the mail that your own mail app then shows does anything about a receipt reach the developer. You can read, change or remove everything in the mail before you send it.
+
+## Who is responsible
+
+The Echinos authors, [echinos@agentmail.to](mailto:echinos@agentmail.to).
+
+## What for
+
+Only to find and fix mistakes in how the app reads receipts. Sending is voluntary and counts as your consent. You can withdraw it at any time with a mail to the address above; what was done until then stays lawful.
+
+## What is in the mail
+
+| In the mail | Not in the mail |
+|---|---|
+| Text: what you corrected (old → new), and your message if you write one | Your note |
+| The pictures of the receipt as they are stored, with their hidden data (time, camera, rarely the place) and the date and time in the file name | Other receipts |
+| A text file: what the app read and what you corrected, how sure the app was, the times of the receipt, every word on it and where it stands | The app's internal numbers of the receipt and its files |
+| In the same file: the versions of the app, Android and Google Play services, the phone's model and its region | |
+
+The mail also shows your e-mail address, and often your name.
+
+A receipt can show names, addresses and the last digits of a card. Please don't send receipts with health matters or other people's names.
+
+## Who sees it
+
+- The developer.
+- Claude, the AI of Anthropic, with which the developer reads the reports.
+- AgentMail, which receives the mail. It may use samples of mails to train its protection against spam and fraud.
+- Your mail service, and that of the developer's own mailbox, which gets a copy of every mail.
+
+Reports are never published. E-mail is not encrypted from end to end.
+
+## How long it is kept
+
+**What the AI has read cannot be deleted afterwards.** It stays in the records of the developer's AI sessions, which are kept. If you don't want that, don't send the report.
+
+The mail itself is deleted from the AgentMail mailbox once the mistake is dealt with. The copy in the developer's own mailbox can stay longer. If you ask for it, both are deleted at once. AgentMail does not say how long its backups last.
+
+## Transfer to the USA
+
+AgentMail and Anthropic process the data in the USA and may do so in other countries. The EU accepts the USA's protection only for companies that are certified for it. AgentMail names the EU's standard contracts as one safeguard it may use; Anthropic names the same contracts, or an EU decision on the country. Their privacy pages say more, and whom to ask: [AgentMail](https://www.agentmail.to/legal/privacy), [Anthropic](https://www.anthropic.com/legal/privacy).
+
+## Your rights
+
+You can ask to see your data, to have it corrected, restricted or handed over to you, and to have the mails deleted as described under "How long it is kept". A mail to [echinos@agentmail.to](mailto:echinos@agentmail.to) is enough. You can also complain to a data protection authority.

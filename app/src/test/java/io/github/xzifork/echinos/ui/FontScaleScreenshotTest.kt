@@ -31,6 +31,7 @@ import io.github.xzifork.echinos.ui.detail.EditorTab
 import io.github.xzifork.echinos.ui.detail.EditorUi
 import io.github.xzifork.echinos.ui.detail.ReceiptDetail
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailScreen
+import io.github.xzifork.echinos.ui.detail.ReportingUi
 import io.github.xzifork.echinos.ui.detail.SharingUi
 import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
 import io.github.xzifork.echinos.ui.home.HomeMessage
@@ -237,6 +238,7 @@ class FontScaleScreenshotTest {
         editor: EditorUi? = null,
         pagesToSave: Int? = null,
         isSavingToGallery: Boolean = false,
+        reporting: ReportingUi? = null,
     ) = setScreen {
         ReceiptDetailScreen(
             receipt = remember { receipt.withImage(fakeReceiptBitmap()) },
@@ -244,6 +246,7 @@ class FontScaleScreenshotTest {
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
             sharing = SharingUi(pagesToSave = pagesToSave, isSavingToGallery = isSavingToGallery),
+            reporting = reporting,
             actions = detailActions(),
         )
     }
@@ -383,6 +386,49 @@ class FontScaleScreenshotTest {
         detail(DetailSamples.scanTwoPages, isSavingToGallery = true)
         composeRule.mainClock.advanceTimeBy(1_000)
         captureScreen("font200_narrow_saving_dialog")
+    }
+
+    /** "Report mistake" moves below its question. */
+    @Test
+    fun font200_detail_corrected() {
+        detail(DetailSamples.corrected)
+        capture("font200_detail_corrected")
+    }
+
+    /** The note scrolls; "Report mistake" and the buttons stay. */
+    @Test
+    @Config(qualifiers = NARROW_PHONE)
+    fun font200_narrow_detail_corrected_with_note() {
+        detail(DetailSamples.correctedWithNote)
+        capture("font200_narrow_detail_corrected_with_note")
+    }
+
+    @Test
+    fun font200_report_question_dialog() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
+        captureScreen("font200_report_question_dialog")
+    }
+
+    @Test
+    @Config(qualifiers = NARROW_PHONE)
+    fun font200_narrow_report_question_two_pages_dialog() {
+        detail(DetailSamples.scanTwoPages.copy(canReport = true), reporting = ReportingUi.QUESTION)
+        captureScreen("font200_narrow_report_question_two_pages_dialog")
+    }
+
+    @Test
+    fun font200_no_mail_app_dialog() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.NO_MAIL_APP)
+        captureScreen("font200_no_mail_app_dialog")
+    }
+
+    @Test
+    @Config(qualifiers = NARROW_PHONE)
+    fun font200_narrow_preparing_report() {
+        composeRule.mainClock.autoAdvance = false
+        detail(DetailSamples.corrected, reporting = ReportingUi.PREPARING)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        captureScreen("font200_narrow_preparing_report")
     }
 
     /**

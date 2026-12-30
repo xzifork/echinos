@@ -1328,4 +1328,84 @@ class PageRecognitionTest {
         run()
         assertPage(41, OcrStatus.DONE, "W41", attempts = 0)
     }
+
+    // --- The words of a receipt, for a report ---
+
+    private fun wordsOf(uuid: String, recognition: PageRecognition = recognition()): Map<Int, String> = runBlocking {
+        val receipt = vault.database.allReceipts().single { it.uuid == uuid }
+        val row = ReceiptWithPages(receipt, vault.database.pagesOfReceipt(receipt.id).reversed())
+        withTimeout(30_000) { recognition.wordsOf(row) }.mapValues { (_, page) -> page.words.single().text }
+    }
+
+    /** Asserts that reading for a report gives [expected], and changes no row. */
+    private fun assertWords(uuid: String, expected: Map<Int, String>, recognition: PageRecognition = recognition()) {
+        val before = vault.database.allReceipts() to vault.database.allPages()
+        assertEquals(expected, wordsOf(uuid, recognition))
+        assertEquals(before, vault.database.allReceipts() to vault.database.allPages())
+    }
+
+    @Test
+    fun theWordsForAReport_areReadInPageOrder_andNoRowChanges() {
+        val uuid = vault.scan(jpegBytes(width = 41), jpegBytes(width = 42), jpegBytes(width = 43))
+        behaviour[42] = { throw IllegalStateException("cannot be read") }
+        run()
+        behaviour.clear()
+        recognized.clear()
+
+        assertWords(uuid, mapOf(0 to "W41", 2 to "W43"))
+        assertEquals("A page that could not be read before is not tried", listOf(41, 43), recognized)
+
+        assertTrue(vault.pageFiles(uuid)[0].delete())
+        assertWords(uuid, mapOf(2 to "W43"))
+    }
+
+    @Test
+    fun theWordsForAReport_areLeftOut_duringAnExport_withoutTheModel_andWhenReadingTakesTooLong() {
+        val uuid = vault.scan(jpegBytes(width = 41), jpegBytes(width = 42))
+        run()
+        recognized.clear()
+
+        archiveJob.set(true)
+        assertWords(uuid, emptyMap())
+        archiveJob.set(false)
+        recognizerBusy = CompletableDeferred()
+        assertWords(uuid, emptyMap(), recognition(idleWaitMs = 200))
+        recognizerBusy = null
+        stuckFlag.set(true)
+        assertWords(uuid, emptyMap())
+        assertTrue(recognized.isEmpty())
+
+        for (e in listOf(RecognitionTimeoutException(), RecognitionModelMissingException())) {
+            recognized.clear()
+            behaviour[41] = { throw e }
+            assertWords(uuid, emptyMap())
+            assertEquals("The other page would fail the same way", listOf(41), recognized)
+        }
+        behaviour[41] = {
+            archiveJob.set(true)
+            listOf(word("W41"))
+        }
+        assertWords(uuid, mapOf(0 to "W41"))
+    }
+
+    @Test
+    fun cancellingAReport_letsTheNextPageBeRead() {
+        val uuid = vault.scan(jpegBytes(width = 41))
+        run()
+        val reading = CompletableDeferred<Unit>()
+        behaviour[41] = {
+            reading.complete(Unit)
+            awaitCancellation()
+        }
+        val recognition = recognition()
+        runBlocking {
+            val job = async(Dispatchers.Default) { wordsOf(uuid, recognition) }
+            withTimeout(30_000) { reading.await() }
+            job.cancelAndJoin()
+        }
+        behaviour.clear()
+        vault.scan(jpegBytes(width = 42))
+        run(recognition)
+        assertPage(42, OcrStatus.DONE, "W42", attempts = 0)
+    }
 }

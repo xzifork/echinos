@@ -3,6 +3,7 @@
 A fully offline Android receipt vault: scan or import receipt photos and keep the images on the phone, in app-private storage; a copy goes to the gallery only when you ask for one. The text is read on the phone: shop name, date and total are filled in by rules and can be corrected. Receipts can be searched by shop name, note, total and any word in the text, and filtered by date and total. Receipts and your corrections can be exported to a ZIP file and imported back.
 
 - No network access (the app requests no network permission), no account, no cloud sync
+- A value the app read wrong can be reported by e-mail, which you send from your own mail app: [who sees it](PRIVACY.md)
 - Requires Android 11 (API 30) or later
 - Progress: see the [roadmap](docs/ROADMAP.md)
 
