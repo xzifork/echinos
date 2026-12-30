@@ -42,7 +42,7 @@ enum class AppButtonStyle {
     /** Accent-filled: Scan, Restore, Save, Done. */
     Accent,
 
-    /** Tray-filled with ink text: Import, Cancel on a full-screen surface, Restore in a trash row. */
+    /** Tray-filled with ink text: Photos, Cancel on a full-screen surface, Restore in a trash row. */
     Tonal,
 
     /** Ink-filled: a reversible confirmation (Move to trash). */
@@ -51,7 +51,7 @@ enum class AppButtonStyle {
     /** Red-filled: an irreversible confirmation (Delete, Empty trash, Discard). */
     Red,
 
-    /** Accent text without a container: Cancel and OK in dialogs, Edit note, Not now. */
+    /** Accent text without a container: Cancel and OK in dialogs, Edit, Not now. */
     AccentText,
 
     /** Ink text without a container: the receipt screen's small actions. */

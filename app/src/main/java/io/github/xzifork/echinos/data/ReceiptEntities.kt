@@ -92,7 +92,7 @@ data class ReceiptPageEntity(
     val id: Long = 0,
     @ColumnInfo(name = "receipt_id")
     val receiptId: Long,
-    /** 0-based page order, as the scanner returned it. */
+    /** 0-based page order, as scanned or picked. */
     @ColumnInfo(name = "page_index")
     val pageIndex: Int,
     /**

@@ -68,7 +68,7 @@ import org.robolectric.annotation.Config
 
 /**
  * The receipt screen's logic in both modes: what Room's answer means (the screen closes only on what Room reports), the
- * note dialog (the draft survives a failed write), moving to the trash, restoring and deleting permanently.
+ * editor (what was typed survives a failed write), moving to the trash, restoring and deleting permanently.
  *
  * Runs with a plain Application, so the app's own start-up cannot race the delete markers deletes create.
  */

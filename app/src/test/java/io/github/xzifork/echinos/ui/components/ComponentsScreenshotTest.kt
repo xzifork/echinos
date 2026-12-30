@@ -99,7 +99,7 @@ class ComponentsScreenshotTest {
                 AppButton("Move to trash", {}, style = AppButtonStyle.Ink)
                 AppButton("Delete", {}, style = AppButtonStyle.Red)
                 AppButton("Not now", {}, style = AppButtonStyle.AccentText)
-                AppButton("Edit note", {}, style = AppButtonStyle.AccentText, size = AppButtonSize.Small, icon = R.drawable.ic_pen)
+                AppButton("Edit", {}, style = AppButtonStyle.AccentText, size = AppButtonSize.Small, icon = R.drawable.ic_pen)
                 AppButton("Cancelling…", {}, style = AppButtonStyle.Tonal, enabled = false)
             }
             Row(

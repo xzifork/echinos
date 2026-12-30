@@ -340,7 +340,7 @@ class ReceiptShareTest {
         assertNull(viewModel.sharing.shareMessage)
     }
 
-    /** The files were checked, but before the share sheet starts the note editor opened: the share is dropped. */
+    /** The files were checked, but before the share sheet starts the editor opened: the share is dropped. */
     @Test
     fun aCheckedShare_isDropped_whenTheScreenMovedOnBeforeTheShareSheetStarts() {
         val saved = save(pages = 1)
