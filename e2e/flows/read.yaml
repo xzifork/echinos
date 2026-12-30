@@ -1,5 +1,5 @@
 # Text recognition finds the shop, the total and the date of every receipt.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - extendedWaitUntil:
     visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*

@@ -1,5 +1,5 @@
 # Exports into the folder the system's save screen starts in.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

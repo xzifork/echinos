@@ -1,5 +1,5 @@
 # Opens every screen the other flows do not, and takes a receipt out of the trash both ways.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

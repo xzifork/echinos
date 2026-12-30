@@ -1,5 +1,5 @@
-# Imports the backup whose name matches FILE with the system's open screen into the empty app.
-appId: ${APP}
+# Imports the backup whose name matches FILE, with RECEIPTS receipts, with the system's open screen into the empty app.
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd
@@ -10,7 +10,7 @@ appId: ${APP}
 - takeScreenshot: import-picker
 - tapOn: ${FILE}
 - assertVisible: Import this file\?
-- assertVisible: Adds 3 receipts\.
+- assertVisible: Adds ${RECEIPTS} receipts\.
 - tapOn: Import
 - extendedWaitUntil:
     visible: Import finished

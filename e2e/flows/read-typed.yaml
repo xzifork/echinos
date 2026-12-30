@@ -1,5 +1,5 @@
 # The build just installed reads the receipts that were not read yet; the names typed for them stay.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - extendedWaitUntil:

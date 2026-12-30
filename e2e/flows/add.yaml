@@ -1,5 +1,5 @@
 # Adds three photos as three receipts through the system's photo picker (Android 11 has the document picker instead).
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

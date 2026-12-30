@@ -1,5 +1,5 @@
 # The receipts of add.yaml and type.yaml are all there, with their images and the typed values, one of them in the trash.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

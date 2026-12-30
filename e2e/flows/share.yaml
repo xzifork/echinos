@@ -1,5 +1,5 @@
 # The system's share sheet opens and shows the image; a copy goes to the gallery.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

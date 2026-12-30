@@ -1,5 +1,5 @@
 # Android's own uninstall question, with "Keep … of app data" ticked.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - takeScreenshot: uninstall
 - tapOn: Keep .*app data.*

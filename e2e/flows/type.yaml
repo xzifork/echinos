@@ -1,5 +1,5 @@
 # Types a shop name for one receipt, a shop name and a note for another, and moves the third to the trash.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

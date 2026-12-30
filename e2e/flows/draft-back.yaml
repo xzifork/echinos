@@ -1,5 +1,5 @@
 # After Android ended the process: the same receipt, the same editor and the same text.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp:
     stopApp: false

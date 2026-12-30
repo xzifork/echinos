@@ -1,5 +1,5 @@
 # Leaves the app with a note half typed.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

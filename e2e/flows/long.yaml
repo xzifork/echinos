@@ -1,5 +1,5 @@
 # A very long receipt: add, open, scroll far down, zoom.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd

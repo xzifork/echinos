@@ -1,6 +1,6 @@
 # The standard build on a phone without Google Play services: no scanner, and a receipt leads to the other build's download
 # page in the browser.
-appId: ${APP}
+appId: io.github.xzifork.echinos
 ---
 - launchApp
 - waitForAnimationToEnd
