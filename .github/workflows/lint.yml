@@ -35,7 +35,7 @@ jobs:
     env:
       ACTIONLINT_VERSION: 1.7.12
       ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-      # For the shell scripts in them.
+      # For shellcheck, which actionlint runs on the scripts in them.
       SHELLCHECK_OPTS: --severity=error
     steps:
       - name: Checkout

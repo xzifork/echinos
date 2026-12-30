@@ -7,8 +7,8 @@
 #                      without Google Play services, to the other build
 #
 # Only what a real Android with the shrunk app can show and the unit tests cannot. Here is what Maestro cannot do: install
-# APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/end-to-end-tests.yml starts the
-# emulators and runs it.
+# APKs, put files on the phone, change Android's settings, and compare images. .github/workflows/end-to-end-tests.yml
+# starts the emulators and runs it.
 #
 # Needs adb, maestro and Python with pillow, pillow-heif and opencv-python-headless on the PATH, and for "update"
 # ANDROID_HOME, gh signed in and the release tags in the clone. Leaves in the emulator the app, the photos and airplane mode.
