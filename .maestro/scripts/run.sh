@@ -48,14 +48,20 @@ update() {
   # The newest release this commit's history holds: a branch from before a later one has a lower versionCode, and Android
   # refuses to install that over it.
   TAG=$(git describe --tags --abbrev=0 --match 'v*')
-  # 0.3.0 was still Receipt Vault, another app: until 0.4.0 is out, this commit's own build stands in.
-  [ "$TAG" = v0.3.0 ] && cp "$STANDARD" "$PREVIOUS" ||
+  # Its receipts are made by its own flows, because its buttons and texts can differ from this commit's.
+  if [ "$TAG" = v0.3.0 ]; then
+    # 0.3.0 was still Receipt Vault, another app: until 0.4.0 is out, this commit's own build stands in.
+    cp "$STANDARD" "$PREVIOUS"
+    cp -r .maestro "$PHOTOS"
+  else
     gh release download "$TAG" -p "Echinos-${TAG#v}.apk" -O "$PREVIOUS"
+    git archive "$TAG" .maestro | tar -x -C "$PHOTOS"
+  fi
   # A release has the real key. Signed like this commit's APKs, it can be updated by them.
   "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --ks app/debug.keystore --ks-pass pass:android "$PREVIOUS"
   adb install "$PREVIOUS"
   # The standard build reads nothing here: Google Play services would need internet for it.
-  maestro_test -e READS=no .maestro/update/previous_release.yaml
+  maestro_test -e READS=no "$PHOTOS/.maestro/update/previous_release.yaml"
   adb install -r "$STANDARD"
   maestro_test .maestro/common/check_receipts.yaml
 
