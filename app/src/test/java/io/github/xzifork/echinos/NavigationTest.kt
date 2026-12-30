@@ -17,6 +17,7 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasTextExactly
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -317,11 +318,19 @@ class NavigationTest {
         composeRule.waitUntil(10_000) {
             composeRule.onAllNodesWithTag(ReceiptDetailTestTags.EDITOR).fetchSemanticsNodes().isEmpty()
         }
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.NOTE).assertTextEquals("Typed before rotation")
+        // Either screen shows it once the database reports it, which can be after the editor closed.
+        composeRule.waitUntilExactlyOneExists(
+            hasTestTag(ReceiptDetailTestTags.NOTE) and hasTextExactly("Typed before rotation"),
+            timeoutMillis = 10_000,
+        )
         Espresso.pressBack()
         assertOnTheList()
-        composeRule.onNodeWithTag(HomeTestTags.RECEIPT_NOTE, useUnmergedTree = true)
-            .assertTextEquals("Typed before rotation")
+        composeRule.waitUntil(10_000) {
+            composeRule.onAllNodes(
+                hasTestTag(HomeTestTags.RECEIPT_NOTE) and hasTextExactly("Typed before rotation"),
+                useUnmergedTree = true,
+            ).fetchSemanticsNodes().size == 1
+        }
     }
 
     @Test
@@ -530,10 +539,14 @@ class NavigationTest {
 
     private fun receiptInTheTrash(pages: Int): String = runBlocking { container.saveTrashedScan(pages) }
 
+    /** Opens the trash and waits until it has loaded: the screen is there before its receipts are. */
     private fun openTheTrash() {
         composeRule.awaitTheList()
         composeRule.tapMenuEntry(HomeTestTags.MENU_TRASH)
-        composeRule.waitUntilExactlyOneExists(hasTestTag(TrashTestTags.SCREEN), timeoutMillis = 10_000)
+        composeRule.waitUntilExactlyOneExists(
+            hasTestTag(TrashTestTags.COUNT) or hasTestTag(TrashTestTags.EMPTY_STATE),
+            timeoutMillis = 10_000,
+        )
     }
 
     private fun openTheTrashedReceipt() {
@@ -776,6 +789,7 @@ class NavigationTest {
         // Two scans: only the newest (the list's first row) is marked, as the second arrival replaced the batch.
         scanThroughTheApp("first")
         val marked = scanThroughTheApp("second")
+        awaitRows(2)
         awaitMarkedRows(1)
         assertEquals(marked, runBlocking { container.receiptRepository.observeReceiptList().first() }.first().uuid)
 
@@ -826,6 +840,8 @@ class NavigationTest {
         Espresso.pressBack()
 
         composeRule.waitUntil(10_000) { composeRule.onAllNodesWithTag(HomeTestTags.RECEIPT_ROW).fetchSemanticsNodes().isNotEmpty() }
+        // The restored one too, which is below the screen.
+        composeRule.waitUntil(10_000) { activityHomeViewModel.uiState.value.receipts?.size == 13 }
         // Still at the top: the restored receipt (the oldest) is not scrolled into view.
         assertEquals(0, markedRows())
         val restoredRow = hasContentDescription(", new", substring = true)
