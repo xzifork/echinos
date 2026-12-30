@@ -2,7 +2,9 @@ package io.github.xzifork.echinos.ui.detail
 
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -21,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.data.ReadingState
 import io.github.xzifork.echinos.data.ReceiptValues
 import io.github.xzifork.echinos.testutil.ScreenshotSamples
@@ -127,6 +130,7 @@ class ReceiptDetailScreenshotTest {
         isSavingToGallery: Boolean = false,
         pagesToSave: Int? = null,
         saveNoSpace: SaveNoSpace? = null,
+        reporting: ReportingUi? = null,
     ) = setScreen(receipt, imageHeight, isDarkImage) { shown ->
         ReceiptDetailScreen(
             receipt = shown,
@@ -142,6 +146,7 @@ class ReceiptDetailScreenshotTest {
                 pagesToSave = pagesToSave,
                 saveNoSpace = saveNoSpace,
             ),
+            reporting = reporting,
             actions = detailActions(),
         )
     }
@@ -938,6 +943,130 @@ class ReceiptDetailScreenshotTest {
         captureScreen("detail_save_no_space_dialog_dark")
     }
 
+    // --- Report mistake ---
+
+    @Test
+    fun detail_corrected_light() {
+        detail(DetailSamples.corrected)
+        capture("detail_corrected_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_corrected_dark() {
+        detail(DetailSamples.corrected)
+        capture("detail_corrected_dark")
+    }
+
+    @Test
+    fun detail_corrected_with_note_light() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_corrected_with_note_dark() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_dark")
+    }
+
+    /** On a small screen "Report mistake" leaves room for the values and the beginning of the note. */
+    @Test
+    @Config(qualifiers = SMALL_PHONE)
+    fun detail_corrected_with_note_small_phone_light() {
+        detail(DetailSamples.correctedWithNote)
+        capture("detail_corrected_with_note_small_phone_light")
+    }
+
+    @Test
+    fun detail_report_question_dialog_light() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_question_dialog_dark() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_dialog_dark")
+    }
+
+    @Test
+    fun detail_report_question_two_pages_dialog_light() {
+        detail(DetailSamples.scanTwoPages.copy(canReport = true), reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_two_pages_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_question_two_pages_dialog_dark() {
+        detail(DetailSamples.scanTwoPages.copy(canReport = true), reporting = ReportingUi.QUESTION)
+        captureScreen("detail_report_question_two_pages_dialog_dark")
+    }
+
+    @Test
+    fun detail_no_mail_app_dialog_light() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.NO_MAIL_APP)
+        captureScreen("detail_no_mail_app_dialog_light")
+    }
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_no_mail_app_dialog_dark() {
+        detail(DetailSamples.corrected, reporting = ReportingUi.NO_MAIL_APP)
+        captureScreen("detail_no_mail_app_dialog_dark")
+    }
+
+    private fun preparingReport(name: String) {
+        // The spinner turns forever.
+        composeRule.mainClock.autoAdvance = false
+        detail(DetailSamples.corrected, reporting = ReportingUi.PREPARING)
+        composeRule.mainClock.advanceTimeBy(1_000)
+        captureScreen(name)
+    }
+
+    @Test
+    fun detail_preparing_report_light() = preparingReport("detail_preparing_report_light")
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_preparing_report_dark() = preparingReport("detail_preparing_report_dark")
+
+    private fun reportMessage(name: String, text: Int) {
+        val snackbarHostState = SnackbarHostState()
+        val message = composeRule.activity.getString(text)
+        // The clock is paused, so the message is captured after its fade-in and before its 4 seconds are over.
+        composeRule.mainClock.autoAdvance = false
+        setScreen(DetailSamples.corrected) { shown ->
+            ReceiptDetailScreen(
+                receipt = shown,
+                isWriting = false,
+                showMoveToTrashDialog = false,
+                editor = null,
+                actions = detailActions(),
+                snackbarHostState = snackbarHostState,
+            )
+            LaunchedEffect(Unit) { snackbarHostState.showSnackbar(message) }
+        }
+        composeRule.mainClock.advanceTimeBy(1_000)
+        capture(name)
+    }
+
+    @Test
+    fun detail_report_failed_light() = reportMessage("detail_report_failed_light", R.string.report_failed)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_failed_dark() = reportMessage("detail_report_failed_dark", R.string.report_failed)
+
+    @Test
+    fun detail_report_no_browser_light() = reportMessage("detail_report_no_browser_light", R.string.report_no_browser)
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun detail_report_no_browser_dark() = reportMessage("detail_report_no_browser_dark", R.string.report_no_browser)
+
     // --- Trashed mode ---
 
     @Test
@@ -1106,6 +1235,14 @@ internal object DetailSamples {
         values = ShownValues("BIGMART", "$171.02", LocalDate.of(2026, 10, 9), isTotalUnsure = true),
         pages = files(1),
     )
+
+    /** [unsure] with the total corrected, so the mistake can be reported. */
+    val corrected = unsure.copy(
+        values = ShownValues("BIGMART", "$182.64", LocalDate.of(2026, 10, 9)),
+        canReport = true,
+    )
+
+    val correctedWithNote = corrected.copy(note = "Party supplies. Return the unopened packs by the end of the month")
 
     /** Only the date may be wrong. */
     val unsureDate = receipt(

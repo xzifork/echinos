@@ -32,6 +32,7 @@ import io.github.xzifork.echinos.data.ReceiptStager
 import io.github.xzifork.echinos.testutil.clearFileProviderRootCache
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.mistakeReports
 import io.github.xzifork.echinos.testutil.pagesOfReceipt
 import io.github.xzifork.echinos.testutil.scannerOutputFile
 import io.github.xzifork.echinos.ui.theme.EchinosTheme
@@ -120,6 +121,7 @@ class ReceiptShareTest {
         writeScope = scope,
         onLoadFailed = {},
         saveToGallery = { GallerySaveResult.Failed },
+        reports = mistakeReports(context),
         checkSharePages = checkSharePages,
     )
 

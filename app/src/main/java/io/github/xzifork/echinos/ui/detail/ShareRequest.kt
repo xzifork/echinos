@@ -118,20 +118,30 @@ object ShareRequest {
      * them through the chooser); `FLAG_GRANT_READ_URI_PERMISSION` as its only flag; no text.
      */
     fun sendIntent(context: Context, plan: SharePlan.Ready): Intent {
-        val authority = ReceiptShareProvider.authority(context)
-        val uris: List<Uri> = plan.pages.map { FileProvider.getUriForFile(context, authority, it.file, it.displayName) }
+        val uris = pageUris(context, plan.pages)
         val intent = if (uris.size == 1) {
             Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris.single())
         } else {
             Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         }
         intent.type = plan.mimeType
-        intent.clipData = ClipData(null, plan.mimeTypes.toTypedArray(), ClipData.Item(uris.first())).apply {
+        lend(intent, uris, plan.mimeTypes)
+        return intent
+    }
+
+    /** The URIs under which [ReceiptShareProvider] serves [pages]. */
+    fun pageUris(context: Context, pages: List<SharedPage>): List<Uri> {
+        val authority = ReceiptShareProvider.authority(context)
+        return pages.map { FileProvider.getUriForFile(context, authority, it.file, it.displayName) }
+    }
+
+    /** Lets the app that receives [intent] read [uris], and only read them. */
+    fun lend(intent: Intent, uris: List<Uri>, mimeTypes: List<String>) {
+        intent.clipData = ClipData(null, mimeTypes.distinct().toTypedArray(), ClipData.Item(uris.first())).apply {
             uris.drop(1).forEach { addItem(ClipData.Item(it)) }
         }
         // Replaces every flag: read only; never write, persistable or prefix grants.
         intent.flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-        return intent
     }
 
     /** Android's share sheet for [plan], titled [title] (Android may not show a title for images). */

@@ -478,4 +478,25 @@ class ReceiptDeleteTest {
         assertEquals(listOf(failing.id), trashIds())
         assertEquals(failingRef.deletedAt, deletedAtOf(failing))
     }
+
+    /** The text file of the last report may be about any receipt (docs/CONSTRAINTS.md, rule 4). */
+    @Test
+    fun theTextFileOfAReport_goesWithAnyReceipt_andHoldsTheMarkerUntilThen() = runTest {
+        val (first, firstRef) = savedInTrash(pages = 1)
+        val (second, secondRef) = savedInTrash(pages = 1)
+        val report = files.newReportFile("receipt-2026-11-03-1910.txt").apply { writeText("x") }
+        assertEquals(oneDeleted, repository().deletePermanently(listOf(firstRef)))
+        assertFalse(report.exists())
+        assertFalse(hasMarker(first.uuid))
+
+        // A file in the folder's place is refused, as a folder that cannot be deleted.
+        val stuck = File(context.cacheDir, ReceiptFiles.REPORT_DIR).apply { writeText("x") }
+        assertEquals(oneDeleted, repository().deletePermanently(listOf(secondRef)))
+        assertTrue("The receipt itself is deleted all the same", second.pageFiles.none { it.exists() })
+        assertTrue(hasMarker(second.uuid))
+
+        assertTrue(stuck.delete())
+        startApp()
+        assertFalse(hasMarker(second.uuid))
+    }
 }

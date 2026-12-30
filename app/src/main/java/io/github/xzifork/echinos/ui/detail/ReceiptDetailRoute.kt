@@ -1,6 +1,7 @@
 package io.github.xzifork.echinos.ui.detail
 
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.util.Log
 import androidx.compose.foundation.background
@@ -24,6 +25,7 @@ import io.github.xzifork.echinos.ui.components.LocalScreenInert
 import io.github.xzifork.echinos.ui.dayAdded
 import io.github.xzifork.echinos.ui.openDownloadPage
 import io.github.xzifork.echinos.ui.openPlayServicesUpdate
+import io.github.xzifork.echinos.ui.openPrivacyPage
 import java.time.LocalDate
 
 /**
@@ -40,7 +42,8 @@ import java.time.LocalDate
  * Share: when the view model hands over a checked share ([ReceiptSharing.pendingShare]), this starts Android's
  * share sheet with [startActivity] (the activity's own; replaced only by tests) and reports how it went: no app at all
  * (`ActivityNotFoundException`) shows "Can't share", any other failure "Couldn't open the share sheet.". Every resume
- * of the activity (for example back from the share sheet) lets Share be tapped again.
+ * of the activity (for example back from the share sheet) lets Share be tapped again. A prepared report
+ * ([MistakeReporting.pendingMail]) opens the mail app the same way.
  */
 @Composable
 fun ReceiptDetailRoute(
@@ -54,7 +57,11 @@ fun ReceiptDetailRoute(
 ) {
     val content by viewModel.content.collectAsStateWithLifecycle()
     val sharing = viewModel.sharing
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { sharing.onResumed() }
+    val reporting = viewModel.reporting
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        sharing.onResumed()
+        reporting.onResumed()
+    }
     val currentOnClose by rememberUpdatedState(onClose)
     val currentOnMovedToTrash by rememberUpdatedState(onMovedToTrash)
     val currentOnRestored by rememberUpdatedState(onRestored)
@@ -110,13 +117,20 @@ fun ReceiptDetailRoute(
             SaveMessage.FAILED -> stringResource(R.string.gallery_save_failed)
         }
     }
+    SnackbarOnce(reporting.message, snackbarHostState, reporting::onMessageShown) { message ->
+        when (message) {
+            ReportMessage.NO_IMAGES -> stringResource(R.string.share_no_images)
+            ReportMessage.FAILED -> stringResource(R.string.report_failed)
+            ReportMessage.NO_BROWSER -> stringResource(R.string.report_no_browser)
+        }
+    }
     val context = LocalContext.current
+    val start = startActivity ?: { intent: Intent -> context.startActivity(intent) }
     val pendingShare = sharing.pendingShare
     // Not from a screen that no longer takes input (sliding away after Back while the files were checked): the share
     // sheet would open over the list. Its view model is cleared once it is gone.
     if (pendingShare != null && !LocalScreenInert.current) {
         val chooserTitle = stringResource(R.string.share_chooser_title)
-        val start = startActivity ?: { intent: Intent -> context.startActivity(intent) }
         LaunchedEffect(pendingShare) {
             // The screen may have moved on since the files were checked (a write, the editor): then nothing starts.
             if (!sharing.onShareSheetStarting(pendingShare)) return@LaunchedEffect
@@ -132,6 +146,20 @@ fun ReceiptDetailRoute(
                 ShareSheetOutcome.FAILED
             }
             sharing.onShareSheetResult(pendingShare, outcome)
+        }
+    }
+
+    val pendingMail = reporting.pendingMail
+    if (pendingMail != null && !LocalScreenInert.current) {
+        LaunchedEffect(pendingMail) {
+            try {
+                start(ReportMailRequest.intent(context, pendingMail))
+                reporting.onMailAppStarted()
+            } catch (e: RuntimeException) {
+                // No mail app any more, or it refused.
+                Log.w(TAG, "Could not open the mail app", e)
+                reporting.onMailAppFailed()
+            }
         }
     }
 
@@ -160,6 +188,13 @@ fun ReceiptDetailRoute(
             isSavingToGallery = sharing.isSavingToGallery,
             saveNoSpace = sharing.saveNoSpace,
         ),
+        reporting = when {
+            reporting.isQuestionOpen -> ReportingUi.QUESTION
+            reporting.isPreparing -> ReportingUi.PREPARING
+            reporting.isNoMailAppOpen -> ReportingUi.NO_MAIL_APP
+            reporting.isNoSpaceOpen -> ReportingUi.NO_SPACE
+            else -> null
+        },
         actions = remember(viewModel, context, onBack) {
             ReceiptDetailActions(
                 onBack = onBack,
@@ -170,6 +205,7 @@ fun ReceiptDetailRoute(
                 editor = viewModel.editorActions(),
                 trash = viewModel.trashActions(),
                 sharing = sharing.actions(),
+                reporting = reporting.actions(context),
             )
         },
         snackbarHostState = snackbarHostState,
@@ -207,6 +243,16 @@ private fun ReceiptSharing.actions() = SharingActions(
     onSaveConfirm = ::onSaveConfirm,
     onSaveDismiss = ::onSaveDismiss,
     onSaveNoSpaceOk = ::onSaveNoSpaceOk,
+)
+
+private fun MistakeReporting.actions(context: Context) = ReportingActions(
+    onReportClick = { onReportClick(ReportMailRequest.hasMailApp(context)) },
+    onWhoSeesItClick = { if (!openPrivacyPage(context)) onNoBrowser() },
+    onConfirm = ::onConfirm,
+    onDismiss = ::onDismiss,
+    onCancel = ::onCancel,
+    onNoMailAppOk = ::onNoMailAppOk,
+    onNoSpaceOk = ::onNoSpaceOk,
 )
 
 /** Shows the snackbar [text] of [message] while there is one, then calls [onShown], which clears it. */

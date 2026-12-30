@@ -5,7 +5,7 @@
     <!-- Shared texts -->
     <!-- The only button of a dialog or result that offers no choice. -->
     <string name="ok">OK</string>
-    <!-- The title when the phone's storage is too full (saving to the gallery, importing). -->
+    <!-- The title when the phone's storage is too full (saving to the gallery, reporting a mistake, importing). -->
     <string name="no_space_title">Not enough space</string>
 
     <!-- Home screen -->
@@ -200,11 +200,40 @@
     <string name="detail_share">Share</string>
     <!-- The share sheet's title; Android may not show it for images. -->
     <string name="share_chooser_title">Share receipt</string>
+    <!-- Also when a mistake is reported and none of the receipt's images can be read. -->
     <string name="share_no_images">No images to share.</string>
     <string name="share_failed">Couldn\'t open the share sheet.</string>
     <!-- No app on the phone can receive images: a dialog with OK. -->
     <string name="share_unavailable_title">Can\'t share</string>
     <string name="share_unavailable_message">No app on this phone can share images.</string>
+
+    <!-- "Report mistake": a mail about a value the app got wrong. -->
+    <string name="report_line">Did the app get it wrong?</string>
+    <string name="report_action">Report mistake</string>
+    <!-- Asked before the mail app opens (quantity: the pages that can be read, which are sent). -->
+    <string name="report_question_title">Report this mistake?</string>
+    <plurals name="report_question_message">
+        <item quantity="one">Your mail app opens with the stored page and what the app read, including any names and card digits. The developer reads both with the help of AI.</item>
+        <item quantity="other">Your mail app opens with the %d stored pages and what the app read, including any names and card digits. The developer reads both with the help of AI.</item>
+    </plurals>
+    <!-- A link to a web page. -->
+    <string name="report_who_sees_it">Who sees it</string>
+    <string name="report_confirm">Open mail app</string>
+    <string name="report_cancel">Cancel</string>
+    <string name="report_preparing">Preparing report…</string>
+    <string name="report_failed">Couldn\'t open the mail app.</string>
+    <string name="report_no_browser">No app can open web pages.</string>
+    <!-- No mail app on the phone: a dialog with OK. -->
+    <string name="report_no_mail_app_title">No app can send e-mail</string>
+    <string name="report_no_mail_app_message">Install a mail app, then try again.</string>
+    <!-- The mail: "Misread receipt, Echinos 0.5.0"; one line for each value, "Total: 171.02? → 182.64". -->
+    <string name="report_mail_subject">Misread receipt, %1$s %2$s</string>
+    <string name="report_mail_mistake">%1$s: %2$s → %3$s</string>
+    <!-- In place of the value: the app found none; the user emptied it. -->
+    <string name="report_mail_missed">not found</string>
+    <string name="report_mail_emptied">none</string>
+    <string name="report_mail_message">You can add a message here:</string>
+    <string name="report_mail_file">The attached text file holds this receipt\'s data without your note, every word the app read and where it stands, and the app and phone versions.</string>
 
     <!-- Save to gallery: a copy of the receipt's pages in the album gallery_album. -->
     <!-- The album (folder under Pictures/) the copies go to; the debug app overrides it in src/debug/res. -->

@@ -188,6 +188,7 @@ class NavigationRestorationTest {
                                     writeScope = container.appScope,
                                     onLoadFailed = container::markDatabaseFailed,
                                     saveToGallery = container.gallerySaver::save,
+                                    reports = container.mistakeReports,
                                 )
                             }
                         }

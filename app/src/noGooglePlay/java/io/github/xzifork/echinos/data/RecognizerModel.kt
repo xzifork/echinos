@@ -13,6 +13,9 @@ class RecognizerModel {
     suspend fun ensureAvailable(): ReadingState = ReadingState.READING
 
     companion object {
+        /** Which of the two builds this is, for a report. */
+        const val BUILD = "no-google-play"
+
         /** The same signature as the standard build's; nothing of it is used. */
         @Suppress("UNUSED_PARAMETER")
         fun create(context: Context, api: () -> OptionalModuleApi, onInstalled: () -> Unit): RecognizerModel = RecognizerModel()

@@ -70,6 +70,7 @@ import io.github.xzifork.echinos.testutil.editorActions
 import io.github.xzifork.echinos.testutil.fakeReceiptBitmap
 import io.github.xzifork.echinos.testutil.findReceiptByUuid
 import io.github.xzifork.echinos.testutil.jpegBytes
+import io.github.xzifork.echinos.testutil.mistakeReports
 import io.github.xzifork.echinos.testutil.scannerOutputFile
 import io.github.xzifork.echinos.testutil.updateNote
 import io.github.xzifork.echinos.testutil.withImage
@@ -1418,6 +1419,7 @@ class ReceiptDetailScreenTest {
                 writeScope = scope,
                 onLoadFailed = {},
                 saveToGallery = { GallerySaveResult.Failed },
+                reports = mistakeReports(context),
             )
             composeRule.setContent { EchinosTheme { ReceiptDetailRoute(viewModel = viewModel, onClose = { calls += "close" }) } }
             composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.EDIT), timeoutMillis = 10_000)
