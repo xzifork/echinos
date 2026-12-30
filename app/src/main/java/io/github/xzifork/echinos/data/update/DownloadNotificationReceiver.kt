@@ -12,6 +12,7 @@ import android.content.Intent
 class DownloadNotificationReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != DownloadManager.ACTION_NOTIFICATION_CLICKED) return
-        context.packageManager.getLaunchIntentForPackage(context.packageName)?.let(context::startActivity)
+        // The icon's intent names no package; until Android 13 one that does opens the app a second time on top of itself.
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.setPackage(null)?.let(context::startActivity)
     }
 }

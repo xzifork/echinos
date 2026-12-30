@@ -352,7 +352,9 @@ class MainActivityUpdateTest {
 
         DownloadNotificationReceiver().onReceive(app, clicked)
 
-        assertEquals(MainActivity::class.java.name, shadowOf(app).nextStartedActivity.component!!.className)
+        val started = shadowOf(app).nextStartedActivity
+        assertEquals(MainActivity::class.java.name, started.component!!.className)
+        assertNull("As the icon's, or Android 11 to 13 open the app a second time", started.`package`)
         assertEquals(DatabaseStatus.Opening, app.container.databaseStatus.value)
         assertFalse(app.getDatabasePath(ReceiptDatabase.FILE_NAME).exists())
         assertEquals(0, app.questions.get())
