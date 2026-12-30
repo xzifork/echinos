@@ -2,7 +2,7 @@ name: Set up the build
 description: Java, Gradle and the Android SDK, as every job that builds the app needs them.
 inputs:
   gradle-cache:
-    description: read, write (only gradle-cache.yml, so that pull requests start from what main compiled) or off
+    description: read, write (only fill-cache.yml, so that pull requests start from what main compiled) or off
     default: read
 runs:
   using: composite
