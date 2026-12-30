@@ -14,25 +14,25 @@ import java.util.zip.ZipInputStream
 /** Why a whole file is refused. [code] is for a report. */
 enum class ImportRefusal(val code: String) {
     /** Not a ZIP stream, a foreign ZIP, or the wrong `format`. */
-    NOT_BACKUP("restore-not-backup"),
+    NOT_BACKUP("import-not-backup"),
 
     /** `format_version` above what this app reads. */
-    NEWER("restore-newer"),
+    NEWER("import-newer"),
 
     /** The index (manifest.json, receipts.json) breaks a rule of the format. */
-    DAMAGED("restore-damaged"),
+    DAMAGED("import-damaged"),
 
     /** The file could not be opened or read (a provider error). */
-    UNREADABLE("restore-unreadable"),
+    UNREADABLE("import-unreadable"),
 
     /** Not enough free storage for what would be added. */
-    NO_SPACE("restore-no-space"),
+    NO_SPACE("import-no-space"),
 
     /** Anything else (for example the phone's own receipts could not be read); logged. */
-    OTHER("restore-other"),
+    OTHER("import-other"),
 
     /** Text recognition did not finish its page in time, so nothing was written; only a new app process can end it. */
-    RECOGNITION_STUCK("restore-recognition-stuck"),
+    RECOGNITION_STUCK("import-recognition-stuck"),
 }
 
 /** The whole file is refused; nothing on the phone was changed. */

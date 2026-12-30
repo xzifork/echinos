@@ -51,7 +51,7 @@ Nothing is kept only in conversation memory.
 ## Workflow
 
 - One PR per roadmap step. `main` is protected by a GitHub ruleset: changes reach it only through a PR with green CI, squash-merged; no push, force push or deletion.
-- Small docs or rule changes the owner approves between steps go into the current step's PR (or the next one if none is open), not a PR of their own.
+- Small docs or rule changes the owner approves between steps go onto the current step's branch (or the next one if there is none), not into a PR of their own.
 - Open a branch only for work meant to be merged; experiments stay local, and if one needs GitHub's machines, tell the owner first.
 - Branches are `<prefix>/<slug>`, and the owner has allowed pushing to them: `feat/` for feature steps, `chore/` for tooling, CI, signing and docs, `fix/` for problems found after a PR was merged. Review findings and problems found while the owner is verifying are fixed on the same branch: by the `implementer`, except in a docs-only change, where the coordinator fixes them; the coordinator also removes a plan's "Draft — not approved" line once the owner approves it.
 - Push with `git push origin HEAD:refs/heads/<branch>`. If the push is rejected, `git fetch origin`, rebase onto `origin/<branch>` and push again. Nobody force-pushes any branch, with one exception: if content that must not be in the repository gets committed, the coordinator rewrites the branch history (amend or rebuild, then `git push --force-with-lease`) instead of adding a fix commit on top, and only while no subagent is working on that branch.
