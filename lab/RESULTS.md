@@ -1,6 +1,6 @@
 # Results so far
 
-What was measured and tried, so that nobody tries it twice. The raw results of each test are in `receipt-photos/results/`. Add every new test here, also one that failed.
+What was measured and tried, so that nobody tries it twice. The raw results of each test are in `echinos-photos/results/`. Add every new test here, also one that failed.
 
 ## With the present answers
 
@@ -33,7 +33,7 @@ Tried and left out: a chain's name beside other words on the first line that can
 
 Lists and patches: `results/2026-12-27-rules/`. The re-reading of tall rows: `results/2026-12-27-tall/`.
 
-The sets of 200 are mostly ordinary US receipts (`new/1` in `receipt-photos`). Totals that are cut off the photo count as wrong when the app shows a guess with "?": 22 in set 1, 17 in set 2.
+The sets of 200 are mostly ordinary US receipts (`new/1` in `echinos-photos`). Totals that are cut off the photo count as wrong when the app shows a guess with "?": 22 in set 1, 17 in set 2.
 
 Why values are wrong (0.2.1 with the new rules for the name, 3,115 photos; every one was traced):
 

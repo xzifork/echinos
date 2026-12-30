@@ -8,9 +8,7 @@ A fully offline Android receipt vault: scan or import receipt photos and keep th
 
 ## Download and install
 
-Releases are published on this repository's **Releases** page as `Echinos-<version>.apk`, and as `Echinos-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every release is signed with the same key, so a newer release installs over the older one and keeps your receipts. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
-
-Releases up to 0.3.0 are the app under its earlier name, Receipt Vault. Android treats Echinos as a new app: export a backup in Receipt Vault, import it in Echinos, and uninstall Receipt Vault only after checking that the receipts are there.
+Releases are published on this repository's **Releases** page as `Echinos-<version>.apk`, and as `Echinos-<version>-no-google-play.apk` for phones without Google Play services (64-bit ARM only; the text recognition model is in the APK). Either installs over the other. Open the file on the phone to install it; the first time, allow the browser to "install unknown apps". Every Echinos release is signed with the same key, so a newer release installs over the older one and keeps your receipts. If Android ever refuses to install a release over the existing app, do not uninstall (that deletes all receipts); report it instead.
 
 ## Test builds
 
