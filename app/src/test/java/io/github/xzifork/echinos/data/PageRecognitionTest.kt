@@ -211,26 +211,27 @@ class PageRecognitionTest {
     }
 
     @Test
-    fun theOpenReceipt_thenThoseInTheList_areReadFirst_alsoWhenTheyChangeDuringARun() {
-        val uuids = (41..44).map { width ->
-            later(width.toLong())
-            vault.scan(jpegBytes(width = width))
-        }
-        val ids = uuids.map { vault.row(it).id }
+    fun theOpenReceipt_thenThoseInTheListFromTopToBottom_areReadFirst_alsoWhenTheyChangeDuringARun() {
+        // From the oldest to the newest; 43 has two pages.
+        val ids = listOf(listOf(44), listOf(43, 43), listOf(42), listOf(41), listOf(45)).mapIndexed { index, widths ->
+            later(index.toLong())
+            widths.first() to vault.row(vault.scan(*widths.map { jpegBytes(width = it) }.toTypedArray())).id
+        }.toMap()
         val recognition = recognition()
-        recognition.listedReceipts = listOf(ids[1])
-        // While the newest one is read, the user goes to the oldest.
-        recognition.onReceiptOpened(ids[3])
-        behaviour[44] = {
-            recognition.onReceiptOpened(ids[0])
-            recognition.onReceiptClosed(ids[3])
-            listOf(word("W44"))
+        // Not by capture time: the older 43 stands above the newer 42.
+        recognition.listedReceipts = listOf(ids.getValue(43), ids.getValue(42))
+        // While the open one is read, the user goes to another.
+        recognition.onReceiptOpened(ids.getValue(41))
+        behaviour[41] = {
+            recognition.onReceiptOpened(ids.getValue(44))
+            recognition.onReceiptClosed(ids.getValue(41))
+            listOf(word("W41"))
         }
 
         run(recognition)
 
-        assertEquals("Open, opened next, listed, the rest", listOf(44, 41, 42, 43), recognized)
-        recognition.onReceiptClosed(ids[0])
+        assertEquals("Open, opened next, the list, the rest", listOf(41, 44, 43, 43, 42, 45), recognized)
+        recognition.onReceiptClosed(ids.getValue(44))
         assertNull(recognition.openReceipt)
     }
 
@@ -431,9 +432,9 @@ class PageRecognitionTest {
         vault.scan(jpegBytes(width = 41))
         val calls = AtomicInteger()
         val counting = object : DelegatingReceiptDao(vault.database.receiptDao()) {
-            override suspend fun nextPageToRead(skipped: List<Long>, open: Long?, listed: List<Long>): PageToRead? {
+            override suspend fun nextPageToRead(skipped: List<Long>, receiptId: Long?): PageToRead? {
                 calls.incrementAndGet()
-                return real.nextPageToRead(skipped, open, listed)
+                return real.nextPageToRead(skipped, receiptId)
             }
 
             override suspend fun addOcrAttempts(pageId: Long, delta: Int): Int {

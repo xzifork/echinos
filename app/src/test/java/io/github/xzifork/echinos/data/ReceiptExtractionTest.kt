@@ -271,8 +271,8 @@ class ReceiptExtractionTest {
         // The next process reads one page, then the app is closed; the rules have run on what is there.
         model = ReadingState.READING
         val afterOnePage = object : DelegatingReceiptDao(vault.database.receiptDao()) {
-            override suspend fun nextPageToRead(skipped: List<Long>, open: Long?, listed: List<Long>): PageToRead? =
-                if (readings() == 1) awaitCancellation() else super.nextPageToRead(skipped, open, listed)
+            override suspend fun nextPageToRead(skipped: List<Long>, receiptId: Long?): PageToRead? =
+                if (readings() == 1) awaitCancellation() else super.nextPageToRead(skipped, receiptId)
         }
         runBlocking {
             val job = launch(Dispatchers.Default) { recognition(afterOnePage).readPendingPages() }

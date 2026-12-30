@@ -205,26 +205,20 @@ abstract class ReceiptDao {
     abstract suspend fun deleteIfTrashedAt(id: Long, deletedAt: Long): Int
 
     /**
-     * The next page text recognition reads ([TO_READ]): first those of the receipt [open], then of the receipts [listed],
-     * then of all others (trash included). Among each of these the `'pending'` ones come first, then those of an older
-     * version; of the newest receipt first (by capture time), then in page order. Null when none is left. [skipped] are
-     * left out (pages this run already tried).
+     * The next page text recognition reads ([TO_READ]), of the receipt [receiptId] or, when null, of all: the `'pending'`
+     * ones first, then those of an older version; of the newest receipt first (by capture time, trash included), then in
+     * page order. Null when none is left. [skipped] are left out (pages this run already tried).
      */
     @Query(
         """
         SELECT p.id, r.uuid AS receipt_uuid, p.file_name, p.ocr_status, p.ocr_attempts
         FROM receipt_pages p JOIN receipts r ON r.id = p.receipt_id
-        WHERE $TO_READ AND p.id NOT IN (:skipped)
-        ORDER BY r.id = :open DESC, r.id IN (:listed) DESC, p.ocr_status = 'pending' DESC,
-            r.captured_at DESC, r.id DESC, p.page_index
+        WHERE $TO_READ AND p.id NOT IN (:skipped) AND (:receiptId IS NULL OR r.id = :receiptId)
+        ORDER BY p.ocr_status = 'pending' DESC, r.captured_at DESC, r.id DESC, p.page_index
         LIMIT 1
         """,
     )
-    abstract suspend fun nextPageToRead(
-        skipped: List<Long>,
-        open: Long? = null,
-        listed: List<Long> = emptyList(),
-    ): PageToRead?
+    abstract suspend fun nextPageToRead(skipped: List<Long>, receiptId: Long? = null): PageToRead?
 
     /**
      * Raises the attempt count of a page to read ([TO_READ]) by [delta] (+1 before it is decoded, -1 to give back an

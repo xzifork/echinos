@@ -100,7 +100,7 @@ internal fun ReceiptList(
     }
 }
 
-/** Calls [onShown] with the ids of the receipts in view, now and whenever they change. */
+/** Calls [onShown] with the ids of the receipts in view, from top to bottom, now and whenever they change. */
 @Composable
 private fun ReportShownReceipts(items: List<HomeListItem>, listState: LazyListState, onShown: (List<Long>) -> Unit) {
     val currentItems by rememberUpdatedState(items)

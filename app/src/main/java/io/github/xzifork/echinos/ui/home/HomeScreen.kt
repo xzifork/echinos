@@ -106,7 +106,7 @@ object HomeTestTags {
 /** What the list screen's events do; see [HomeViewModel]. */
 class HomeActions(
     val onReceiptClick: (receiptId: Long) -> Unit,
-    /** The receipts now in view in the list, or in what a search found. */
+    /** The receipts now in view in the list, or in what a search found, from top to bottom. */
     val onReceiptsShown: (receiptIds: List<Long>) -> Unit,
     /** The list has scrolled to [HomeUiState.scrollToReceiptUuid]. */
     val onScrolledToReceipt: (uuid: String) -> Unit,

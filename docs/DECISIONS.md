@@ -2,7 +2,7 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
-- 2026-12-30: Text recognition reads what the user is looking at first: the receipt that is open, then those showing in the list, then the rest, the newest capture time first, because after an import hundreds of pages wait (approved by the owner).
+- 2026-12-30: Text recognition reads what the user is looking at first: the receipt that is open, then those showing in the list from top to bottom, then the rest, the newest capture time first, because after an import hundreds of pages wait (approved by the owner).
 - 2026-12-30: Small UI details are settled by best practice; the owner is asked about what clearly changes how the app is used, scope, stored data and overturning an earlier owner decision (owner decision; supersedes asking about every visual and interaction detail, 2026-11-30, because most of them need no owner).
 - 2026-12-30: Backups carry the format marker `echinos-archive`, and import accepts the old one, `receipt-vault-archive`, as well, for good, so every backup made under the old name can still be imported (owner decision).
 - 2026-12-30: The public receipt photos used for testing, the text ML Kit reads from them, their right answers and the raw test results are kept in the private repository `xzifork/echinos-photos`, because part of the photos has no clear license; the programs, the rules for the answers and what was learned are in `lab/` (owner decision). The owner's own receipts stay out of both.
