@@ -223,7 +223,7 @@ dependencies {
     implementation(libs.mlkit.text.recognition.play.services)
     "noGooglePlayImplementation"(libs.mlkit.text.recognition.bundled)
     implementation(libs.androidx.work.runtime)
-    // Only coil-compose: never add coil-network-*; the network is for updates only.
+    // Only coil-compose, without coil-network-*: the app shows no images from the network.
     implementation(libs.coil.compose)
     // Reads an imported photo's capture time (EXIF); already a runtime dependency of Coil.
     implementation(libs.androidx.exifinterface)

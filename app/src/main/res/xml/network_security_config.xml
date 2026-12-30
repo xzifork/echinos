@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  docs/CONSTRAINTS.md, rule 1: the app's updates come from GitHub, and nothing else is ever reached. No certificate is
-  trusted for any other host, so every other connection fails, also one a library tries. Android's download service
-  follows this file, too.
+  The app reaches only GitHub, for its updates. No certificate is trusted for any other host, so every other connection
+  fails, also one a library tries (docs/CONSTRAINTS.md, rule 1). Android's download service follows this file, too.
 -->
 <network-security-config>
     <base-config cleartextTrafficPermitted="false">

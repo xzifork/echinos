@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  docs/CONSTRAINTS.md, rules 1 and 2: the app requests INTERNET and REQUEST_INSTALL_PACKAGES, for its own updates only,
-  and no other permission.
+  docs/CONSTRAINTS.md, rules 1 and 2: the app requests INTERNET and REQUEST_INSTALL_PACKAGES, for its own updates, and no
+  other permission.
   ManifestPermissionsTest checks the merged manifest (including permissions added by libraries).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
