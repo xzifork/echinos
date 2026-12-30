@@ -1,0 +1,30 @@
+# A very long receipt: add, open, scroll to its end, zoom.
+appId: ${APP}
+---
+- launchApp
+- tapOn: Photos
+- waitForAnimationToEnd
+- tapOn: long.jpg, .*|Photo taken on .* 6:00.PM
+- waitForAnimationToEnd
+- tapOn:
+    text: Add.*|Done
+    optional: true
+- extendedWaitUntil:
+    visible: VALLEY MARKET, \$944\.70, .*Sep 12, 2026, 1 page.*
+    timeout: 180000
+- tapOn: VALLEY MARKET, .*
+- assertVisible: Page 1 of 1
+- takeScreenshot: long-top
+- repeat:
+    times: 12
+    commands:
+      - swipe:
+          start: 50%, 60%
+          end: 50%, 15%
+          duration: 100
+- waitForAnimationToEnd
+- takeScreenshot: long-end
+- doubleTapOn: Page 1 of 1
+- waitForAnimationToEnd
+- takeScreenshot: long-zoomed
+- assertVisible: Page 1 of 1

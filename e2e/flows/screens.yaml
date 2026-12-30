@@ -1,0 +1,34 @@
+# Opens every screen the other flows do not.
+appId: ${APP}
+---
+- launchApp
+- tapOn: Search receipts
+- inputText: hammer
+- assertVisible: Found in the text
+- takeScreenshot: search
+- tapOn: Date
+- assertVisible: All of 2026
+- takeScreenshot: search-date
+- tapOn: Oct.*
+- assertVisible: No receipts found
+- tapOn: Remove filter
+- tapOn: Total
+- takeScreenshot: search-total
+- inputText: "40"
+- pressKey: Enter
+- takeScreenshot: search-total-2
+- tapOn: CITY HARDWARE, .*
+- tapOn: Edit
+- tapOn: Total
+- takeScreenshot: edit-total
+- tapOn: Currency, .*
+- tapOn: More…
+- assertVisible: On the receipt
+- takeScreenshot: currencies
+- tapOn: Back
+- tapOn: Date
+- takeScreenshot: edit-date
+- tapOn: Cancel
+- tapOn: 'Sat, Nov 28, 2026'
+- assertVisible: Added
+- takeScreenshot: details

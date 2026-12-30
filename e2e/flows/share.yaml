@@ -1,0 +1,12 @@
+# The system's share sheet opens and shows the image; a copy goes to the gallery.
+appId: ${APP}
+---
+- launchApp
+- tapOn: CITY HARDWARE, .*
+- tapOn: Share
+- waitForAnimationToEnd
+- takeScreenshot: share
+- pressKey: Back
+- tapOn: Save to gallery
+- tapOn: Save
+- assertVisible: Saved to the Echinos folder\.

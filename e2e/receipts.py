@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""receipts.py OUT: draws the made-up receipts the end-to-end tests add, as photos with the time they were taken."""
+"""receipts.py OUT: draws the made-up receipts the end-to-end tests add.
+
+The photo picker of newer Androids names a photo only by its time, so each has its own (yesterday, UTC like the emulator).
+"""
+import os
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
@@ -8,25 +13,26 @@ from PIL import Image, ImageDraw, ImageFont
 WIDTH, LINE = 1080, 60
 
 
-def draw(path, taken, rows):
+def draw(path, hour, rows):
     font = ImageFont.load_default(size=40)
     page = Image.new("RGB", (WIDTH, LINE * (len(rows) + 4)), "white")
     pen = ImageDraw.Draw(page)
-    for i, (left, right) in enumerate(rows):
-        y = LINE * (i + 2)
+    for i, (left, right) in enumerate(rows, start=2):
         if right is None:
-            pen.text((WIDTH / 2, y), left, "black", font, anchor="ma")
+            pen.text((WIDTH / 2, LINE * i), left, "black", font, anchor="ma")
         else:
-            pen.text((120, y), left, "black", font)
-            pen.text((WIDTH - 120, y), right, "black", font, anchor="ra")
-    exif = Image.Exif()
-    exif.get_ifd(0x8769)[0x9003] = taken  # DateTimeOriginal
-    page.save(path, quality=90, exif=exif)
+            pen.text((120, LINE * i), left, "black", font)
+            pen.text((WIDTH - 120, LINE * i), right, "black", font, anchor="ra")
+    page.save(path, quality=90)
+    taken = (datetime.now(timezone.utc) - timedelta(days=1)).replace(hour=hour, minute=0, second=0).timestamp()
+    os.utime(path, (taken, taken))
 
 
 def receipt(shop, date, items, tax):
+    def price(cents):
+        return f"{cents / 100:,.2f}"
+
     subtotal = sum(cents for _, cents in items)
-    price = lambda cents: f"{cents / 100:,.2f}"
     return [
         (shop, None), ("12 EXAMPLE STREET", None), ("SPRINGFIELD, IL 62701", None), ("", None),
         ("DATE", date), ("", None),
@@ -38,10 +44,8 @@ def receipt(shop, date, items, tax):
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-draw(out / "hardware.jpg", "2026:11:28 14:32:00",
-     receipt("CITY HARDWARE", "11/28/2026", [("HAMMER", 1899), ("WOOD SCREWS", 749), ("PAINT BRUSH", 1299)], 338))
-draw(out / "bakery.jpg", "2026:10:03 09:15:00",
-     receipt("CORNER BAKERY", "10/03/2026", [("RYE BREAD", 540), ("COFFEE", 320)], 69))
-# 20 times as tall as it is wide.
-draw(out / "long.jpg", "2026:09:12 18:05:00",
-     receipt("VALLEY MARKET", "09/12/2026", [(f"GROCERY ITEM {n}", 100 + n) for n in range(1, 341)], 2500))
+draw(out / "hardware.jpg", 14, receipt("CITY HARDWARE", "11/28/2026", [("HAMMER", 1899), ("WOOD SCREWS", 749), ("PAINT BRUSH", 1299)], 338))
+draw(out / "bakery.jpg", 9, receipt("CORNER BAKERY", "10/03/2026", [("RYE BREAD", 540), ("COFFEE", 320)], 69))
+draw(out / "florist.jpg", 11, receipt("GREEN FLORIST", "10/17/2026", [("TULIPS", 1200), ("VASE", 1650)], 242))
+# About 20 times as tall as it is wide.
+draw(out / "long.jpg", 18, receipt("VALLEY MARKET", "09/12/2026", [(f"GROCERY ITEM {n}", 100 + n) for n in range(1, 341)], 2500))

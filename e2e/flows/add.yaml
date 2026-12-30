@@ -1,0 +1,33 @@
+# Adds three photos as three receipts through the system's photo picker (Android 11 shows the document picker instead).
+appId: ${APP}
+---
+- launchApp
+- tapOn: Photos
+- waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: Recent
+    commands:
+      - longPressOn: hardware.jpg, .*
+      - tapOn: bakery.jpg, .*
+      - tapOn: florist.jpg, .*
+      - tapOn: Open|Select
+- runFlow:
+    when:
+      visible: Collections
+    commands:
+      - tapOn: Photo taken on .* 2:00.PM
+      - tapOn: Photo taken on .* 9:00.AM
+      - tapOn: Photo taken on .* 11:00.AM
+      - tapOn: Add.*|Done
+- tapOn: 3 receipts
+# Text recognition has read all three.
+- extendedWaitUntil:
+    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
+    timeout: 120000
+- extendedWaitUntil:
+    visible: CORNER BAKERY, \$9\.29, .*Oct 3, 2026, 1 page.*
+    timeout: 120000
+- extendedWaitUntil:
+    visible: GREEN FLORIST, \$30\.92, .*Oct 17, 2026, 1 page.*
+    timeout: 120000

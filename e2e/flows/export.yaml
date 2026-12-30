@@ -1,0 +1,14 @@
+# Exports into the folder the system's save screen starts in.
+appId: ${APP}
+---
+- launchApp
+- tapOn: More options
+- tapOn: Export
+- waitForAnimationToEnd
+- takeScreenshot: export-picker
+- tapOn: SAVE
+- extendedWaitUntil:
+    visible: Export finished
+    timeout: 60000
+- takeScreenshot: export-finished
+- tapOn: Done

@@ -1,0 +1,10 @@
+# Leaves the app with a note half typed.
+appId: ${APP}
+---
+- launchApp
+- tapOn: CITY HARDWARE, .*
+- tapOn: Edit
+- tapOn: Note
+- inputText: Half typed
+- assertVisible: Half typed
+- pressKey: Home

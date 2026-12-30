@@ -1,0 +1,28 @@
+# The receipts of add.yaml and change.yaml are all there, with their images, the typed values and the trash.
+appId: ${APP}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
+    timeout: 120000
+- extendedWaitUntil:
+    visible: 'Typed Bakery, \$9\.29, .*Oct 3, 2026, 1 page, note: Typed note.*'
+    timeout: 120000
+- assertNotVisible: GREEN FLORIST.*
+- tapOn: CITY HARDWARE, .*
+- assertVisible: Page 1 of 1
+- takeScreenshot: ${STEP}-hardware
+- tapOn: Back
+- tapOn: Typed Bakery, .*
+- assertVisible: Page 1 of 1
+- takeScreenshot: ${STEP}-bakery
+- tapOn: Back
+- tapOn: More options
+- tapOn: Trash
+- assertVisible: 1 receipt\. .*
+- extendedWaitUntil:
+    visible: Restore GREEN FLORIST
+    timeout: 120000
+- tapOn: Oct 17, 2026|.*, Oct 17, 2026
+- assertVisible: Page 1 of 1
+- takeScreenshot: ${STEP}-florist
