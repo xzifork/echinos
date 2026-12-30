@@ -564,7 +564,6 @@ class ReceiptDetailScreenTest {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SHARE).performClick()
         composeRule.onNodeWithTag(ReceiptDetailTestTags.SAVE_TO_GALLERY).performClick()
         composeRule.waitForIdle()
-        // One tap each; neither toggles the strip.
         assertEquals(listOf("share", "saveToGallery"), calls)
     }
 
@@ -760,6 +759,15 @@ class ReceiptDetailScreenTest {
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.LINK).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.EDIT).assertCountEquals(0)
         composeRule.onAllNodesWithTag(ReceiptDetailTestTags.MOVE_TO_TRASH).assertCountEquals(0)
+    }
+
+    /** A note of any length scrolls above the banner, which says that the receipt will be deleted. */
+    @Test
+    fun trashedMode_theBannerAndRestoreStayInView_withAVeryLongNote() {
+        setScreen(receipt(note = "A line of the note\n".repeat(60).trim()), trash = TrashedReceiptInfo(movedAt, daysLeft = 12))
+        composeRule.onNodeWithText("In the trash, 12 days left").assertIsDisplayed()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.MOVED_TO_TRASH_LINE).assertIsDisplayed()
+        composeRule.onNodeWithTag(ReceiptDetailTestTags.RESTORE).assertIsDisplayed()
     }
 
     @Test

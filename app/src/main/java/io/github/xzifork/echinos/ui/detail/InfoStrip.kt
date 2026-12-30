@@ -69,7 +69,8 @@ import io.github.xzifork.echinos.ui.theme.TABULAR_NUMBERS
  *
  * It shows the whole note, takes at most [maxHeight] (60 % of the screen), and its text scrolls inside (fading at an edge
  * with more beyond it), while its buttons stay at the bottom, in thumb reach: "Edit", "To gallery" and "Share" (the last
- * two only with an image). In the trash ([trash] set) nothing can be edited: the red banner and Restore instead.
+ * two only with an image). In the trash ([trash] set) nothing can be edited: the red banner and Restore stay there
+ * instead.
  *
  * The panel draws under the navigation bar and pads its content by it.
  */
@@ -134,9 +135,9 @@ internal fun InfoStrip(
                         .testTag(ReceiptDetailTestTags.NOTE),
                 )
             }
-            if (trash != null) TrashBanner(trash)
         }
         if (trash != null) {
+            TrashBanner(trash)
             AppButton(
                 text = stringResource(R.string.trash_restore),
                 onClick = actions.trash.onRestoreClick,
@@ -418,7 +419,7 @@ private fun StripButtons(
 
 /** A date and time with weekday and year, in the phone's own format and current time zone. */
 @Composable
-internal fun detailDateTime(millis: Long): String = DateUtils.formatDateTime(
+private fun detailDateTime(millis: Long): String = DateUtils.formatDateTime(
     LocalContext.current,
     millis,
     DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY or DateUtils.FORMAT_SHOW_DATE or

@@ -32,6 +32,7 @@ import io.github.xzifork.echinos.ui.detail.EditorUi
 import io.github.xzifork.echinos.ui.detail.ReceiptDetail
 import io.github.xzifork.echinos.ui.detail.ReceiptDetailScreen
 import io.github.xzifork.echinos.ui.detail.SharingUi
+import io.github.xzifork.echinos.ui.detail.TrashedReceiptInfo
 import io.github.xzifork.echinos.ui.error.DatabaseErrorScreen
 import io.github.xzifork.echinos.ui.home.HomeMessage
 import io.github.xzifork.echinos.ui.home.HomeScreen
@@ -233,6 +234,7 @@ class FontScaleScreenshotTest {
 
     private fun detail(
         receipt: ReceiptDetail,
+        trash: TrashedReceiptInfo? = null,
         showMoveToTrashDialog: Boolean = false,
         editor: EditorUi? = null,
         pagesToSave: Int? = null,
@@ -241,6 +243,7 @@ class FontScaleScreenshotTest {
         ReceiptDetailScreen(
             receipt = remember { receipt.withImage(fakeReceiptBitmap()) },
             isWriting = false,
+            trash = trash,
             showMoveToTrashDialog = showMoveToTrashDialog,
             editor = editor,
             sharing = SharingUi(pagesToSave = pagesToSave, isSavingToGallery = isSavingToGallery),
@@ -286,6 +289,21 @@ class FontScaleScreenshotTest {
     fun font200_tiny_detail() {
         detail(DetailSamples.scanTwoPages)
         capture("font200_tiny_detail")
+    }
+
+    /** In the trash: the banner and Restore stay in view, and the values and the note scroll above them. */
+    @Test
+    @Config(qualifiers = TINY_PHONE)
+    fun font200_tiny_detail_trashed() {
+        detail(DetailSamples.withLongNote, trash = DetailSamples.inTrash)
+        capture("font200_tiny_detail_trashed")
+    }
+
+    @Test
+    @Config(qualifiers = NARROW_PHONE)
+    fun font200_narrow_detail_trashed() {
+        detail(DetailSamples.withLongNote, trash = DetailSamples.inTrash)
+        capture("font200_narrow_detail_trashed")
     }
 
     /** The date's link wraps below it, as the total goes below the merchant where they do not fit side by side. */
