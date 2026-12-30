@@ -122,11 +122,7 @@ class AppUpdater(
         isStarted = false
         following?.cancel()
         // The installer never opens over another app.
-        if (taskKind == TaskKind.INSTALLATION && task?.isActive == true) {
-            task?.cancel()
-            _state.update { it.copy(isChecking = false) }
-        }
-        _state.update { it.copy(fileToInstall = null) }
+        cancelInstallation()
     }
 
     // --- Checking ---
@@ -199,8 +195,9 @@ class AppUpdater(
         _state.update { it.copy(showsCard = true, isCardAskedFor = true) }
     }
 
-    /** ×: this version's card stays away until the user asks. */
+    /** ×: this version's card stays away until the user asks, and an "Install" just tapped goes no further. */
     fun closeCard() {
+        cancelInstallation()
         memory.closedVersion = status.release?.version
         _state.update { it.copy(showsCard = false, isCardAskedFor = false) }
     }
@@ -362,6 +359,14 @@ class AppUpdater(
             }
             _state.update { it.copy(isChecking = false) }
         }
+    }
+
+    private fun cancelInstallation() {
+        if (taskKind == TaskKind.INSTALLATION && task?.isActive == true) {
+            task?.cancel()
+            _state.update { it.copy(isChecking = false) }
+        }
+        _state.update { it.copy(fileToInstall = null) }
     }
 
     /** [UpdateState.fileToInstall] was handed to Android's installer, or a save or a backup began meanwhile. */

@@ -704,6 +704,17 @@ class AppUpdaterTest {
     }
 
     @Test
+    fun closingTheCard_rightAfterInstall_opensNoInstaller() {
+        openReady()
+        updater.install()
+        updater.closeCard()
+        settle()
+        assertNull(state.fileToInstall)
+        assertFalse(state.isChecking)
+        assertFalse(state.showsCard)
+    }
+
+    @Test
     fun thePermissionTakenBackLater_isAskedForAgain_andInstallGoesOn() {
         openReady()
         mayInstall = false
