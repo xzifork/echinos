@@ -2,6 +2,7 @@
 
 Only what the owner decided, one line each, in the order of their dates, the newest first, with the reason and its origin: "(owner decision)", or "(approved by the owner)" for an option the owner chose from proposals; nothing added.
 
+- 2026-12-30: Backups carry the format marker `echinos-archive`, and import accepts the old one, `receipt-vault-archive`, as well, for good, so every backup made under the old name can still be imported (owner decision).
 - 2026-12-29: The app gets the name Echinos (said eh-KEY-noss) and the application id `io.github.xzifork.echinos`, before automatic updates, because many others use "Receipt Vault", an app on Google Play has `com.receiptvault.app`, and a later change would affect more users; an echinos was the jar in which ancient Athenians sealed the evidence for a trial, and the word also means hedgehog. Android treats it as a new app, so the receipts move with Export and Import (owner decision).
 - 2026-12-29: A release is built from the `release` build type, signed with the same fixed key as the debug app (the `SIGNING_*` secrets), and shrunk with R8 (supersedes R8 off, 2026-12-05, because almost all of the APK is unused library code: 33 MB, 5 MB shrunk). The app the owner tests is built the same way, so what is tested is what users get (owner decision).
 - 2026-12-29: When the app is uninstalled, Android offers to keep its data (`hasFragileUserData`), because the receipts exist only on the phone; the box is not ticked by itself, so the warnings against uninstalling stay (owner decision).

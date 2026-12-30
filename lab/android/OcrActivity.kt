@@ -1,9 +1,9 @@
-package com.receiptvault.app
+package io.github.xzifork.echinos
 
 import android.app.Activity
 import android.os.Bundle
-import com.receiptvault.app.data.MlKitTextReader
-import com.receiptvault.app.data.readWords
+import io.github.xzifork.echinos.data.MlKitTextReader
+import io.github.xzifork.echinos.data.readWords
 import java.io.File
 import kotlin.concurrent.thread
 import kotlinx.coroutines.runBlocking

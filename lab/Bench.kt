@@ -1,6 +1,6 @@
-import com.receiptvault.app.data.LineReconstruction
-import com.receiptvault.app.data.extraction.Reading
-import com.receiptvault.app.data.extraction.ReceiptRules
+import io.github.xzifork.echinos.data.LineReconstruction
+import io.github.xzifork.echinos.data.extraction.Reading
+import io.github.xzifork.echinos.data.extraction.ReceiptRules
 import java.io.File
 import java.time.LocalDate
 

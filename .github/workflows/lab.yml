@@ -35,9 +35,9 @@ jobs:
         run: |
           pip install -q pyarrow
           (python3 lab/fetch.py ${{ matrix.shard }} 12 "$RUNNER_TEMP/photos" > fetch.log 2>&1; echo "fetched" >> fetch.log) &
-          mkdir -p app/src/noGooglePlayDebug/java/com/receiptvault/app
+          mkdir -p app/src/noGooglePlayDebug/java/io/github/xzifork/echinos
           cp lab/android/AndroidManifest.xml app/src/noGooglePlayDebug/
-          cp lab/android/OcrActivity.kt app/src/noGooglePlayDebug/java/com/receiptvault/app/
+          cp lab/android/OcrActivity.kt app/src/noGooglePlayDebug/java/io/github/xzifork/echinos/
           # The emulator is not an ARM phone.
           sed -i 's/abiFilters += "arm64-v8a"/abiFilters += "x86_64"/' app/build.gradle.kts
           grep -q x86_64 app/build.gradle.kts

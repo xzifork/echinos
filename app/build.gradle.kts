@@ -66,7 +66,7 @@ val releaseVersionCode: Int = run {
 }
 
 android {
-    namespace = "com.receiptvault.app"
+    namespace = "io.github.xzifork.echinos"
     compileSdk {
         version = release(37) {
             minorApiLevel = 2
@@ -74,7 +74,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.receiptvault.app"
+        applicationId = "io.github.xzifork.echinos"
         minSdk = 30
         targetSdk = 37
         // The debug app's version; the release app's is set in androidComponents below.
@@ -106,8 +106,8 @@ android {
     }
 
     buildTypes {
-        // The real app (com.receiptvault.app) is the release build, made by .github/workflows/release.yml. The debug build
-        // is the app tested on the phone, so both are built alike (owner decision, 2026-12-29): shrunk with R8 and signed
+        // The real app (io.github.xzifork.echinos) is the release build, made by .github/workflows/release.yml. The debug
+        // build is the app tested on the phone, so both are built alike (owner decision, 2026-12-29): shrunk with R8 and signed
         // with the fixed CI key when CI provides it, otherwise with the committed debug key (local builds and tests).
         // Unit tests run on the code and resources before R8.
         configureEach {
@@ -116,7 +116,7 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName(if (useCiSigningKey) "ci" else "debug")
         }
-        // Debug builds are a separate app ("Receipt Vault Debug", com.receiptvault.app.debug), so test builds never
+        // Debug builds are a separate app ("Echinos Debug", io.github.xzifork.echinos.debug), so test builds never
         // replace the real app or touch its receipts (owner decision, 2026-12-05). Its launcher label comes from
         // src/debug/res/values/strings.xml.
         debug {

@@ -1,0 +1,27 @@
+package io.github.xzifork.echinos.data
+
+/** Result of opening the database at app start. */
+sealed interface DatabaseStatus {
+    /** Still opening; the UI shows an empty background. */
+    data object Opening : DatabaseStatus
+
+    /** Open and validated; the home screen may read it. */
+    data object Ready : DatabaseStatus
+
+    /**
+     * Could not be opened, for example because a newer build left a newer schema version (Room has no downgrade
+     * path), SQLite reported the file as corrupt (while opening or in any later query), or the home list query or
+     * the receipt screen's query failed after the database opened. It then stays failed for the rest of the session
+     * and nothing is written to the database. The UI shows the database-error screen. The database file is never
+     * deleted, recreated or modified.
+     */
+    data object Failed : DatabaseStatus
+
+    /**
+     * The safety copy that must precede a database upgrade could not be made, so the database was not opened (and not
+     * upgraded): the file is untouched. Set only from [Opening] and final for the process: nothing moves it to another
+     * status, and only a new process tries again. Every write path treats it like [Failed]. The UI shows the
+     * database-error screen with the [failure]'s next step and a button that ends the process.
+     */
+    data class BackupFailed(val failure: DatabaseBackupFailure) : DatabaseStatus
+}
