@@ -158,6 +158,7 @@ else
     check_report
   fi
   if [ "$PART" = use ]; then
+    python3 .maestro/scripts/editor.py "$OUT"
     # The copy in the gallery is the photo, byte for byte.
     adb shell cat "/sdcard/Pictures/Echinos/*" | cmp - "$PHOTOS/bakery.heic"
     # Maestro's killApp does nothing and says nothing when the app is still in the foreground.

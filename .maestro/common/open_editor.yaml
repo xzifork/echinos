@@ -1,0 +1,12 @@
+# Opens the editor of the receipt that is showing and waits for the keyboard. scripts/editor.py checks in the screenshot
+# editor-SCREENSHOT where the editor stands.
+appId: io.github.xzifork.echinos
+---
+- tapOn: Edit
+- extendedWaitUntil:
+    visible:
+      id: com\.google\.android\.inputmethod\..*
+    timeout: 20000
+    optional: true
+- waitForAnimationToEnd
+- takeScreenshot: editor-${SCREENSHOT}
