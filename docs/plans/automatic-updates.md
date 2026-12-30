@@ -1,6 +1,6 @@
 # Automatic updates
 
-Numbers in brackets are the drawings in `automatic-updates/`, light and dark; the empty list and the largest font size only light. Where a drawing and the text differ, the text counts.
+Numbers in brackets are the design drawings, which were deleted when the step was finished (they are in git history). Where a drawing and the text differ, the text counts.
 
 ## What changes for the owner
 

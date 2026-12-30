@@ -27,7 +27,7 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 - [x] **No hidden receipt details** (the panel shows the whole note and no longer opens) (PR #33)
 - [x] **End-to-end tests** (a part of CI, in emulators) (PR #34)
 - [x] **Diagnostics button** ("Report mistake": a mail the user sends from their own mail app) (PR #35)
+- [x] **Automatic updates** (PR #36)
 
 ## Next
 
-- [ ] **Automatic updates** — needs a plan
