@@ -1,0 +1,44 @@
+# Google's document scanner, given a photo of a receipt instead of the emulator's camera, hands its scan to the app.
+appId: ${APP}
+---
+- launchApp
+- waitForAnimationToEnd
+- tapOn: Scan
+- tapOn: Scan now
+- extendedWaitUntil:
+    visible: Got it|Import from gallery|Something went wrong
+    timeout: 120000
+# Google Play services could not download the scanner.
+- repeat:
+    times: 4
+    while:
+      visible: Something went wrong
+    commands:
+      - takeScreenshot: scanner-missing
+      - tapOn: Cancel
+      - waitForAnimationToEnd
+      - tapOn: Scan
+      - extendedWaitUntil:
+          visible: Got it|Import from gallery|Something went wrong
+          timeout: 120000
+# Android's hint about full screen.
+- runFlow:
+    when:
+      visible: Got it
+    commands:
+      - tapOn: Got it
+- tapOn: Import from gallery
+- extendedWaitUntil:
+    visible: Collections
+    timeout: 30000
+- tapOn: Photo taken on .* 2:00.PM
+- tapOn: Add.*|Done
+- extendedWaitUntil:
+    visible: Next
+    timeout: 60000
+- takeScreenshot: scanner
+- tapOn: Next
+- extendedWaitUntil:
+    visible: CITY HARDWARE, \$42\.85, .*Nov 28, 2026, 1 page.*
+    timeout: 120000
+- takeScreenshot: scanned
