@@ -9,9 +9,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
@@ -22,11 +19,8 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeLeft
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -323,27 +317,6 @@ class NavigationRestorationTest {
         composeRule.onNodeWithTag(ReceiptDetailTestTags.EDIT_CANCEL).performClick()
         composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.DISCARD_DIALOG), timeoutMillis = 10_000)
         assertEquals("Stored note", container.database.findReceiptByUuid(uuidOf(id))!!.note)
-    }
-
-    /** The info strip's remembered flag is AppContent's saveable state, so a restored process keeps it. */
-    @Test
-    fun restoredWithTheStripExpanded_showsItExpanded_onTheSamePage() {
-        saveReceipt(pages = 2)
-        val tester = StateRestorationTester(composeRule)
-        setContent(tester)
-        openTheReceipt()
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.PAGER).performTouchInput { swipeLeft() }
-        composeRule.waitForIdle()
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).performSemanticsAction(SemanticsActions.OnClick)
-        composeRule.waitForIdle()
-
-        processDeath(tester)
-        holdRestoredCompositionsOpening = false
-
-        composeRule.waitUntilExactlyOneExists(hasTestTag(ReceiptDetailTestTags.INFO_STRIP), timeoutMillis = 10_000)
-        composeRule.onNodeWithTag(ReceiptDetailTestTags.INFO_STRIP).assert(
-            SemanticsMatcher("expanded") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "Show less" },
-        )
     }
 
     private fun uuidOf(id: Long): String = runBlocking {

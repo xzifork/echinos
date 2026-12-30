@@ -37,9 +37,6 @@ import java.time.LocalDate
  *
  * [onDateCorrected] is called after a Save that changed the receipt's date, so the list shows it at its new place.
  *
- * [infoStripExpanded] is whether the info strip is expanded; the caller keeps it (one remembered flag for every
- * receipt opened from the list, and a separate one, starting collapsed, for a receipt opened from the trash).
- *
  * Share: when the view model hands over a checked share ([ReceiptSharing.pendingShare]), this starts Android's
  * share sheet with [startActivity] (the activity's own; replaced only by tests) and reports how it went: no app at all
  * (`ActivityNotFoundException`) shows "Can't share", any other failure "Couldn't open the share sheet.". Every resume
@@ -52,8 +49,6 @@ fun ReceiptDetailRoute(
     onMovedToTrash: () -> Unit = {},
     onRestored: (uuid: String?) -> Unit = {},
     onDateCorrected: (uuid: String, date: LocalDate?) -> Unit = { _, _ -> },
-    infoStripExpanded: Boolean = false,
-    onInfoStripExpandedChange: (Boolean) -> Unit = {},
     onBack: () -> Unit = onClose,
     startActivity: ((Intent) -> Unit)? = null,
 ) {
@@ -165,11 +160,9 @@ fun ReceiptDetailRoute(
             isSavingToGallery = sharing.isSavingToGallery,
             saveNoSpace = sharing.saveNoSpace,
         ),
-        infoExpanded = infoStripExpanded,
-        actions = remember(viewModel, context, onBack, onInfoStripExpandedChange) {
+        actions = remember(viewModel, context, onBack) {
             ReceiptDetailActions(
                 onBack = onBack,
-                onInfoExpandedChange = onInfoStripExpandedChange,
                 onEditClick = viewModel::onEditClick,
                 onReadAgainClick = viewModel::onReadAgainClick,
                 onUpdatePlayServicesClick = { openPlayServicesUpdate(context) },
