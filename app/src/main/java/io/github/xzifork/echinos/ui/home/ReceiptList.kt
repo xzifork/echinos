@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import io.github.xzifork.echinos.R
 import io.github.xzifork.echinos.ui.asOneLine
 import io.github.xzifork.echinos.ui.components.ReceiptImage
+import io.github.xzifork.echinos.ui.components.ReportShownReceipts
 import io.github.xzifork.echinos.ui.components.RowHeadline
 import io.github.xzifork.echinos.ui.components.RowLineSpacing
 import io.github.xzifork.echinos.ui.components.RowThumbnailSize
@@ -70,9 +71,11 @@ internal fun ReceiptList(
     items: List<HomeListItem>,
     listState: LazyListState,
     onReceiptClick: (Long) -> Unit,
+    onReceiptsShown: (receiptIds: List<Long>) -> Unit,
     onHeaderMeasured: (heightPx: Int) -> Unit,
     onSearchChange: ((Search) -> Search) -> Unit,
 ) {
+    ReportShownReceipts(listState, onReceiptsShown) { index -> (items.getOrNull(index) as? HomeListItem.Receipt)?.row?.id }
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()

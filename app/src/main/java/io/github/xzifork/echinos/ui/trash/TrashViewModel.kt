@@ -109,6 +109,8 @@ class TrashViewModel(
     private val onLoadFailed: () -> Unit,
     /** What unread pages wait for ([io.github.xzifork.echinos.data.PageRecognition.state]). */
     reading: StateFlow<ReadingState> = MutableStateFlow(ReadingState.READING),
+    /** The receipts now in view: text recognition reads them first. */
+    val onReceiptsShown: (receiptIds: List<Long>) -> Unit = {},
 ) : ViewModel() {
 
     /** The rows, or null while loading (and after a failed query). */
@@ -232,6 +234,7 @@ class TrashViewModel(
                     writeScope = container.appScope,
                     onLoadFailed = container::markDatabaseFailed,
                     reading = container.pageRecognition.state,
+                    onReceiptsShown = { container.pageRecognition.listedReceipts = it },
                 )
             }
         }

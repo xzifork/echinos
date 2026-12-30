@@ -72,6 +72,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -131,6 +132,25 @@ class NavigationTest {
 
         Espresso.pressBack()
         assertOnTheList()
+    }
+
+    @Test
+    fun textRecognition_knowsTheReceiptsInTheList_andTheOpenOne_untilItIsClosed() {
+        listWithOneReceipt(pages = 1)
+        val id = runBlocking { container.receiptRepository.observeReceiptList().first() }.single().id
+        val recognition = container.pageRecognition
+        composeRule.waitUntil(10_000) { recognition.listedReceipts == listOf(id) }
+        assertNull(recognition.openReceipt)
+
+        openTheReceipt()
+        assertEquals(id, recognition.openReceipt)
+        recreate()
+        assertEquals(id, recognition.openReceipt)
+        assertEquals("Those of the list come next", listOf(id), recognition.listedReceipts)
+
+        Espresso.pressBack()
+        assertOnTheList()
+        composeRule.waitUntil(10_000) { recognition.openReceipt == null }
     }
 
     @Test
