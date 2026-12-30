@@ -1,0 +1,9 @@
+appId: ${APP}
+---
+- takeScreenshot: ${N}-before
+- doubleTapOn:
+    text: Page 1 of 1
+    delay: ${D}
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: ${N}-after

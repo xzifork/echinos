@@ -169,14 +169,22 @@ update() {
 }
 
 probe() { # TEMPORARY
-  install "$STANDARD"
-  flow p-scan || true
+  local D N
+  install "$APK"
   add_photos long.jpg
-  flow p-long || true
-  adb shell pm disable-user --user 0 com.google.android.gms
-  flow p-web || true
-  adb shell dumpsys activity activities | grep -iE "ResumedActivity" | head -3
-  flow p-scan || true
+  flow p-add
+  for D in 50 100 150 200; do
+    flow p-tap "D=$D" "N=top$D" || say "STATUS $?"
+    adb shell dumpsys input > "$OUT/input-top$D.txt"
+  done
+  flow p-scroll || say "STATUS $?"
+  for D in 50 100 150 200; do
+    flow p-tap "D=$D" "N=end$D" || say "STATUS $?"
+    adb shell dumpsys input > "$OUT/input-end$D.txt"
+  done
+  for N in 1 2 3 4 5 6 7 8; do
+    flow p-start || { say "STATUS $?"; ls -laR "$OUT/p-start" | tail -20; find "$OUT/p-start" -name maestro.log -exec tail -30 {} +; adb shell getprop sys.boot_completed; }
+  done
 }
 
 say "start"

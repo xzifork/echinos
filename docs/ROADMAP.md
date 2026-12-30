@@ -25,6 +25,7 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 - [x] **New name Echinos and new application id** (PR #31)
 - [x] **Text recognition reads what the user is looking at first** (PR #32)
 - [x] **No hidden receipt details** (the panel shows the whole note and no longer opens) (PR #33)
+- [x] **End-to-end tests** (a part of CI, in emulators)
 
 ## Next
 
