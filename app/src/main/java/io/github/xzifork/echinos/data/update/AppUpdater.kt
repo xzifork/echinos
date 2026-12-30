@@ -80,6 +80,8 @@ class AppUpdater(
                     memory.isFileChecked -> UpdateStatus.Ready(release)
                     else -> UpdateStatus.Downloading(release)
                 }
+                // Also when Android closed the app while something it opened was in front: the card may have been there.
+                showCardUnlessClosed()
             } else {
                 // The app was updated: onStart deletes the download.
                 memory.release = null
@@ -101,8 +103,7 @@ class AppUpdater(
                 is UpdateStatus.NotUpdated -> status = UpdateStatus.Ready(old.release)
                 else -> Unit
             }
-            val version = status.release?.version
-            _state.update { it.copy(showsCard = version != null && version != memory.closedVersion, isCardAskedFor = false) }
+            showCardUnlessClosed()
         }
         deleteOldDownloads()
         follow()
@@ -188,6 +189,11 @@ class AppUpdater(
     }
 
     // --- The card and the menu ---
+
+    private fun showCardUnlessClosed() {
+        val version = status.release?.version
+        _state.update { it.copy(showsCard = version != null && version != memory.closedVersion, isCardAskedFor = false) }
+    }
 
     /** The user asked for the update: the card shows, also after ×. */
     private fun showCard() {

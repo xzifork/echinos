@@ -153,6 +153,23 @@ class AppUpdaterTest {
         assertFalse(state.showsCard)
     }
 
+    /** Android closed the app while the scanner was in front: a download can still be cancelled on its card. */
+    @Test
+    fun comingBackAfterAndroidClosedTheApp_stillShowsTheCard() {
+        openWithADownload()
+        updater.onStop()
+        restart()
+        open(isOpening = false)
+        assertTrue(state.showsCard)
+
+        updater.cancelDownload()
+        updater.closeCard()
+        updater.onStop()
+        restart()
+        open(isOpening = false)
+        assertFalse(state.showsCard)
+    }
+
     @Test
     fun itAsksAgain_onlySixHoursAfterTheLastAnswer() {
         open()
