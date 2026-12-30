@@ -19,7 +19,7 @@ jobs:
       - name: Set up the build
         uses: ./.github/actions/set-up-build
       - name: Run the tests
-        run: ./gradlew testStandardDebugUnitTest --tests '*ScreenshotTest' --build-cache --stacktrace
+        run: ./gradlew testStandardDebugUnitTest --tests '*ScreenshotTest' --stacktrace
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v7
@@ -28,7 +28,7 @@ jobs:
           path: app/build/outputs/roborazzi/*.png
           retention-days: 5
       - name: Upload the reports
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v7
         with:
           name: screenshot-test-reports

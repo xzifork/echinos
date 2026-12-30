@@ -42,7 +42,7 @@ jobs:
           SIGNING_KEYSTORE_FILE: ${{ steps.key.outputs.file }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
-        run: ./gradlew assembleStandardDebug --build-cache --stacktrace
+        run: ./gradlew assembleStandardDebug --stacktrace
       # The build writes the Room schemas to app/schemas/. A difference means that an entity changed without its new schema
       # being committed (docs/CONSTRAINTS.md, rule 8).
       - name: Check that the Room schemas are committed
