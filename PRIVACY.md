@@ -10,7 +10,7 @@ Something about a receipt reaches the developer only when you tap **Report mista
 - **What for**: only to find and fix mistakes in how the app reads receipts.
 - **Your consent**: sending is voluntary and counts as consent, which you can withdraw at any time.
 - **In the mail**: your e-mail address, what you corrected, the receipt's images with their hidden data (time, camera, rarely the place), and a text file with all the app read, the times of the receipt, your phone's model and region, and the versions of the app, Android and Google Play services.
-- **Not in the mail**: your note and your other receipts.
+- **Not in the mail**: your note and other receipts.
 - **Please don't send**: receipts with health matters or other people's names.
 - **Who sees it**: the developer, any AI development tools the developer uses, your mail service and [AgentMail](https://www.agentmail.to/legal/privacy), which receives the mail; reports are never published.
 - **Where**: the data is handled mostly in the USA, sometimes in other countries.
