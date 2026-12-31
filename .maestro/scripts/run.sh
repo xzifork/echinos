@@ -2,7 +2,7 @@
 # run.sh PART OUT: drives the release app (./gradlew assembleRelease) in the running emulator like a user, with Maestro. OUT
 # gets Maestro's screenshots and logs. PART is one of
 #
-#   use, long-and-report, backup       the flows in ../tests with that tag; each starts with an empty app
+#   use, long-and-report, backup       the flows in the folder of that name; each starts with an empty app
 #   update                             the flows in ../update: over the previous release, uninstalled with the data kept and
 #                                      installed again, without Google Play services, to the other build
 #   self-update, self-update-problems  the flows in ../self-update: the app finds, downloads and installs an update by itself,
@@ -160,10 +160,9 @@ else
   if [ "$PART" = long-and-report ] && [ "$READS" = yes ]; then
     install_mail_app
   fi
-  # By name, share_and_save comes last of its tag: its copy in the gallery would be one more photo to choose from.
-  FLOWS="$(grep -lx "  - $PART" .maestro/tests/*.yaml)"
+  # By name, share_and_save comes last: its copy in the gallery would be one more photo to choose from.
   PASSED=yes
-  for FLOW in $FLOWS; do
+  for FLOW in ".maestro/$PART"/*.yaml; do
     maestro_test -e "READS=$READS" "$FLOW" || PASSED=no
   done
   [ "$PASSED" = yes ]
