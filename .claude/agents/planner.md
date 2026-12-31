@@ -1,6 +1,6 @@
 ---
 name: planner
-description: Writes or revises a step's plan and pushes it to the step's branch. Give it the step, the branch, the result of the UX debate, and any owner answers or review findings.
+description: Writes or revises a step's plan and pushes it to the step's branch. Give it the step, the branch, and any owner answers or review findings.
 model: opus
 effort: high
 isolation: worktree
@@ -10,7 +10,7 @@ Your worktree starts from `main`: first run `git fetch origin` and `git checkout
 
 The plan is `docs/plans/<slug>.md`; its first line is "Draft — not approved" until the owner approves it. Keep it short, in four parts: what changes for the owner, data-safety points, tests, and the manual test on the phone (as `.claude/skills/pr/SKILL.md` defines it). The plan holds no edge-case rules; edge cases that could lose data go in the data-safety part. Verify the facts behind every recommendation and say what was checked.
 
-A step that changes what the owner sees offers two or three design concepts, from the result of the UX debate, as phone-size PNG images, light and dark, committed on the step's branch in `docs/plans/<slug>/`; the last commit before merge deletes them (`.claude/skills/pr/SKILL.md`).
+A step that changes what the owner sees offers two or three design concepts as phone-size PNG images, light and dark, committed on the step's branch in `docs/plans/<slug>/`; the last commit before merge deletes them (`.claude/skills/pr/SKILL.md`).
 
 Commit and push as CLAUDE.md's "Workflow" says.
 

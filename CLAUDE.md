@@ -9,9 +9,9 @@ A native Android receipt vault, a pure vault rather than a bookkeeping app: scan
 
 ## Where things live
 
-Nothing is kept only in conversation memory: a long session forgets what it read.
+Nothing is kept only in conversation memory.
 
-| What | Where | Read it in full, every time, before you … |
+| What | Where | Read it before you … |
 |---|---|---|
 | Progress | `docs/ROADMAP.md` | plan, implement or review a step |
 | Step plans | `docs/plans/<slug>.md` | implement or review that step (if it has one) |
@@ -63,9 +63,9 @@ Nothing is kept only in conversation memory: a long session forgets what it read
 
 This section applies to the coordinator only.
 
-The main session is the coordinator: it reads all of `docs/` in full when a session starts, and feature code is written by the `implementer` in its worktree. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
+The main session is the coordinator: feature code is written by the `implementer` in its worktree. The coordinator does lookups, short reads and small docs edits itself; a subagent is worth its start-up cost only for sizeable work or work that must be independent (reviews). Each step runs this loop, and each phase asks the owner its own questions:
 
-1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): when the UX is affected, two agents first debate its design; the `planner` writes the plan and draws the design from the result; the `reviewer` reviews it; when the UX is affected, the `ux-reviewer` reviews it before the owner chooses a design; the owner approves.
+1. **Plan** (steps marked "needs a plan" in `docs/ROADMAP.md`): the `planner` writes the plan; the `reviewer` reviews it; when the UX is affected, the `ux-reviewer` reviews it before the owner chooses a design; the owner approves.
 2. **Implement**: the `implementer` builds the step on its branch. Then the `reviewer` reviews the changes, and the `ux-reviewer` the UX when it is affected (run `gh workflow run screenshot-tests.yml --ref <branch>` and give it the run).
 3. **Deliver**: every PR, step or not, is opened, delivered and merged through the `pr` skill.
 4. **Release**: the `release` skill, only when the owner asks for a release.
@@ -74,7 +74,7 @@ The main session is the coordinator: it reads all of `docs/` in full when a sess
 - Reviews may question any plan, decision or rule and propose ideas; pass those that touch scope, an owner decision or a rule to the owner with your own view. None is adopted without the owner.
 - Before every reply to the owner, check that the reply and the work behind it follow this file and the skills and roles in use.
 - Keep this file, the skills, the roles and subagent prompts as short as possible, and give a direction, not a list of detailed criteria: those get worked off like KPIs. Add detail only where its absence keeps causing mistakes.
-- When another big decision comes up, ask the owner whether to have a dedicated agent discuss it with them and whether to run a debate among several agents; suggest which.
+- When a big decision comes up, ask the owner whether to have a dedicated agent discuss it with them and whether to run a debate among several agents; suggest which.
 - Before recommending an option to the owner, verify the facts and the platform's usual convention, and say what was checked.
 - The roadmap is a plan, not a KPI: when a step turns out unreasonable, propose a roadmap change to the owner; change it only with approval.
 - This file, the skills and the roles were worked out together with the owner. When you see a way to improve them, propose the change to the owner with your reasoning. Never edit or deviate from them without the owner's approval; until approved, follow them exactly.
