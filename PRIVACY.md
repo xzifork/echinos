@@ -1,18 +1,12 @@
 # Privacy
 
-Echinos goes online only for its own updates: it asks GitHub for the newest version, and downloads it when you tap **Update**. [GitHub](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) sees your IP address, that you use Echinos and, with the download, your phone's model and Android version. Nothing about your receipts is sent.
+Echinos goes online only for its own updates. GitHub then sees your IP address and, with a download, your phone's model and Android version ([GitHub's privacy page](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)). Nothing about your receipts is sent.
 
 ## Report mistake
 
-Something about a receipt reaches the developer only when you tap **Report mistake** and send the mail from your own mail app, where you can change it first.
+Only a mail you send yourself reaches the developers. It holds the receipt's images, which can contain when and where they were taken, what the app read and what you corrected, and your phone's model, region and software versions. You can read it and remove anything before you send it.
 
-- **Who is responsible**: the Echinos authors, [echinos@agentmail.to](mailto:echinos@agentmail.to).
-- **What for**: only to find and fix mistakes in how the app reads receipts.
-- **Your consent**: sending is voluntary and counts as consent, which you can withdraw at any time.
-- **In the mail**: your e-mail address, what you corrected, the receipt's images with their hidden data (time, camera, rarely the place), and a text file with all the app read, the times of the receipt, your phone's model and region, and the versions of the app, Android and Google Play services.
-- **Not in the mail**: your note and other receipts.
-- **Please don't send**: receipts with health matters or other people's names.
-- **Who sees it**: the developer, any AI development tools the developer uses, your mail service and [AgentMail](https://www.agentmail.to/legal/privacy), which receives the mail; reports are never published.
-- **Where**: the data is handled mostly in the USA, sometimes in other countries.
-- **How long**: the mail is deleted once the mistake is dealt with, or when you ask, but what AI tools have read stays in the developer's records, and backups may last longer.
-- **Your rights**: write to the address above to see, correct, delete, restrict or take along your data or object to its use, or complain to a data protection authority.
+- **What for:** only to fix mistakes in how the app reads receipts. Sending is voluntary.
+- **Who sees it:** the Echinos authors, the AI development tools they use, and [AgentMail](https://www.agentmail.to/legal/privacy), which receives the mail. They may process it in other countries than yours. It is never published.
+- **How long:** the mail is deleted once the mistake is dealt with. Records in the AI tools remain.
+- **Your rights:** write to [echinos@agentmail.to](mailto:echinos@agentmail.to) to see, correct or delete your data, or to withdraw your consent. You can also complain to a data protection authority.
