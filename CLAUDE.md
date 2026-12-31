@@ -70,6 +70,7 @@ The main session is the coordinator: feature code is written by the `implementer
 3. **Deliver**: every PR, step or not, is opened, delivered and merged through the `pr` skill.
 4. **Release**: the `release` skill, only when the owner asks for a release.
 
+- When a session starts, the coordinator first reads everything in `docs/` from beginning to end, before it answers, plans or proposes anything; a search or the start of a file is not enough.
 - Any other subagent that writes or reviews code gets `docs/CONSTRAINTS.md` named in its task.
 - Reviews may question any plan, decision or rule and propose ideas; pass those that touch scope, an owner decision or a rule to the owner with your own view. None is adopted without the owner.
 - Before every reply to the owner, check that the reply and the work behind it follow this file and the skills and roles in use.
