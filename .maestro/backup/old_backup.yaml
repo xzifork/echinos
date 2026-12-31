@@ -2,8 +2,6 @@
 # outside the trash, with the values and images that show. The one in its trash is imported only until 30 days after it was
 # moved there, 2027-01-19. scripts/shown.py compares each screenshot named after an image of the backup with it.
 appId: io.github.xzifork.echinos
-tags:
-  - backup
 ---
 - runFlow:
     file: ../common/import_backup.yaml

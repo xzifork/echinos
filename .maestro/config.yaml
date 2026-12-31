@@ -1,8 +1,0 @@
-# Maestro runs these; common/ holds the steps they share, update/ and self-update/ the ones scripts/run.sh runs between installs.
-flows:
-  - tests/*
-executionOrder:
-  flowsOrder:
-    - screens
-    # Last of its tag comes share_and_save: its copy in the gallery would be one more photo to choose from.
-    - process_death

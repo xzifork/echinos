@@ -2,7 +2,7 @@
 # run.sh PART OUT: drives the release app (./gradlew assembleRelease) in the running emulator like a user, with Maestro. OUT
 # gets Maestro's screenshots and logs. PART is one of
 #
-#   use, long-and-report, backup       the flows in ../tests with that tag; each starts with an empty app
+#   use, long-and-report, backup       the flows in the folder of that name; each starts with an empty app
 #   update                             the flows in ../update: over the previous release, uninstalled with the data kept and
 #                                      installed again, without Google Play services, to the other build
 #   self-update, self-update-problems  the flows in ../self-update: the app finds, downloads and installs an update by itself,
@@ -33,7 +33,20 @@ else
   READS=yes APK="$NO_GOOGLE_PLAY"
 fi
 
+# maestro_test FLOW, with Maestro's options before it. Android 11's file picker sometimes crashes while Maestro reads its screen:
+# then the flow runs once more, with the app empty again. Any other failure stays one, and so does a crash of the app.
 maestro_test() {
+  local LOG
+  maestro test --test-output-dir "$OUT" "$@" && return
+  # Maestro empties the log at the start of each flow.
+  LOG="$(adb logcat -d)"
+  grep "Force finishing activity .*com.google.android.documentsui/" <<< "$LOG" || return 1
+  if grep -E "Process: $APP,|>>> $APP <<<" <<< "$LOG"; then
+    return 1
+  fi
+  echo "Android's file picker crashed: once more"
+  adb shell pm clear "$APP"
+  adb shell "rm -f /sdcard/Download/echinos-backup-*"
   maestro test --test-output-dir "$OUT" "$@"
 }
 
@@ -83,14 +96,8 @@ update() {
   # refuses to install that over it.
   TAG=$(git describe --tags --abbrev=0 --match 'v*')
   # Its receipts are made by its own flows, because its buttons and texts can differ from this commit's.
-  if [ "$TAG" = v0.3.0 ]; then
-    # 0.3.0 was still Receipt Vault, another app: until 0.4.0 is out, this commit's own build stands in.
-    cp "$STANDARD" "$PREVIOUS"
-    cp -r .maestro "$PHOTOS"
-  else
-    gh release download "$TAG" -p "Echinos-${TAG#v}.apk" -O "$PREVIOUS"
-    git archive "$TAG" .maestro | tar -x -C "$PHOTOS"
-  fi
+  gh release download "$TAG" -p "Echinos-${TAG#v}.apk" -O "$PREVIOUS"
+  git archive "$TAG" .maestro | tar -x -C "$PHOTOS"
   # A release has the real key. Signed like this commit's APKs, it can be updated by them.
   sign "$PREVIOUS"
   adb install "$PREVIOUS"
@@ -153,7 +160,12 @@ else
   if [ "$PART" = long-and-report ] && [ "$READS" = yes ]; then
     install_mail_app
   fi
-  maestro_test -e "READS=$READS" --include-tags "$PART" .maestro
+  # By name, share_and_save comes last: its copy in the gallery would be one more photo to choose from.
+  PASSED=yes
+  for FLOW in ".maestro/$PART"/*.yaml; do
+    maestro_test -e "READS=$READS" "$FLOW" || PASSED=no
+  done
+  [ "$PASSED" = yes ]
   if [ "$PART" = long-and-report ] && [ "$READS" = yes ]; then
     check_report
   fi

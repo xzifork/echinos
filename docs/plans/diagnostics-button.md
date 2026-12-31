@@ -37,15 +37,7 @@ The mail also shows the sender's e-mail address, and often their name.
 
 ### "Who sees it": `PRIVACY.md`
 
-A new page in the root of the repository, linked from the README. The app opens `https://github.com/xzifork/echinos/blob/main/PRIVACY.md` in the browser; offline, the browser says that there is no connection. Short and in plain words, with what the EU's law asks for (GDPR, article 13):
-
-- **Who is responsible**: "The Echinos authors", `echinos@agentmail.to`.
-- **What for**: only to find and fix mistakes in reading receipts. Sending is voluntary and counts as consent, which can be withdrawn.
-- **What**: the table above, and the sender's address. Please don't send receipts with health matters or other people's names.
-- **Who sees it**: the developer; the user's mail service; AgentMail, which receives the mail and may use samples to train its protection against spam and fraud; Anthropic, whose AI Claude reads it. Reports are never published. E-mail is not encrypted from end to end.
-- **Transfer to the USA**: AgentMail and Anthropic process the data there and may do so in other countries. The EU accepts the USA's protection only for companies certified for it. AgentMail names the EU's standard contracts as one safeguard it may use; Anthropic names the same contracts or an EU decision on the country. Links show where to read or ask for them.
-- **How long**: in the AgentMail mailbox until the mistake is dealt with, and deleted on request. The page says that this may not cover everything: what the AI has read stays in the records of its sessions, and AgentMail does not say how long its backups last. The app itself says nothing about deletion.
-- **Rights**: see, correct, delete (as above), restrict or take along the data, object, withdraw the consent, and complain to a data protection authority. A mail to the address is enough.
+A new page in the root of the repository, linked from the README. The app opens `https://github.com/xzifork/echinos/blob/main/PRIVACY.md` in the browser; offline, the browser says that there is no connection. What it says stands only there.
 
 ## Data safety
 
@@ -69,7 +61,7 @@ After `feat/no-hidden-receipt-details`:
 
 1. **The hand-over**, then the owner's only phone test, because mail apps differ in what they accept. It offers mail apps only: the app looks for the apps that answer to a mail address and addresses the mail with its attachments to those that take it. One opens directly; several are offered in Android's own list. The manifest names mail apps so that the app can see them, which is no permission. **Fallback**: Android's share sheet, as FairScan does, where the user picks the mail app; other apps then show up too.
 2. **The mailbox, once**: `echinos@agentmail.to` exists. The coordinator tries it with a test mail: it arrives complete, and an attachment can be read.
-3. The rest. `lab/Bench.kt` learns several pages in one file and the day of the scan. Before release: whether AgentMail and Anthropic are certified for the EU, for `PRIVACY.md`. `docs/DECISIONS.md`, `docs/IDEAS.md` and `README.md` are updated.
+3. The rest. `lab/Bench.kt` learns several pages in one file and the day of the scan. `docs/DECISIONS.md`, `docs/IDEAS.md` and `README.md` are updated.
 
 ## Facts checked
 

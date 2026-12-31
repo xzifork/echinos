@@ -1,7 +1,5 @@
 # A backup of three receipts, saved into the folder the system's save screen starts in, brings them back into the empty app.
 appId: io.github.xzifork.echinos
-tags:
-  - backup
 ---
 - launchApp:
     clearState: true

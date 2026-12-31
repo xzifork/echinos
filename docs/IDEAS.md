@@ -46,6 +46,10 @@ Ways to view receipts on a computer:
 
 ## Backlog
 
+### Receipts as PDF (not decided)
+
+- Add a receipt that is a PDF, for example from a hotel, an airline or an online shop.
+
 ### Page editing and version history (not decided)
 
 - Formerly step ④d, removed from the roadmap on 2026-12-02: add, delete and reorder the pages of a saved receipt.

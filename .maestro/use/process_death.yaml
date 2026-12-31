@@ -1,8 +1,6 @@
 # Android ends the app in the background while a note is half typed: the same receipt, the same editor and the same text come
 # back. scripts/run.sh checks that Android really ended it.
 appId: io.github.xzifork.echinos
-tags:
-  - use
 ---
 - launchApp:
     clearState: true
