@@ -9,7 +9,7 @@ A native Android receipt vault, a pure vault rather than a bookkeeping app: scan
 
 ## Where things live
 
-Nothing is kept only in conversation memory.
+What concerns the repository goes into its docs; what concerns the developer goes into the cloud environment. The coordinator reads everything in `docs/` from beginning to end when a session starts.
 
 | What | Where | Read it before you … |
 |---|---|---|

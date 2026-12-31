@@ -2,8 +2,6 @@
 # (scripts/run.sh compares them): the one of ../mail-app, which shows and keeps what it got, and Gmail, which without an account
 # shows only its welcome page. Not on Android 11, where nothing is read.
 appId: io.github.xzifork.echinos
-tags:
-  - long-and-report
 ---
 - runFlow:
     when:
