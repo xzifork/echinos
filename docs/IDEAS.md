@@ -4,10 +4,6 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 
 ## To do (will probably be done)
 
-### Folders (not decided)
-
-- Folders the user sorts receipts into, for whatever they like, for example to keep personal receipts apart from those to be reimbursed. The app only offers the folders and sets no purpose.
-
 ### More for multi-select (not decided)
 
 - Merge the selected receipts into one, re-run OCR on them, or export only them. A partial export would need a mark in a later archive `format_version`.

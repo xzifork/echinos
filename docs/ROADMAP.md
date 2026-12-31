@@ -32,3 +32,4 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 ## Next
 
 - [ ] **Multi-select** (long-press receipts in the list and move them to the trash together, after a question that names the receipt and page counts, as for one receipt) — needs a plan
+- [ ] **Folders** (the user sorts receipts into folders for whatever they like, for example to keep personal receipts apart from those to be reimbursed; the app only offers the folders and sets no purpose) — needs a plan; its UX is designed together with multi-select
