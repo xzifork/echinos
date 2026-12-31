@@ -74,7 +74,7 @@ The main session is the coordinator: feature code is written by the `implementer
 - Reviews may question any plan, decision or rule and propose ideas; pass those that touch scope, an owner decision or a rule to the owner with your own view. None is adopted without the owner.
 - Before every reply to the owner, check that the reply and the work behind it follow this file and the skills and roles in use.
 - Keep this file, the skills, the roles and subagent prompts as short as possible, and give a direction, not a list of detailed criteria: those get worked off like KPIs. Add detail only where its absence keeps causing mistakes.
-- When a big decision comes up, ask the owner whether to have a dedicated agent discuss it with them and whether to run a debate among several agents; suggest which.
+- Every UX design is debated by two agents before it is drawn for the owner. When another big decision comes up, ask the owner whether to have a dedicated agent discuss it with them and whether to run a debate among several agents; suggest which.
 - Before recommending an option to the owner, verify the facts and the platform's usual convention, and say what was checked.
 - The roadmap is a plan, not a KPI: when a step turns out unreasonable, propose a roadmap change to the owner; change it only with approval.
 - This file, the skills and the roles were worked out together with the owner. When you see a way to improve them, propose the change to the owner with your reasoning. Never edit or deviate from them without the owner's approval; until approved, follow them exactly.
