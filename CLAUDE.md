@@ -9,9 +9,9 @@ A native Android receipt vault, a pure vault rather than a bookkeeping app: scan
 
 ## Where things live
 
-Nothing is kept only in conversation memory. The coordinator reads everything in `docs/` from beginning to end when a session starts, before anything else. Before each piece of work everyone, the coordinator included, reads what the table names for it in full, also when it was read before, because a long session forgets.
+Nothing is kept only in conversation memory: a long session forgets what it read. The coordinator also reads all of `docs/` in full when a session starts.
 
-| What | Where | Read it before you … |
+| What | Where | Read it in full, every time, before you … |
 |---|---|---|
 | Progress | `docs/ROADMAP.md` | plan, implement or review a step |
 | Step plans | `docs/plans/<slug>.md` | implement or review that step (if it has one) |
