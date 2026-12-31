@@ -11,6 +11,7 @@ Nothing here is decided. Entries are the owner's ideas. Do not implement any of 
 ### More for multi-select (not decided)
 
 - Merge the selected receipts into one, re-run OCR on them, or export only them. A partial export would need a mark in a later archive `format_version`.
+- Moving a receipt to the trash with a swipe in the list is not planned.
 
 ### Multi-language support
 
