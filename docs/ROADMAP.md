@@ -31,5 +31,4 @@ Each step is one PR. A new session picks up a step in progress from the open PRs
 
 ## Next
 
-
-- [ ] **Multi-select** (long-press receipts in the list and act on them together) — needs a plan
+- [ ] **Multi-select** (long-press receipts in the list and move them to the trash together, after a question that names the receipt and page counts, as for one receipt) — needs a plan
